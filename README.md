@@ -365,7 +365,10 @@ SKILL 不是可独立运行的程序，而是供 Agent 加载的规范文档包�
 | 项目 | 说明 |
 |:---:|:---:|
 | [QQ Chat Exporter (QCE)](https://github.com/shuakami/qq-chat-exporter) | QQ 聊天记录导出工具，本 SKILL 的 JSONL 格式主要适配此工具的导出数据 |
-| [ChatAnalysis.SKILL](https://github.com/JularDepick/ChatAnalysis.SKILL) | 本项目仓库 |
+| [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | 推荐搭配使用的页面设计 SKILL 技能 |
+| [AGENTS.md-Best-Practices](https://github.com/JularDepick/AGENTS.md-Best-Practices) | 推荐搭配使用的约束性提示词 |
+| [OpenCode](https://github.com/anomalyco/opencode) | 推荐使用的 Agent 工具 |
+| [DeepSeek](https://platform.deepseek.com) | 推荐使用的模型 API 提供商 |
 
 ## 许可证
 

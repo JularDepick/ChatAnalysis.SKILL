@@ -365,7 +365,10 @@ Yes. All output is pure frontend HTML with relative paths. Just upload to any st
 | Project | Description |
 |:---:|:---:|
 | [QQ Chat Exporter (QCE)](https://github.com/shuakami/qq-chat-exporter) | QQ chat record export tool. The JSONL format in this SKILL is primarily designed for QCE exports |
-| [ChatAnalysis.SKILL](https://github.com/JularDepick/ChatAnalysis.SKILL) | This project's repository |
+| [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Recommended page design SKILL to pair with |
+| [AGENTS.md-Best-Practices](https://github.com/JularDepick/AGENTS.md-Best-Practices) | Recommended constrained prompt guidance |
+| [OpenCode](https://github.com/anomalyco/opencode) | Recommended Agent tool |
+| [DeepSeek Platform](https://platform.deepseek.com) | Recommended model API provider |
 
 ## License
 
