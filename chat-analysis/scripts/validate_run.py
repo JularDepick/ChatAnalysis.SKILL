@@ -1,4 +1,8 @@
-"""Validate a ChatAnalysis output directory using only the Python standard library."""
+"""Validate a ChatAnalysis output directory using only the Python standard library.
+
+Checks chat_stats invariants, Markdown sensitive markers, output_manifest.json,
+static HTML forms, and VitePress dist/published trees when the manifest records them.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +16,9 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 REQUIRED_TOP = ("meta", "basic", "time", "content", "interaction", "media", "keywords", "keywords_by_sender", "user_stats", "top_users")
+ALLOWED_MODES = {"md", "html", "all"}
+ALLOWED_ROUTES = {"static", "vitepress"}
+ALLOWED_FORMS = (".full", ".pure", ".parts", ".whole", ".sensitive")
 
 
 class Report:
@@ -198,25 +205,276 @@ def validate_markdown(output: Path, report: Report) -> None:
     report.info["markdown_files"] = len(files)
 
 
-def validate_html(output: Path, report: Report) -> None:
+def is_safe_relative(value: object) -> bool:
+    if not isinstance(value, str) or not value.strip():
+        return False
+    text = value.strip()
+    if text.startswith("/") or text.startswith(chr(92)) or re.match(r"^[A-Za-z]:", text):
+        return False
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", text):
+        return False
+    return ".." not in Path(text).parts
+
+
+def validate_vitepress_manifest(output: Path, report: Report, forms: list[str], vp: object) -> list[dict[str, object]]:
+    if not isinstance(vp, dict):
+        report.error("output_manifest.json: vitepress must be an object for the vitepress route")
+        return []
+    version = vp.get("version")
+    if not isinstance(version, str) or not version.strip():
+        report.error("output_manifest.json: vitepress.version is required")
+    base = vp.get("base")
+    if not isinstance(base, str) or not base:
+        report.error("output_manifest.json: vitepress.base must be a string")
+        base = "/"
+    elif base != "./" and not (base.startswith("/") and base.endswith("/")):
+        report.error("output_manifest.json: vitepress.base must start and end with / or be ./")
+    relocatable = vp.get("relocatable")
+    if not isinstance(relocatable, bool):
+        report.error("output_manifest.json: vitepress.relocatable must be a boolean")
+    elif relocatable != (base == "./"):
+        report.error("output_manifest.json: vitepress.relocatable must be true exactly when base is ./")
+    if vp.get("clean_urls") is True:
+        report.warn("output_manifest.json: VitePress clean_urls is true; server rewrite support is required and link checks may be incomplete")
+    if not isinstance(vp.get("install_authorized"), bool):
+        report.warn("output_manifest.json: vitepress.install_authorized should be a boolean")
+    sites = vp.get("sites")
+    if not isinstance(sites, list) or not sites:
+        report.error("output_manifest.json: vitepress.sites must be a non-empty array")
+        return []
+    valid_sites: list[dict[str, object]] = []
+    seen: set[str] = set()
+    for index, site in enumerate(sites):
+        if not isinstance(site, dict):
+            report.error(f"output_manifest.json: vitepress.sites[{index}] must be an object")
+            continue
+        form = site.get("form")
+        if form not in ALLOWED_FORMS:
+            report.error(f"output_manifest.json: vitepress.sites[{index}].form is invalid: {form!r}")
+            continue
+        if form not in forms:
+            report.error(f"output_manifest.json: vitepress.sites[{index}].form {form} is not listed in forms")
+        if form in seen:
+            report.error(f"output_manifest.json: duplicate VitePress site for {form}")
+        seen.add(form)
+        entry = site.get("entry")
+        if not is_safe_relative(entry):
+            report.error(f"output_manifest.json: vitepress.sites[{index}].entry must be a safe relative path")
+        for key in ("source", "dist", "published"):
+            value = site.get(key)
+            if not is_safe_relative(value):
+                report.error(f"output_manifest.json: vitepress.sites[{index}].{key} must be a safe relative path")
+                continue
+            directory = output / str(value)
+            if not directory.is_dir():
+                report.error(f"missing VitePress {key} directory: {value}")
+            if key in {"dist", "published"} and is_safe_relative(entry):
+                if not (directory / str(entry)).is_file():
+                    report.error(f"missing VitePress {key} entry: {value}/{entry}")
+        source = site.get("source")
+        if is_safe_relative(source):
+            source_dir = output / str(source)
+            if source_dir.is_dir():
+                if not (source_dir / ".vitepress").is_dir():
+                    report.error(f"VitePress source missing .vitepress directory: {source}")
+                if not any(source_dir.rglob("*.md")):
+                    report.error(f"VitePress source has no Markdown pages: {source}")
+        valid_sites.append(site)
+    for form in forms:
+        if form not in seen:
+            report.error(f"output_manifest.json: selected form {form} has no VitePress site mapping")
+    return valid_sites
+
+
+def validate_manifest(output: Path, report: Report) -> dict[str, object] | None:
+    path = output / "output_manifest.json"
+    if not path.is_file():
+        report.warn("missing .output/output_manifest.json; using legacy layout checks")
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        report.error(f"output_manifest.json is not valid JSON: {exc}")
+        return None
+    if not isinstance(data, dict):
+        report.error("output_manifest.json root must be an object")
+        return None
+    if data.get("schema_version") != 1:
+        report.error("output_manifest.json: schema_version must be 1")
+    if data.get("skill") != "chat-analysis":
+        report.error("output_manifest.json: skill must be chat-analysis")
+    mode = data.get("output_mode")
+    if not isinstance(mode, str) or mode not in ALLOWED_MODES:
+        report.error(f"output_manifest.json: output_mode is invalid: {mode!r}")
+    forms = data.get("forms")
+    forms_list: list[str] = []
+    if not isinstance(forms, list):
+        report.error("output_manifest.json: forms must be an array")
+    else:
+        for form in forms:
+            if form not in ALLOWED_FORMS:
+                report.error(f"output_manifest.json: unknown form directory: {form!r}")
+            elif form in forms_list:
+                report.error(f"output_manifest.json: duplicate form directory: {form}")
+            else:
+                forms_list.append(form)
+    entry = data.get("entry")
+    route = data.get("html_route")
+    if isinstance(mode, str) and mode in {"html", "all"}:
+        if not isinstance(route, str) or route not in ALLOWED_ROUTES:
+            report.error(f"output_manifest.json: html_route is invalid: {route!r}")
+        if not forms_list:
+            report.error("output_manifest.json: forms must list at least one form for html/all")
+        if not is_safe_relative(entry):
+            report.error("output_manifest.json: entry must be a safe relative path")
+        else:
+            entry_path = output / str(entry)
+            if not entry_path.is_file():
+                report.error(f"output_manifest.json: entry does not exist: {entry}")
+            parts = Path(str(entry)).parts
+            if len(parts) >= 2 and parts[0] == "html" and parts[1] not in forms_list:
+                report.error(f"output_manifest.json: entry form {parts[1]} is not listed in forms")
+        for form in forms_list:
+            if not (output / "html" / form).is_dir():
+                report.error(f"missing selected form directory: html/{form}")
+        if route == "vitepress":
+            validate_vitepress_manifest(output, report, forms_list, data.get("vitepress"))
+        elif data.get("vitepress") is not None:
+            report.warn("output_manifest.json: vitepress should be null for the static route")
+    elif mode == "md":
+        if route not in (None, ""):
+            report.error("output_manifest.json: html_route must be null for md mode")
+        if forms_list:
+            report.error("output_manifest.json: forms must be empty for md mode")
+        if entry not in (None, ""):
+            report.error("output_manifest.json: entry must be null for md mode")
+        if data.get("vitepress") is not None:
+            report.error("output_manifest.json: vitepress must be null for md mode")
+    validation = data.get("validation")
+    if validation is None:
+        report.warn("output_manifest.json: no validation record is referenced")
+    elif not is_safe_relative(validation):
+        report.error("output_manifest.json: validation must be a safe relative path or null")
+    elif not (output / str(validation)).is_file():
+        report.error(f"output_manifest.json: referenced validation record is missing: {validation}")
+    md_layout = data.get("md_layout")
+    if md_layout not in (None, "flat", "grouped"):
+        report.warn(f"output_manifest.json: unknown md_layout: {md_layout!r}")
+    report.info["manifest"] = {"output_mode": mode, "html_route": route, "forms": forms_list}
+    return data
+
+
+def directory_listing(root: Path) -> dict[str, int]:
+    listing: dict[str, int] = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            listing[path.relative_to(root).as_posix()] = path.stat().st_size
+    return listing
+
+
+def validate_vitepress_trees(output: Path, report: Report, sites: list[dict[str, object]]) -> None:
+    for site in sites:
+        if not isinstance(site, dict):
+            continue
+        dist = site.get("dist")
+        published = site.get("published")
+        form = site.get("form")
+        if not is_safe_relative(dist) or not is_safe_relative(published):
+            continue
+        dist_dir = output / str(dist)
+        published_dir = output / str(published)
+        if not dist_dir.is_dir() or not published_dir.is_dir():
+            continue
+        dist_files = directory_listing(dist_dir)
+        published_files = directory_listing(published_dir)
+        missing = sorted(set(dist_files) - set(published_files))
+        extra = sorted(set(published_files) - set(dist_files))
+        if missing:
+            report.error(f"{form}: published form is missing {len(missing)} file(s) from dist, e.g. {missing[0]}")
+        if extra:
+            report.error(f"{form}: published form has {len(extra)} file(s) not in dist, e.g. {extra[0]}")
+        changed = sorted(name for name in set(dist_files) & set(published_files) if dist_files[name] != published_files[name])
+        if changed:
+            report.error(f"{form}: {len(changed)} published file(s) differ in size from dist, e.g. {changed[0]}")
+        report.info.setdefault("vitepress_sites", []).append({"form": form, "dist_files": len(dist_files), "published_files": len(published_files)})
+
+
+def map_base_path(path_part: str, base: str) -> str | None:
+    if base == "./":
+        return None
+    if not base.startswith("/"):
+        return None
+    trimmed = base.rstrip("/")
+    if trimmed == "":
+        return path_part[1:] if path_part.startswith("/") else None
+    if path_part == trimmed or path_part == trimmed + "/":
+        return ""
+    if path_part.startswith(trimmed + "/"):
+        return path_part[len(trimmed) + 1:]
+    return None
+
+
+def has_vitepress_generator(raw: str) -> bool:
+    for match in re.finditer(r"<meta[^>]*>", raw, re.IGNORECASE):
+        tag = match.group(0)
+        if re.search(r"name=[\"']generator[\"']", tag, re.IGNORECASE) and "VitePress" in tag:
+            return True
+    return False
+
+
+def validate_html(output: Path, report: Report, manifest: dict[str, object] | None) -> None:
     html_dir = output / "html"
-    if not html_dir.is_dir():
-        report.warn("no html directory found; HTML checks skipped")
+    mode = manifest.get("output_mode") if manifest else None
+    if mode == "md":
+        if html_dir.exists():
+            report.warn("html directory exists although output_mode is md")
+        report.info["html_route"] = "none"
         return
-    full_index = html_dir / ".full" / "index.html"
-    if not full_index.is_file():
-        report.error(f"missing {full_index}")
+    if not html_dir.is_dir():
+        if manifest is not None:
+            report.error("missing .output/html for html/all mode")
+        else:
+            report.warn("no html directory found; HTML checks skipped")
+        return
+    raw_route = manifest.get("html_route") if manifest else None
+    route = raw_route if isinstance(raw_route, str) and raw_route in ALLOWED_ROUTES else "static"
+    vp = manifest.get("vitepress") if manifest else None
+    vp = vp if isinstance(vp, dict) else {}
+    base = vp.get("base") if isinstance(vp.get("base"), str) else "/"
+    clean_urls = bool(vp.get("clean_urls"))
+    sites = vp.get("sites") if isinstance(vp.get("sites"), list) else []
+    if manifest is None:
+        for candidate in (html_dir / ".full" / "index.html", html_dir / ".pure" / "index.html"):
+            if candidate.is_file() and has_vitepress_generator(candidate.read_text(encoding="utf-8", errors="replace")):
+                route = "vitepress"
+                report.warn("VitePress HTML detected without output_manifest.json; assuming base /")
+                break
+    if manifest is None and route == "static":
+        full_index = html_dir / ".full" / "index.html"
+        if not full_index.is_file():
+            report.error(f"missing {full_index}")
+    raw_forms = manifest.get("forms") if manifest and isinstance(manifest.get("forms"), list) else []
+    forms = [form for form in raw_forms if isinstance(form, str)]
+    if forms:
+        actual_forms = {path.name for path in html_dir.iterdir() if path.is_dir() and path.name in ALLOWED_FORMS}
+        for form in sorted(actual_forms - set(forms)):
+            report.warn(f"form directory not listed in output_manifest.json: html/{form}")
     html_files = sorted(html_dir.rglob("*.html"))
     if not html_files:
         report.error("no HTML files found under .output/html")
         return
+    vitepress_generator_found = False
     for page in html_files:
-        form_root = page.parent
-        while form_root.parent != html_dir and form_root.parent != form_root:
-            form_root = form_root.parent
-        if form_root.parent != html_dir:
-            form_root = html_dir
+        rel_page = page.relative_to(html_dir)
+        form_root = None
+        if len(rel_page.parts) >= 2 and rel_page.parts[0] in ALLOWED_FORMS:
+            form_root = html_dir / rel_page.parts[0]
+        if form_root is None:
+            report.error(f"{page.relative_to(output)}: HTML page is outside a .xxx form directory")
+            continue
         raw = page.read_text(encoding="utf-8", errors="replace")
+        if has_vitepress_generator(raw):
+            vitepress_generator_found = True
         if "<meta charset" not in raw.lower():
             report.error(f"{page.relative_to(output)}: missing meta charset")
         collector = HtmlCollector()
@@ -253,10 +511,20 @@ def validate_html(output: Path, report: Report) -> None:
                 path_part = unquote(parsed.path)
                 if not path_part:
                     continue
-                if path_part.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", path_part):
-                    report.error(f"{page.relative_to(output)}: absolute path {target}")
-                    continue
-                candidate = (page.parent / path_part).resolve()
+                if path_part.startswith("/"):
+                    if route != "vitepress":
+                        report.error(f"{page.relative_to(output)}: absolute path {target}")
+                        continue
+                    mapped = map_base_path(path_part, base)
+                    if mapped is None:
+                        report.error(f"{page.relative_to(output)}: root-absolute path outside VitePress base {base}: {target}")
+                        continue
+                    candidate = (form_root / mapped).resolve()
+                else:
+                    if path_part.startswith(chr(92)) or re.match(r"^[A-Za-z]:", path_part):
+                        report.error(f"{page.relative_to(output)}: absolute path {target}")
+                        continue
+                    candidate = (page.parent / path_part).resolve()
                 try:
                     candidate.relative_to(form_root.resolve())
                 except ValueError:
@@ -265,8 +533,22 @@ def validate_html(output: Path, report: Report) -> None:
                 if candidate.is_dir():
                     candidate = candidate / "index.html"
                 if not candidate.exists():
+                    if route == "vitepress" and clean_urls and candidate.suffix == "":
+                        alt = candidate.with_suffix(".html")
+                        if alt.exists():
+                            candidate = alt
+                if not candidate.exists():
                     report.error(f"{page.relative_to(output)}: broken {name} target {target}")
+    if route == "vitepress":
+        if not vitepress_generator_found:
+            report.warn("manifest says vitepress but no VitePress generator meta tag was found")
+        if not sites:
+            report.warn("VitePress route has no site mappings in the manifest")
+    elif vitepress_generator_found:
+        report.warn("VitePress generator meta tag found in static route output")
+    report.info["html_route"] = route
     report.info["html_files"] = len(html_files)
+    report.info["forms"] = forms
 
 
 def validate_output(output: Path, stage: str) -> Report:
@@ -279,12 +561,20 @@ def validate_output(output: Path, stage: str) -> Report:
     if stage in {"reports", "all"}:
         validate_markdown(output, report)
     if stage == "all":
-        validate_html(output, report)
+        manifest = validate_manifest(output, report)
+        validate_html(output, report, manifest)
+        if manifest and manifest.get("html_route") == "vitepress":
+            vp = manifest.get("vitepress")
+            if isinstance(vp, dict) and isinstance(vp.get("sites"), list):
+                validate_vitepress_trees(output, report, vp["sites"])
         if not (output / "README.ai.md").is_file():
             report.error("missing .output/README.ai.md")
         cache = output / ".cache"
         if cache.exists() and any(cache.iterdir()):
             report.warn(".output/.cache still contains files after cleanup")
+        vite_cache = output / "vitepress" / "cache"
+        if vite_cache.exists() and any(vite_cache.iterdir()):
+            report.warn(".output/vitepress/cache still contains files after cleanup")
     return report
 
 
