@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "chat-analysis.input.v1.schema.json",
   "title": "chat-analysis.input.v1",
-  "description": "ChatAnalysis.SKILL 唯一规范化输入契约。normalized.jsonl 的每一行必须是本 schema 中 header 或 message 之一;第 1 行必须为 header。跨记录的计数、引用、排序与唯一性由 scripts/validate_input.py 检查。",
+  "description": "ChatAnalysis.SKILL 唯一规范化输入契约。normalized.jsonl 的每一行必须是本 schema 中 header 或 message 之一;第 1 行必须为 header。跨记录的计数、引用、排序与唯一性由使用 SKILL 的 Agent 按 input_format.md 与 validation_examples.md 自行编写并运行校验(仓库根 scripts/validate_input.py 仅是开发期工具,不随 SKILL 包分发)。",
   "oneOf": [
     {
       "$ref": "#/$defs/header"

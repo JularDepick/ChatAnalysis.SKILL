@@ -19,8 +19,10 @@ python -B scripts/validate_skill.py
 python -B scripts/validate_input.py .output/normalized/normalized.jsonl
 python -B scripts/validate_run.py --output .output --stage all --report .output/validation.json
 python -B scripts/validate_event_timeline.py .output/event_timeline/events.json --normalized .output/normalized/normalized.jsonl
-python -B scripts/validate_text_plays.py --output .output
+python -B scripts/validate_text_plays.py --output .output --normalized .output/normalized/normalized.jsonl
 ```
+
+以上命令以某次分析已经生成 `.output/` 为前提;仓库本身不附带 `.output/`。全新检出时,请把命令中的 `.output` 换成实际输出目录,或指向 `temp/` 下的合成夹具(该目录被 Git 忽略,不随仓库分发)。`validate_event_timeline.py` 与 `validate_text_plays.py` 需要读取规范化的 `normalized.jsonl` 做交叉校验;如果文件不在默认位置,请用 `--normalized` 显式指定,否则对应校验可能被跳过或降级。
 
 `validate_skill.py` 默认检查仓库根下的 `chat-analysis/`,可用 `--skill-dir` 指定其他路径。`validate_run.py`、`validate_event_timeline.py` 与 `validate_text_plays.py` 也可用于检查合成夹具或样例;它们不替代语义复核与浏览器验证。
 

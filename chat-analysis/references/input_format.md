@@ -58,7 +58,7 @@
 |:---:|:---:|:---:|:---:|
 | `messages_total` | integer ≥ 0 | 是 | 文件内 `message` 记录总数,必须等于实际行数 |
 | `messages_with_valid_time` | integer, 0 到 `messages_total` | 是 | `timestamp_ms` 非 null 的消息数 |
-| `duplicates_removed` | integer ≥ 0 | 是 | 按 6.7 去重规则删除的原始记录数 |
+| `duplicates_removed` | integer ≥ 0 | 是 | 按 6.4 去重规则删除的原始记录数 |
 | `messages_excluded` | integer ≥ 0 | 是 | 因损坏、不属于所选会话等原因未写入标准文件的原始记录数 |
 
 ### 3.4 Sender
@@ -101,11 +101,11 @@
 | 字段 | 类型 | 说明 |
 |:---:|:---:|:---:|
 | `record_type` | string, 固定 `"message"` | 记录类型 |
-| `message_id` | string, 非空且不含空白 | 文件内唯一;生成规则见第 5 节 |
+| `message_id` | string, 非空、不含空白、最长 512 字符 | 文件内唯一;生成规则见第 5 节 |
 | `id_origin` | enum: `source` `derived` | 消息 ID 来自源标识还是确定性派生 |
 | `sender_id` | string 或 null | 必须引用 header `senders[].id`;系统或撤回消息可为 null |
 | `timestamp_ms` | integer 或 null | UTC Unix 毫秒;无法解析或缺失时为 null |
-| `timestamp_utc` | string 或 null | UTC RFC 3339,以 `Z` 结尾;与 `timestamp_ms` 同时为 null 或同时非 null 且表示同一时刻 |
+| `timestamp_utc` | string 或 null | UTC RFC 3339,以 `Z` 结尾,小数秒最多 6 位;与 `timestamp_ms` 同时为 null 或同时非 null 且表示同一时刻 |
 | `kind` | enum, 见 4.2 | 规范化消息主类型 |
 | `text` | string | 规范化纯文本;没有文本时为 `""`,不得为 null |
 | `source_seq` | integer ≥ 0 | 原始顺序号,全文件唯一;用于同时间戳的稳定排序 |
@@ -174,7 +174,7 @@
 
 - 回复是关系而不是 `kind`。有显式回复目标时写 `reply_to_raw`;目标在本文件内时写 `reply_to_id` 并指向其 `message_id`。目标不在导出中时 `reply_to_id` 为 null,`quality_flags` 必须含 `reply_target_missing`。仅有引用文本而无目标 ID 时不得编造 `reply_to_id`。
 - 转发用 `forwarded_from` 表示。对象字段为 `display_name`(string 或 null)、`sender_id`(string 或 null)、`conversation_id`(string 或 null)、`message_id`(string 或 null)。四个字段都为 null 时 `quality_flags` 必须含 `forward_origin_unknown`。转发消息的 `kind` 仍描述其正文或媒体类型。
-- 系统消息 `kind: "system"`,`text` 写事件描述,`sender_id` 为触发者或 null。`recall` 表示撤回或删除提示,`deleted` 可为 true。系统与撤回消息不进入文本词频与人格分析,但计入总数与类型分布。
+- 系统消息 `kind: "system"`,`text` 写事件描述,`sender_id` 为触发者或 null。`recall` 表示撤回或删除提示,`deleted` 可为 true。系统与撤回消息不进入文本词频与人格分析;它们计入 `N_all`/`total_messages`(按全部记录计的发送者计数也包含),但不属于 `N_V`/`valid_messages`,因此不计入按 `N_V` 统计的 `message_types` 或任何下游分析总体。
 
 ### 4.6 rich_text Span
 
@@ -264,7 +264,7 @@
 
 - `sources[]` 记录每个原始文件的相对路径、适配器、哈希与原始字节数。`record_count` 与 `used_count` 用于和 `counts` 对账;转换报告给出逐文件明细。
 - `completeness.status` 为 `verified` 仅当已与 manifest、分块计数、索引或导出统计核对一致且无未解释差额;有已知缺口用 `partial`;不能核对用 `unknown`。报告必须说明完整性限制,例如“导出只覆盖客户端已同步的记录”。
-- 转换报告建议写入 `.output/normalized/conversion_report.json`,至少包含: `adapter`、`sources`、`raw_records`、`emitted_messages`、`duplicates_removed`、`records_excluded`、`invalid_timestamps`、`missing_senders`、`quality_flag_counts`、`assumptions`、`loss_notes`、`unparsed_samples`。它不是标准输入的一部分。
+- 转换报告必须写入 `.output/normalized/conversion_report.json`,至少包含: `adapter`、`sources`、`raw_records`、`emitted_messages`、`duplicates_removed`、`records_excluded`、`invalid_timestamps`、`missing_senders`、`quality_flag_counts`、`assumptions`、`loss_notes`、`unparsed_samples`。它不是标准输入的一部分。
 
 ## 7. 版本化与扩展规则
 

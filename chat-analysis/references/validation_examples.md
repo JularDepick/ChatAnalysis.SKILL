@@ -42,8 +42,18 @@ basic = stats['basic']
 assert sum(basic['senders'].values()) == basic['total_messages']
 assert sum(basic['message_types'].values()) == basic['valid_messages']
 assert basic['active_days'] == len(basic['dates'])
-assert sum(stats['time']['daily'].values()) == basic['valid_messages']
-# 按 script_writing_guide.md 第 6 节逐项核对时间、媒体、用户统计和 top_users 引用。
+time_totals = {key: sum(stats['time'][key].values())
+               for key in ('hourly', 'weekday', 'monthly', 'daily')}
+assert len(set(time_totals.values())) == 1
+assert time_totals['daily'] <= basic['valid_messages']  # 时间取 N_H 中可定日期的消息,不是 N_V
+assert sum(sum(values.values()) for values in stats['time']['daily_per_sender'].values()) == time_totals['daily']
+media = stats['media']
+assert sum(media['images_by_sender'].values()) == media['total_images']
+assert sum(media['images_by_date'].values()) == media['total_images']
+if media['total_text'] > 0 and media['image_text_ratio'] is not None:
+    assert abs(media['image_text_ratio'] - media['total_images'] / media['total_text']) < 0.01  # total_text 是 N_T
+assert sum(entry['total_messages'] for entry in stats['user_stats'].values()) == basic['total_messages']
+# 再按 script_writing_guide.md 第 6 节核对 top_users 引用与 meta.analysis 的官方总体计数。
 ```
 
 ## 4. 输出、链接与安全校验样例
@@ -89,6 +99,6 @@ for q in maxims['quotes']:
 
 ## 7. 校验记录与人工复核
 
-- 将运行日期、规则版本、检查项与结果写入 `.output/validation.json` 或在 `README.ai.md` 记录。
+- 将运行日期、规则版本、检查项与结果写入 `.output/validation.json`(新任务必需);可在 `README.ai.md` 中引用该记录。
 - 机器校验不能证明语义结论正确;引文是否支持主张、语气与反例仍需抽样复核。
 - 未执行或未通过的检查项须如实披露,不得写成“已通过”。

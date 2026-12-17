@@ -42,7 +42,7 @@
 | `.output/html/<形式>/` | `html` / `all` 必需 | 至少一个选中的形式目录;默认 `.full/` + `.pure/` |
 | `.output/README.ai.md` | 必需 | Phase 3 生成的 Agent 复用指南 |
 | `.output/output_manifest.json` | 新任务必需 | 机器可读的输出清单与路线记录;校验器缺省时按旧布局告警并继续 |
-| `.output/validation.json` | 推荐 | Agent 按 validation_examples.md 自行校验后保存的最终校验记录(格式可包含 ok、stage、errors、warnings、info) |
+| `.output/validation.json` | 新任务必需 | Agent 按 validation_examples.md 自行校验后保存的最终校验记录(格式可包含 ok、stage、errors、warnings、info) |
 | `.output/scripts/` | 正式保留 | 运行时生成的解析、统计、渲染脚本,供增量分析复用 |
 | `.output/.cache/` | 任务结束应清理 | 临时文件与中间产物 |
 | `.output/vitepress/` | 仅 VitePress 路线 | 源、依赖、缓存、`dist` 构建产物;不是报告交付目录 |
@@ -69,7 +69,7 @@ workdir/                          — 工作目录
     │   └── conversion_report.json← 转换报告与损耗提示
     ├── README.ai.md              ← Agent 复用指南(Phase 3 生成)
     ├── output_manifest.json      ← 输出清单(模式、路线、形式、入口)
-    ├── validation.json           ← 最终校验记录(推荐)
+    ├── validation.json           ← 最终校验记录(必需)
     ├── scripts/                  ← 运行时生成的脚本(正式保留)
     ├── .cache/                   ← 临时文件/中间产物(任务完成后清理)
     ├── md/                       ← Markdown 报告(Phase 2 核心输出)

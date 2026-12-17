@@ -19,6 +19,7 @@
 
 ```python
 import json
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -34,7 +35,17 @@ def load_normalized(path=NORMALIZED):
 
 HEADER, MESSAGES = load_normalized()
 REPORT_TZ = ZoneInfo(HEADER["report_timezone"])
-SENDER_NAMES = {s["id"]: (s.get("display_name") or s["id"]) for s in HEADER["senders"]}
+
+# 对外统计只用匿名别名;原始 sender_id/display_name 仅保留在内部 normalized 与受控内存映射中。
+def build_alias_map(senders):
+    aliases = {}
+    for index, sender in enumerate(senders):
+        suffix = chr(ord("A") + index) if index < 26 else str(index + 1)
+        aliases[sender["id"]] = f"用户{suffix}"
+    return aliases
+
+SENDER_ALIASES = build_alias_map(HEADER["senders"])
+SENDER_ALIASES[None] = "未知发送者"
 
 def parse_timestamp(message):
     ms = message["timestamp_ms"]
@@ -43,20 +54,23 @@ def parse_timestamp(message):
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).astimezone(REPORT_TZ)
 
 def sender_of(message):
-    return message["sender_id"] or "(sender_missing)"
+    return SENDER_ALIASES.get(message["sender_id"], "未知发送者")
+
+def sender_alias_for_id(sender_id):
+    return SENDER_ALIASES.get(sender_id, "未知发送者")
 
 def classify_message(message):
     return message["kind"]
 ```
 
-后续示例默认 `MESSAGES` 已载入,`REPORT_TZ` 为 header 的 `report_timezone`,`SENDER_NAMES` 为发送者显示名映射。时间统计使用 `parse_timestamp` 返回的 `REPORT_TZ` 本地时间,不依赖运行机器时区。
+后续示例默认 `MESSAGES` 已载入,`REPORT_TZ` 为 header 的 `report_timezone`。`SENDER_ALIASES` 是由 header 的发送者顺序生成的匿名别名映射,只存在受控内存;`sender_of()` 返回对外统计与展示共用的匿名键(示例中的“用户A”“用户B”就是别名,不是真实显示名)。原始 `sender_id`/`display_name` 不得写入交付物。时间统计使用 `parse_timestamp` 返回的 `REPORT_TZ` 本地时间,不依赖运行机器时区。
 
 ### 1.2 字段速查
 
 | 需求 | 标准字段 |
 |:---:|:---:|
 | 时间 | `timestamp_ms`;展示时用 `timestamp_utc` 或按 `report_timezone` 格式化 |
-| 发送者 | `sender_id`;显示名查 header `senders[].display_name` |
+| 发送者 | 内部关联用 `sender_id`;对外统计键与展示用 `sender_of()` 的匿名别名;原始 `display_name` 只作内部核对,不进入交付物 |
 | 文本 | `text`;富文本展示用可选 `rich_text` |
 | 类型 | `kind` 枚举;不要从文本猜测 |
 | 媒体 | `media[]`;`availability` 与 `path` |
@@ -80,7 +94,7 @@ def classify_message(message):
 ### 1.4 常见错误
 
 - 把 `timestamp_ms` 直接当本地时间或用运行机器时区格式化;必须用 `REPORT_TZ`。
-- 用显示名当稳定键;必须用 `sender_id`,显示名只作展示。
+- 用显示名当稳定键或对外键;内部关联用 `sender_id`,对外 `chat_stats`/报告/HTML 统一用匿名别名,原始 `sender_id`/`display_name` 只留在内部 normalized 与受控内存映射。
 - 把 `[图片]` 等占位符留在 `text` 中参与词频;媒体已入 `media` 时应清空占位符。
 - 把回复或转发当作 `kind`;它们是关系字段,`kind` 描述正文类型。
 - 把未知类型默认归为 `text`;应写 `unknown` 并在报告说明。
@@ -90,26 +104,51 @@ def classify_message(message):
 
 ## 2. 统计计算模式
 
-> 以下示例中的 `messages` 即 `MESSAGES`(从 `normalized.jsonl` 读取的 message 记录)。`valid_msgs` 指 `timestamp_ms` 非 null 且 `kind` 不属于 `system`/`recall` 的消息。示例中的 `uin1` `uin2` 只是 `sender_id` 的占位写法,实际键来自标准文件。
+> 以下示例中的 `messages` 即 `MESSAGES`(从 `normalized.jsonl` 读取的 message 记录)。先按 [play_statistics.md](play_statistics.md) 第 2.1、2.2 节建立官方总体,再做任何指标。`N_all` = `len(N_ALL_MSGS)`,`N_V` = `len(N_V_MSGS)`,`N_H` = `len(N_H_MSGS)`,`N_T` = `len(N_T_MSGS)`,`N_E` = `len(N_E_MSGS)`。对外计数键和展示名一律用 `sender_of()` 返回的匿名别名。
+>
+> `chat_stats.json` 的记账口径: `total_messages` 与 `basic.senders` 按 `N_all`;`valid_messages` 与 `basic.message_types` 按 `N_V`;`basic.dates`/`active_days` 按至少有可定日期消息的 `N_H`;长度、词频等文本指标按 `N_T`,时间分布与切换间隔按 `N_H`,媒体与文本比的分母是 `N_T`。`system`/`recall` 只计 `total_messages`,不计 `valid_messages`/`message_types`。
 
 ```python
-valid_msgs = [m for m in MESSAGES if m["timestamp_ms"] is not None and m["kind"] not in {"system", "recall"}]
+CONFIRMED_BOT_IDS = {s["id"] for s in HEADER["senders"] if s.get("is_bot") is True}
+HUMAN_SENDER_IDS = {s["id"] for s in HEADER["senders"] if s["id"] not in CONFIRMED_BOT_IDS}
+
+N_ALL_MSGS = MESSAGES
+N_V_MSGS = [m for m in MESSAGES if m["kind"] not in {"system", "recall"}]
+N_H_MSGS = [m for m in N_V_MSGS if m["sender_id"] in HUMAN_SENDER_IDS]
+N_T_MSGS = [m for m in N_H_MSGS
+            if m["kind"] == "text"
+            and m.get("forwarded_from") is None
+            and m["text"].strip()]
+
+MESSAGE_BY_ID = {m["message_id"]: m for m in MESSAGES}
+
+def is_human_sender(sender_id):
+    return sender_id in HUMAN_SENDER_IDS
+
+def is_valid_explicit_reply(m):
+    target = MESSAGE_BY_ID.get(m.get("reply_to_id"))
+    return (m.get("forwarded_from") is None
+            and target is not None
+            and is_human_sender(target.get("sender_id")))
+
+N_E_MSGS = [m for m in N_H_MSGS if is_valid_explicit_reply(m)]
 ```
 
 ### 2.1 基础统计
 
 ```python
-def compute_basic_stats(messages, valid_msgs):
+def compute_basic_stats(messages, valid_msgs, human_msgs):
+    """total/senders=N_all; valid/message_types=N_V; dates/active_days=N_H。"""
     dates = sorted({
         parse_timestamp(m).strftime("%Y-%m-%d")
-        for m in valid_msgs if parse_timestamp(m)
+        for m in human_msgs if parse_timestamp(m)
     })
-    senders = Counter(sender_of(m) for m in valid_msgs)
+    senders = Counter(sender_of(m) for m in messages)
     msg_types = Counter(classify_message(m) for m in valid_msgs)
-    sender_names = {sid: SENDER_NAMES.get(sid, sid) for sid in senders}
+    sender_names = {alias: alias for alias in senders}
     sender_stability = {
-        s["id"]: s.get("identity_stability", "unknown")
-        for s in HEADER["senders"] if s["id"] in senders
+        sender_alias_for_id(s["id"]): s.get("identity_stability", "unknown")
+        for s in HEADER["senders"] if sender_alias_for_id(s["id"]) in senders
     }
 
     return {
@@ -133,7 +172,8 @@ def compute_basic_stats(messages, valid_msgs):
 ### 2.2 时间分布
 
 ```python
-def compute_time_stats(valid_msgs):
+def compute_time_stats(human_msgs):
+    """按 N_H 中有本地时间的消息聚合;不得传入 N_all/N_V。"""
     hourly = defaultdict(int)
     weekday = defaultdict(int)
     monthly = defaultdict(int)
@@ -141,7 +181,7 @@ def compute_time_stats(valid_msgs):
     daily_per_sender = defaultdict(lambda: defaultdict(int))
     hourly_per_sender = defaultdict(lambda: defaultdict(int))
 
-    for m in valid_msgs:
+    for m in human_msgs:
         ts = parse_timestamp(m)
         sender = sender_of(m)
         if ts:
@@ -202,13 +242,12 @@ def extract_english_words(text):
 
 ### 2.5 消息长度分布
 
-按消息长度分段统计,用于分析用户发言风格：
+只在 `N_T` 上按消息长度分段统计(每条自有文本的 Unicode 码点数),用于分析用户发言风格;不要把 Bot、转发或非文本消息混入:
 
 ```python
 msg_lengths = defaultdict(list)
-for m in messages:
-    if m["kind"] == "text":
-        msg_lengths[m["sender_id"]].append(len(m["text"]))
+for m in N_T_MSGS:
+    msg_lengths[sender_of(m)].append(len(m["text"]))
 
 length_dist = {
     s: {
@@ -226,16 +265,15 @@ length_dist = {
 
 ### 2.6 逐用户词频
 
-逐用户统计词频,用于沟通行为画像的兴趣候选分析;词频与 n-gram 只是词面候选,不是兴趣强度：
+只在 `N_T` 上逐用户统计词频,用于沟通行为画像的兴趣候选分析;词频与 n-gram 只是词面候选,不是兴趣强度：
 
 ```python
 chinese_words_by_sender = defaultdict(list)
 english_words_by_sender = defaultdict(list)
 
-for m in messages:
-    if m["kind"] == "text":
-        chinese_words_by_sender[m["sender_id"]].extend(extract_chinese_words(m["text"]))
-        english_words_by_sender[m["sender_id"]].extend(extract_english_words(m["text"]))
+for m in N_T_MSGS:
+    chinese_words_by_sender[sender_of(m)].extend(extract_chinese_words(m["text"]))
+    english_words_by_sender[sender_of(m)].extend(extract_english_words(m["text"]))
 
 # 输出每个用户的 Top 50 高频词
 sender_word_freq = {
@@ -281,34 +319,36 @@ def compute_adjacent_turn_gaps(sorted_msgs):
     中位数、Q1、Q3、均值与尾部比例;n < 20 时不报区间。
     """
     gaps = defaultdict(list)
-    human = [m for m in sorted_msgs if classify_message(m) != "forward"]
+    human = [m for m in sorted_msgs if m.get("forwarded_from") is None]
     for i in range(1, len(human)):
         curr, prev = human[i], human[i - 1]
-        curr_uin = sender_of(curr)
-        prev_uin = sender_of(prev)
-        if curr_uin != prev_uin:
+        curr_alias = sender_of(curr)
+        prev_alias = sender_of(prev)
+        if curr_alias != prev_alias:
             curr_ts = parse_timestamp(curr)
             prev_ts = parse_timestamp(prev)
             if curr_ts and prev_ts:
                 delta = (curr_ts - prev_ts).total_seconds()
                 if delta >= 0:
-                    gaps[curr_uin].append(delta)
-    return {uin: summarize_continuous(values) for uin, values in gaps.items()}
+                    gaps[curr_alias].append(delta)
+    return {alias: summarize_continuous(values) for alias, values in gaps.items()}
 ```
 
 ### 2.9 媒体分析统计
 
+媒体计数取 `N_H`,文本分母 `total_text` 取 `N_T`;调用 `compute_media_stats(N_H_MSGS, N_T_MSGS)`:
+
 ```python
-def compute_media_stats(valid_msgs):
-    """Compute media-related statistics."""
+def compute_media_stats(human_msgs, text_msgs):
+    """媒体统计取 N_H;image_text_ratio 的文本分母取 N_T(text_msgs)。"""
     images_by_sender = defaultdict(int)
     images_by_date = defaultdict(int)
     total_images = 0
-    total_text = 0
+    total_text = len(text_msgs)
     total_forwards = 0
     total_replies = 0
 
-    for m in valid_msgs:
+    for m in human_msgs:
         kind = classify_message(m)
         ts = parse_timestamp(m)
         sender = sender_of(m)
@@ -318,11 +358,9 @@ def compute_media_stats(valid_msgs):
             images_by_sender[sender] += 1
             if ts:
                 images_by_date[ts.strftime("%Y-%m-%d")] += 1
-        elif kind == "text":
-            total_text += 1
         if m.get("forwarded_from") is not None:
             total_forwards += 1
-        if m.get("reply_to_id"):
+        if is_valid_explicit_reply(m):
             total_replies += 1
 
     image_text_ratio = round(total_images / total_text, 4) if total_text > 0 else None
@@ -349,8 +387,8 @@ import math
 def assign_volume_tiers(senders_sorted, shares=(0.50, 0.80)):
     """按 N_H 消息量降序做累计覆盖分层;并列组不拆开。
 
-    senders_sorted: [(sender_uin, count), ...],已排除 Bot/系统/撤回,count > 0。
-    返回 (rank, uin, count, share, cumulative_share, tier) 列表;不足门槛返回 []。
+    senders_sorted: [(sender_alias, count), ...],已排除 Bot/系统/撤回,count > 0。
+    返回 (rank, sender_alias, count, share, cumulative_share, tier) 列表;不足门槛返回 []。
     """
     total = sum(c for _, c in senders_sorted)
     if total < 100 or len(senders_sorted) < 5:
@@ -377,8 +415,8 @@ def assign_volume_tiers(senders_sorted, shares=(0.50, 0.80)):
             tier = "C"
         group_count = sum(c for _, c in group)
         cumulative += group_count
-        for uin, count in group:
-            rows.append((rank, uin, count, count / total,
+        for sender_alias, count in group:
+            rows.append((rank, sender_alias, count, count / total,
                          cumulative / total, tier))
     return rows
 
@@ -794,7 +832,7 @@ def generate_whole_page(messages, css, footer=""):
         body_parts.append(f'<div class="time-group">')
         body_parts.append(f'  <div class="time-header">{time_str}</div>')
         for m in msgs:
-            sender = SENDER_NAMES.get(m["sender_id"], m["sender_id"] or "未知")
+            sender = sender_of(m)
             content = m["text"]
             kind = m["kind"]
 
@@ -839,16 +877,9 @@ def format_msg(sender, content, kind, media):
 
 **放置位置与相对路径：**
 
-| 放置位置 | 输出路径 | 从首页 index.html 的相对路径 | 从分类页的相对路径 |
-|:---:|:---:|:---:|:---:|
-| 放入 html/(推荐) | `html/.whole/chat.html` | `.whole/chat.html` | `../.whole/chat.html` |
-| 单独目录 | `.output/.whole/chat.html` | `../.whole/chat.html` | `../../.whole/chat.html` |
+完整聊天记录长页固定输出到 `.output/html/.whole/chat.html`,`.whole/` 是 `html/` 下的一个形式目录。从首页 `index.html` 到它的相对链接为 `.whole/chat.html`,从分类页为 `../.whole/chat.html`;不生成 `.output/.whole/` 等 `html/` 外的平行目录,整个 `.whole/` 随形式目录一起自包含、可独立部署。
 
-不同输出形式可能被迁移到其他目录,因此：
-- **放入 html/** — `.whole/` 与各 HTML 页面同目录树,相对路径稳定,推荐此方式并允许添加链接
-- **单独目录** — whole-page 与 html/ 平级,迁移后相对路径不确定,**强烈不建议添加跨目录链接**
-
-**首页跳转链接：** 仅当用户选择放入 html/ 且允许链接时,在首页 `index.html` 添加入口按钮：
+**首页跳转链接：** 仅当用户选择生成完整聊天记录长页且允许链接时,在首页 `index.html` 添加入口按钮：
 ```html
 <a class="btn-whole-page" href=".whole/chat.html">查看完整聊天记录</a>
 ```
@@ -923,21 +954,21 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
         "active_days": 2,
         "total_days": 2,
         "senders": {
-            "uin1": 60,
-            "uin2": 40
+            "用户A": 60,
+            "用户B": 40
         },
         "sender_names": {
-            "uin1": "用户A",
-            "uin2": "用户B"
+            "用户A": "用户A",
+            "用户B": "用户B"
         },
         "sender_identity_stability": {
-            "uin1": "stable",
-            "uin2": "stable"
+            "用户A": "stable",
+            "用户B": "stable"
         },
         "message_types": {
             "text": 70,
             "image": 15,
-            "system": 5
+            "other": 5
         },
         "dates": [
             "2026-03-17",
@@ -962,20 +993,20 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
         },
         "daily_per_sender": {
             "2026-03-17": {
-                "uin1": 30,
-                "uin2": 20
+                "用户A": 30,
+                "用户B": 20
             },
             "2026-03-18": {
-                "uin1": 24,
-                "uin2": 16
+                "用户A": 24,
+                "用户B": 16
             }
         },
         "hourly_per_sender": {
-            "uin1": {
+            "用户A": {
                 "9": 30,
                 "20": 24
             },
-            "uin2": {
+            "用户B": {
                 "9": 20,
                 "20": 16
             }
@@ -990,32 +1021,32 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
             "example1": 8
         },
         "chinese_by_sender": {
-            "uin1": {
+            "用户A": {
                 "示例词1": 12
             },
-            "uin2": {
+            "用户B": {
                 "示例词1": 8
             }
         },
         "english_by_sender": {
-            "uin1": {
+            "用户A": {
                 "example1": 5
             },
-            "uin2": {
+            "用户B": {
                 "example1": 3
             }
         },
         "avg_message_length": {
-            "uin1": 12.5,
-            "uin2": 18
+            "用户A": 12.5,
+            "用户B": 18
         },
         "message_length_distribution": {
-            "uin1": {
+            "用户A": {
                 "1-5": 10,
                 "6-20": 20,
                 "21-50": 12
             },
-            "uin2": {
+            "用户B": {
                 "1-5": 8,
                 "6-20": 15,
                 "21-50": 5
@@ -1031,14 +1062,17 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
             "21-50": 1
         },
         "reply_latency": {
-            "coverage": {"resolved_edges": 20, "N_H": 60},
+            "coverage": {
+                "resolved_edges": 20,
+                "N_H": 90
+            },
             "by_sender": {
-                "uin1": {
+                "用户A": {
                     "n": 20,
                     "median": 45,
                     "q1": 30,
                     "q3": 90,
-                    "gt_1h": 0.10
+                    "gt_1h": 0.1
                 }
             }
         },
@@ -1049,12 +1083,12 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
     "media": {
         "total_images": 15,
         "total_forwards": 5,
-        "total_replies": 0,
+        "total_replies": 20,
         "total_text": 70,
         "image_text_ratio": 0.2143,
         "images_by_sender": {
-            "uin1": 10,
-            "uin2": 5
+            "用户A": 10,
+            "用户B": 5
         },
         "images_by_date": {
             "2026-03-17": 8,
@@ -1072,17 +1106,17 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
         "Bot 互动": 7
     },
     "keywords_by_sender": {
-        "uin1": {
+        "用户A": {
             "科技/AI": 8,
             "娱乐": 6
         },
-        "uin2": {
+        "用户B": {
             "科技/AI": 4,
             "娱乐": 7
         }
     },
     "user_stats": {
-        "uin1": {
+        "用户A": {
             "name": "用户A",
             "total_messages": 60,
             "text_messages": 42,
@@ -1098,14 +1132,14 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
             },
             "avg_message_length": 12.5,
             "reply_targets": {
-                "uin2": 20
+                "用户B": 20
             },
             "keyword_profile": {
                 "科技/AI": 8,
                 "娱乐": 6
             }
         },
-        "uin2": {
+        "用户B": {
             "name": "用户B",
             "total_messages": 40,
             "text_messages": 28,
@@ -1120,36 +1154,54 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
                 "20": 16
             },
             "avg_message_length": 18,
-            "reply_targets": {
-                "uin1": 15
-            },
+            "reply_targets": {},
             "keyword_profile": {
                 "科技/AI": 4,
                 "娱乐": 7
             }
         }
     },
-    "top_users": [
-        "uin1",
-        "uin2"
-    ],
+    "top_users": [],
     "meta": {
         "input_schema_version": "chat-analysis.input.v1",
         "adapter": "qce-json-v6",
         "platform": "qq",
-        "mode": "group",
+        "mode": "private",
         "report_timezone": "Asia/Shanghai",
         "report_timezone_status": "user_confirmed",
         "completeness": "unknown",
         "focus_users": [
-            "uin1"
+            "用户A"
         ],
-        "parsed_at": "2026-05-30T14:00:00Z"
+        "parsed_at": "2026-05-30T14:00:00Z",
+        "analysis": {
+            "protocol": "play-statistics-2026-12-17",
+            "skill_version": "2.0",
+            "timezone": "Asia/Shanghai",
+            "populations": {
+                "N_all": 100,
+                "N_V": 90,
+                "N_H": 90,
+                "N_T": 70,
+                "N_E": 20,
+                "segments": 12
+            },
+            "exclusions": {
+                "system": 7,
+                "recalled": 3,
+                "confirmed_bot": 0,
+                "suspected_bot": 0,
+                "unknown_sender": 0,
+                "unresolved_reply_target": 0
+            }
+        }
     }
 }
 ```
 
 > 示例中的 `reply_latency` 仅表示显式 `reply_to` 的回复延迟;没有显式回复目标时只能用 `adjacent_turn_gap`,两者不得混用。区间、阈值与敏感性字段按 [play_statistics.md](play_statistics.md) 第 2 节和 P1 记录;不得把示例数值当作已校验的真实统计。
+
+> 示例按官方总体记账: `N_all=100`,`N_V=90`,`N_H=90`,`N_T=70`,`N_E=20`,`segments=12`。`basic.senders` 与 `user_stats.*.total_messages` 覆盖全部消息(用户A 60、用户B 40),`valid_messages`/`message_types` 按 `N_V`(text 70 + image 15 + other 5 = 90),`dates`/`active_days` 与 `time` 按 `N_H`(本例 90 条均有可定日期);`content` 与 `user_stats.text_messages` 的长度/词频按 `N_T`,媒体 `total_text` 及 `image_text_ratio=15/70=0.2143` 的分母是 `N_T`。示例没有 Bot 或未知发送者;system 7 条、recall 3 条只在 `meta.analysis.exclusions` 和总数记账中体现,不计入 `message_types`。本例是私聊且 `N_H=90` 未达 P5 的群聊排行门槛,因此 `top_users` 留空;该字段仍需存在。所有键与显示名均为匿名别名,原始 `sender_id`/`display_name` 不进入 `chat_stats.json`。
 
 ### 6.1 控制台摘要输出
 
@@ -1184,7 +1236,7 @@ stats["meta"] = {
     "report_timezone": HEADER["report_timezone"],              # 统计使用目标时区
     "report_timezone_status": HEADER["report_timezone_status"],
     "completeness": HEADER["completeness"]["status"],
-    "focus_users": focus_users,                                # 焦点用户 sender_id 列表
+    "focus_users": focus_users,                                # 焦点用户的匿名别名列表,不是原始 sender_id
     "parsed_at": datetime.now(timezone.utc).isoformat(),       # UTC 解析时间
 }
 ```
