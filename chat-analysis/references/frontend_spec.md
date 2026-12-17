@@ -7,10 +7,13 @@
 
 ## 1. 技术约束
 
-- **技术栈：** 纯 HTML + CSS + JS,零外部依赖(无框架、无 CDN、无字体服务)
-- **独立部署：** 每个 `.xxx/` 形式目录完全自包含(`.assets/` + `resources/` + 页面),可单独部署到任意静态服务器
-- **相对路径：** 所有链接、引用使用相对路径,禁止绝对路径、`file://` 协议、硬编码域名
-- **浏览器存储：** 允许使用 `localStorage` 持久化用户偏好(主题切换)
+本节设计系统用于 **手写静态路线(默认)**。VitePress 路线的源布局、构建、`base` 与主题/布局限制见 [html_output_routes.md](html_output_routes.md);两条路线共用安全、可访问性与脱敏要求。
+
+- **技术栈：** 手写静态路线为纯 HTML + CSS + JS,零外部依赖(无框架、无 CDN、无字体服务);VitePress 路线在构建期使用 Node.js 与 VitePress,产物仍是静态文件。
+- **独立部署：** 每个 `.xxx/` 形式目录完全自包含(手写静态为 `.assets/` + `resources/` + 页面;VitePress 为 `assets/` + `resources/` + 页面),可单独部署到任意静态服务器。
+- **相对路径：** 手写静态路线的所有链接、引用使用相对路径,禁止绝对路径、`file://` 协议、硬编码域名;VitePress 路线仅允许由 `base` 配置生成的站点根相对资源路径或 `base: './'` 的相对路径。
+- **浏览器存储：** 允许使用 `localStorage` 持久化用户偏好(主题切换);手写静态路线使用 `theme` 键,VitePress 使用自带的 `vitepress-theme-appearance` 键。
+- **路线边界:** VitePress 路线不能自动获得本规范的五套主题色板、四套布局、排行榜与面包屑组件;需要自定义 Vue 主题或组件才能近似实现。若要求完全一致,选择手写静态路线。
 
 ---
 
@@ -244,7 +247,9 @@ SOLARIZED_DARK = {
 
 ### 2.4 主题切换
 
-每个页面必须包含无闪烁的主题初始化和切换按钮。
+以下实现用于手写静态路线。VitePress 路线使用默认主题的 `appearance` 与 `.dark` 类,不得把 `data-theme`/`theme` 脚本直接注入 VitePress 页面;配色映射见 [html_output_routes.md](html_output_routes.md) 3.7 节。
+
+手写静态路线的每个页面必须包含无闪烁的主题初始化和切换按钮。
 
 **Head 中(可见内容之前)：**
 ```html
@@ -307,7 +312,7 @@ SOLARIZED_DARK = {
 ### 3.1 预设布局
 
 | 布局 | `--max-width` | 导航方式 | 适用场景 |
-|------|-------------|----------|----------|
+|:---:|:---:|:---:|:---:|
 | **Standard**(默认) | 880px | 面包屑 | 大多数场景,单栏居中 |
 | **Wide** | 1200px | 右侧悬浮 TOC | 长文报告,宽屏浏览 |
 | **Magazine** | 880px | 面包屑 | 首页双栏卡片网格,内页标准单栏 |
@@ -647,6 +652,8 @@ a:hover { color: var(--link-hover); text-decoration: underline; }
 
 ## 7. 页面生成模式
 
+本节用于手写静态路线;VitePress 路线使用 `.output/vitepress/sites/<name>/` 源与 VitePress 构建,不调用以下 Python 转换脚本。
+
 ### 7.1 Markdown → HTML 转换
 
 使用 `markdown` Python 库,配合扩展：
@@ -671,7 +678,7 @@ DEFAULT_CAT_NAMES = {
     "analyse": "统计分析",
     "report": "综合报告",
     "topic": "话题专题",
-    "personality": "人格画像",
+    "personality": "沟通行为画像",
 }
 ```
 
@@ -710,7 +717,7 @@ footer a:hover { color: var(--link); }
 ### 8.2 群聊首页
 
 大标题显示群聊名称,下方展示：
-- **TOP N 排行榜** — 柱状图可视化(纯 CSS),前三名高亮强调色,点击跳转人格画像
+- **TOP N 排行榜** — 柱状图可视化(纯 CSS),前三名高亮强调色,点击跳转沟通行为画像;排序须按 `N_H` 并处理并列与覆盖率
 - **报告分类链接** — analyse/、report/、topic/、personality/ 等入口
 - **more/ 链接(按需)** — 仅展示 Phase 0 用户选择的 more/ 页面
 
@@ -739,7 +746,7 @@ footer a:hover { color: var(--link); }
 
 ## 9. 样式文件组织
 
-每个 `.xxx/` 形式目录(`.full/`、`.pure/`、`.parts/`、`.whole/`、`.sensitive/`)下的 `.assets/` 包含：
+手写静态路线的每个 `.xxx/` 形式目录(`.full/`、`.pure/`、`.parts/`、`.whole/`、`.sensitive/`)下的 `.assets/` 包含：
 
 ```
 .assets/
@@ -766,3 +773,14 @@ footer a:hover { color: var(--link); }
 - 对长页可使用 `content-visibility:auto` 与懒加载减少初始渲染成本,但不得隐藏或跳过必要内容。
 
 更完整的不可信输入、转义、路径与隐私要求见 [security.md](security.md)。
+
+---
+
+## 11. VitePress 路线的设计映射
+
+- **主题:** 使用 VitePress 默认主题的 `appearance`(自动/浅色/暗色),通过 `.vitepress/theme/custom.css` 覆盖 `--vp-c-brand-1`、`--vp-c-brand-2` 等变量近似所选色板;不直接复用 `frontend_spec.md` 2.3 节的 `--accent` 等变量。
+- **布局:** `Standard` 可近似默认文档布局;`Wide`、`Magazine`、`Compact` 需要自定义主题或布局,默认不保证等价。
+- **导航:** `themeConfig.nav` 与 `themeConfig.sidebar` 配置;面包屑、排行榜、`more/` 入口等组件需要自写 Vue 组件或使用 Markdown 结构实现。
+- **搜索:** 仅可默认使用 `themeConfig.search.provider = 'local'`(浏览器内 MiniSearch);本地索引包含页面内容,敏感页面应排除。外部 Algolia 或社区插件须经用户知情同意。
+- **交互:** 2.x alpha 的 `base: './'` 在 `file://` 下无水合,搜索与主题切换不可用;需在 HTTP(S) 下验证。
+- **安全:** 不得把聊天原文直接作为 Vue 模板/原始 HTML;禁止 `v-html`。详见 [security.md](security.md) 与 [html_output_routes.md](html_output_routes.md)。

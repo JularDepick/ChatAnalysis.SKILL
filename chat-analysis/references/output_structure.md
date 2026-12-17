@@ -1,34 +1,86 @@
 # 输出目录结构
 
-> 本文档定义完整的输出目录结构和各目录的职责。`SKILL.md` 中仅保留简化概览。
+> 本文定义统一的输出契约、目录职责与文件命名。`SKILL.md` 仅保留流程概览;HTML 实现路线的细节见 [html_output_routes.md](html_output_routes.md),设计系统见 [frontend_spec.md](frontend_spec.md)。
 
 ---
 
-## 标准布局
+## 1. 统一输出契约
 
-```
+### 1.1 输出模式
+
+| 模式 | 描述 | `md/` 行为 | `html/` 行为 |
+|:---:|:---:|:---:|:---:|
+| `md` | 仅核心输出 | 保留 | 不生成 |
+| `html`(默认,推荐) | 核心 + 渲染 | 保留,作为渲染源,可被后续重渲染覆盖 | 从 `md/` 渲染生成 |
+| `all` | 核心 + 渲染 + 保留 md | 受保护,不被重渲染覆盖或自动清理 | 从 `md/` 渲染生成 |
+
+所有模式都生成 `.output/chat_stats.json`(Phase 1 产物)与 `.output/md/`(Phase 2 核心输出)。`html` 与 `all` 另生成 `.output/html/`;`md` 不生成 HTML。
+
+### 1.2 HTML 输出实现路线
+
+`html` / `all` 模式在 Phase 0.3 选择路线:
+
+| 取值 | 名称 | 默认 | 交付根 |
+|:---:|:---:|:---:|:---:|
+| `static` | 手写静态 | 是 | `.output/html/<形式>/`,零外部依赖,支持全部形式目录与 `file://` |
+| `vitepress` | VitePress | 否 | 仍为 `.output/html/<形式>/`;源在 `.output/vitepress/sites/`,构建到 `.output/vitepress/dist/`,再发布到形式目录 |
+
+两条路线只替换 HTML 的生成方式,不改变输出模式、形式目录名称、入口语义与安全边界。详见 [html_output_routes.md](html_output_routes.md)。
+
+### 1.3 必需与可选文件
+
+| 路径 | 必需性 | 说明 |
+|:---:|:---:|:---:|
+| `.output/chat_stats.json` | 必需 | Phase 1 统计数据;字段见 `script_writing_guide.md` 第 6 节 |
+| `.output/md/**/*.md` | 必需 | Phase 2 核心 Markdown 报告 |
+| `.output/html/<形式>/` | `html` / `all` 必需 | 至少一个选中的形式目录;默认 `.full/` + `.pure/` |
+| `.output/README.ai.md` | 必需 | Phase 3 生成的 Agent 复用指南 |
+| `.output/output_manifest.json` | 新任务必需 | 机器可读的输出清单与路线记录;校验器缺省时按旧布局告警并继续 |
+| `.output/validation.json` | 推荐 | `validate_run.py --report .output/validation.json` 写出的最终校验记录 |
+| `.output/scripts/` | 正式保留 | 运行时生成的解析、统计、渲染脚本,供增量分析复用 |
+| `.output/.cache/` | 任务结束应清理 | 临时文件与中间产物 |
+| `.output/vitepress/` | 仅 VitePress 路线 | 源、依赖、缓存、`dist` 构建产物;不是报告交付目录 |
+
+### 1.4 命名与路径规则
+
+- 所有交付路径使用相对路径;输出内禁止文件系统绝对路径、盘符、UNC 路径、`file://`、`javascript:`、`data:` 与硬编码域名。VitePress 1.x 由 `base` 配置统一生成的站点根相对链接是受控例外,不得手写。
+- 页面内锚点使用裸 `#id`;跨页面链接使用相对路径或 VitePress `base` 允许的站点路径。
+- 形式目录固定为 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts`;不得改名或合并。
+- 报告文件名来自报告标题或安全别名,不得直接使用原始昵称、UIN、UID 或原始文件名。
+- 入口固定: 首页为 `html/<形式>/index.html`;完整聊天记录长页为 `html/.whole/chat.html`;精彩/神人发言为 `html/<形式>/more/<module>/index.html`。
+
+---
+
+## 2. 标准布局(手写静态路线)
+
+```text
 workdir/                          — 工作目录
-├── data/                         ← 原始数据（只读，不做任何修改）
-└── .output/                      ← 所有输出（隐藏目录）
+├── data/                         ← 原始数据(只读,不做任何修改)
+└── .output/                      ← 所有输出(隐藏目录)
     ├── chat_stats.json           ← Phase 1 统计数据
-    ├── README.ai.md              ← Agent 复用指南（Phase 3 生成）
-    ├── scripts/                  ← 运行时生成的脚本（正式保留，供增量分析复用）
-    ├── .cache/                   ← 临时文件/中间产物（任务完成后清理）
-    ├── md/                       ← Markdown 报告（Phase 2 核心输出）
+    ├── normalized/               ← Phase 1 标准输入(唯一输入契约)
+    │   ├── normalized.jsonl      ← chat-analysis.input.v1
+    │   └── conversion_report.json← 转换报告与损耗提示
+    ├── README.ai.md              ← Agent 复用指南(Phase 3 生成)
+    ├── output_manifest.json      ← 输出清单(模式、路线、形式、入口)
+    ├── validation.json           ← 最终校验记录(推荐)
+    ├── scripts/                  ← 运行时生成的脚本(正式保留)
+    ├── .cache/                   ← 临时文件/中间产物(任务完成后清理)
+    ├── md/                       ← Markdown 报告(Phase 2 核心输出)
     │   ├── *.md                  ← 扁平模式下所有 .md 直接在此目录
-    │   ├── analyse/              ← （分组模式）5 篇统计分析
-    │   ├── report/               ← （分组模式）4 篇综合报告
-    │   ├── topic/                ← （分组模式）N 篇话题专题
-    │   ├── personality/          ← （分组模式）每用户画像
-    │   ├── adventures/           ← （可选）群聊历险日记
+    │   ├── analyse/              ← (分组模式)5 篇统计分析
+    │   ├── report/               ← (分组模式)4 篇综合报告
+    │   ├── topic/                ← (分组模式)N 篇话题专题
+    │   ├── personality/          ← (分组模式)每用户画像
+    │   ├── adventures/           ← (可选)群聊历险日记
     │   │   └── <user>.md
-    │   ├── brilliant.md          ← （可选）精彩发言展示页
-    │   └── legendary.md          ← （可选）神人发言展示页
-    └── html/                     ← HTML 输出（Phase 3 从 md/ 渲染）
-        ├── .full/                ← 完整版（默认，敏感内容用 <details> 隐藏）
+    │   ├── brilliant.md          ← (可选)精彩发言展示页
+    │   └── legendary.md          ← (可选)神人发言展示页
+    └── html/                     ← HTML 输出(Phase 3 从 md/ 渲染)
+        ├── .full/                ← 完整版(默认,敏感内容用 <details> 隐藏)
         │   ├── .assets/          ← CSS/JS
         │   ├── resources/        ← 媒体文件
-        │   ├── index.html        ← 首页（排行榜）
+        │   ├── index.html        ← 首页(排行榜)
         │   ├── analyse/
         │   ├── report/
         │   ├── topic/
@@ -41,15 +93,15 @@ workdir/                          — 工作目录
         │       │   └── index.html
         │       └── legendary/
         │           └── index.html
-        ├── .parts/               ← 分块输出（可选，敏感内容大赏模块）
+        ├── .parts/               ← 分块输出(可选,敏感内容大赏模块)
         │   ├── .assets/
         │   ├── resources/
         │   └── parts/            ← 分块页面
-        ├── .whole/               ← 完整聊天记录长页（可选，默认不生成）
+        ├── .whole/               ← 完整聊天记录长页(可选,默认不生成)
         │   ├── .assets/
         │   ├── resources/
         │   └── chat.html
-        ├── .pure/                ← 纯净版（移除敏感块）
+        ├── .pure/                ← 纯净版(移除敏感块)
         │   ├── .assets/
         │   ├── resources/
         │   ├── index.html
@@ -58,173 +110,226 @@ workdir/                          — 工作目录
         │   ├── topic/
         │   ├── personality/
         │   ├── adventures/
-        │   │   ├── index.html
-        │   │   └── <user>.html
         │   └── more/
-        └── .sensitive/           ← 敏感内容大赏（可选）
+        └── .sensitive/           ← 敏感内容大赏(可选)
             ├── .assets/
             └── resources/
 ```
 
+VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发布映射见 [html_output_routes.md](html_output_routes.md) 第 3 节。
+
 ---
 
-## 关键约定
+## 3. 目录职责
 
 ### data/ — 原始数据
 
-- 存放用户提供的聊天文件或 JSONL 目录
-- **只读**,不做任何修改
-- Phase 0 目录初始化时确认数据在此目录
+- 存放用户提供的聊天文件或 JSONL 目录。
+- 只读,不做任何修改;Phase 0 目录初始化时确认数据在此目录。
 
 ### .output/ — 输出根目录
 
-- 隐藏目录,所有产出均在此下
-- `chat_stats.json` 在此根目录,供所有报告引用
+- 隐藏目录,所有产出均在此下;`chat_stats.json` 在此根目录,供所有报告引用。
+- 原始身份到别名的映射不写入 `.output/`;交付前按 `security.md` 扫描。
+
+### .output/normalized/ — 标准输入与转换报告
+
+- `normalized.jsonl`: Phase 1 规范化产物,唯一标准输入契约 `chat-analysis.input.v1`,定义见 [input_format.md](input_format.md);统计、报告与渲染只读取该文件。
+- `conversion_report.json`: 转换报告,记录原始记录数、去重数、排除数、质量标记、假设与损耗提示。
+- 该目录含原始显示名与 ID,属于内部中间产物,不得作为交付物随分享包发布;对外脱敏按 [security.md](security.md) 执行。
 
 ### .output/md/ — 核心 Markdown 输出
 
-- Phase 2 的核心清洗输出,所有分析报告首先以 Markdown 形式写入
-- **默认扁平放置**(所有 .md 直接在 md/ 下),除非用户在 Phase 0 要求按分类分子目录
-- 分组模式下的子目录：`analyse/`、`report/`、`topic/`、`personality/`、`adventures/`
-- `brilliant.md` 和 `legendary.md` 始终在 md/ 根目录(无论是否启用分组模式)
-- HTML 渲染时映射关系：`md/brilliant.md` → `html/.full/more/brilliant/index.html`
+- Phase 2 的核心清洗输出,所有分析报告首先以 Markdown 形式写入。
+- 默认扁平放置;用户可在 Phase 0 要求按分类分子目录。
+- 分组模式子目录: `analyse/`、`report/`、`topic/`、`personality/`、`adventures/`。
+- `brilliant.md` 与 `legendary.md` 始终在 `md/` 根目录,无论是否启用分组模式。
+- 手写静态路线的映射示例: `md/brilliant.md` → `html/.full/more/brilliant/index.html`。
+- `html` 模式下 `md/` 可被后续重渲染覆盖;`all` 模式下 `md/` 受保护;`md` 模式下它是唯一报告产物。
 
 ### .output/html/ — HTML 输出
 
-- 从 md/ 渲染生成,是推荐的可选形式
-- md 模式下不生成 html/
+- 从 `md/` 渲染生成;`md` 模式不生成。
+- 下含若干 `.xxx/` 形式目录,每个是独立交付单元。
+- 手写静态路线内部含 `.assets/` 与 `resources/`;VitePress 路线内部含 `assets/`(带哈希)与 `resources/`,不要求 `.assets/`。
 
 ### 形式目录(.xxx/)
 
-每个 `.xxx/` 形式目录完全自包含,可独立部署：
+每个 `.xxx/` 形式目录完全自包含,可独立部署:
 
-| 形式目录 | 说明 | 派生方式 |
-|----------|------|----------|
-| `.full/` | 完整版(默认),敏感内容用 `<details>` 隐藏 | 基准,直接从 md 渲染 |
-| `.pure/` | 纯净版 | 从 `.full/` 移除整个 `<details>` 敏感块 |
-| `.parts/` | 分块输出 | 完整内容打碎为分块,属"敏感内容大赏"模块 |
-| `.whole/` | 完整聊天记录长页 | 可选,默认不生成 |
+| 形式目录 | 说明 | 手写静态路线的派生方式 |
+|:---:|:---:|:---:|
+| `.full/` | 完整版(默认),敏感内容用 `<details>` 隐藏 | 基准,直接从 `md/` 渲染 |
+| `.pure/` | 纯净版 | 从 `.full/` 移除整个 `<details>` 敏感块;VitePress 路线须独立构建 |
+| `.parts/` | 分块输出 | 完整内容打碎为分块,属敏感内容大赏模块 |
+| `.whole/` | 完整聊天记录长页 | 可选,默认不生成;入口 `chat.html` |
 | `.sensitive/` | 敏感内容大赏 | 默认仅放置标记;用户开启后升级为完整内容 |
 
-**集合关系：**
+**集合关系(手写静态路线):**
+
 - `.full = .pure ∪ 隐藏的敏感块`
 - `.pure = .full - 敏感块`
 
-**独立部署规则：**
-- 每个 `.xxx/` 各自包含 `.assets/`(CSS/JS)+ `resources/`(媒体文件)+ 页面
-- **不跨形式目录引用** — `.full/` 的页面只引用 `.full/.assets/` 和 `.full/resources/`
-- 迁移时以 `.xxx/` 为单位整体迁移,不丢失依赖文件
+**独立部署规则:**
+
+- 每个 `.xxx/` 各自包含资源与页面;不跨形式目录引用。
+- 迁移时以 `.xxx/` 为单位整体迁移,不丢失依赖文件。
+- 对外分享优先推荐 `.pure/`,并说明它只移除敏感块,不等于已匿名化。
+
+### .output/scripts/ — 运行时脚本
+
+- Phase 1 生成的解析器与统计脚本;Phase 3 生成的渲染或源生成脚本。
+- 正式保留,供后续增量分析复用;不记录原始聊天正文或原始身份。
+
+### .output/.cache/ — 临时文件
+
+- 任务过程中所有临时文件和中间产物统一写入此目录。
+- Phase 3 完成后清理;VitePress 的构建缓存位于 `.output/vitepress/cache/`,同样在任务结束后清理。
+
+### .output/output_manifest.json — 输出清单
+
+新任务在 Phase 3 生成,记录实际生效的模式、路线、形式与入口。不得写入原始身份、绝对路径或原始媒体名。示例(手写静态路线):
+
+```json
+{
+  "schema_version": 1,
+  "skill": "chat-analysis",
+  "output_mode": "html",
+  "html_route": "static",
+  "md_layout": "flat",
+  "md_protected": false,
+  "forms": [".full", ".pure"],
+  "entry": "html/.full/index.html",
+  "vitepress": null,
+  "fallback": null,
+  "validation": "validation.json"
+}
+```
+
+VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记录 `version`、`base`、`relocatable`、`clean_urls`、`install_authorized` 与 `sites`。每个 `sites` 项含 `form`、`source`、`dist`、`published`、`entry`,路径均为相对 `.output/` 的相对路径。示例见 [html_output_routes.md](html_output_routes.md)。
+
+- `output_mode`: `md` / `html` / `all`。
+- `html_route`: `static` / `vitepress`;`md` 模式为 `null`。
+- `forms`: 实际生成的形式目录名(带点),按字母序;`md` 模式为空数组。
+- `entry`: 默认入口相对路径;`md` 模式为 `null`。
+- `fallback`: 发生路线回退时为 `{"from":"vitepress","to":"static","reason":"..."}`;否则 `null`。
+- `validation`: 校验记录相对路径;尚未生成时为 `null`。
+
+### .output/validation.json — 校验记录
+
+推荐在交付前执行:
+
+```text
+python chat-analysis/scripts/validate_run.py --output .output --stage all --report .output/validation.json
+```
+
+记录包含 `ok`、`stage`、`errors`、`warnings`、`info`。它只记录路径与校验信息,不得包含原始聊天正文或原始身份。存在错误时不得交付为已完成;`ok: false` 的记录必须如实保留并说明未通过项。
+
+### .output/README.ai.md — 复用指南
+
+- 在 `.output/` 根目录生成,包含分析概况、输出架构、目录结构、数据来源、`chat_stats.json` 关键字段、焦点用户、复用指南。
+- 说明实际输出模式与 HTML 路线;VitePress 路线写明 Node 版本要求、安装是否获授权、`base`、`dist` 与发布目录、预览命令以及 `node_modules/` 不属于交付物。
+- 数据来源不得包含绝对路径或未脱敏原始标识。
 
 ---
 
-## 部署与迁移
+## 4. 部署与迁移
 
-每个 `.xxx/` 形式目录设计为完全自包含,支持以下部署场景：
-
-### 场景 1：部署单个形式目录
+### 4.1 手写静态路线:部署单个形式目录
 
 将任意一个 `.xxx/` 目录复制到静态服务器即可正常运行。所有依赖(CSS/JS/媒体/页面)均在目录内部。
 
-**示例：部署纯净版**
-```
+```text
 # 复制 .pure/ 到服务器
 cp -r html/.pure/ /var/www/chat-analysis/
 
-# 目录结构（服务器上）
+# 目录结构(服务器上)
 /chat-analysis/
-├── .assets/          ← CSS/JS（自包含）
-├── resources/        ← 媒体文件（自包含）
+├── .assets/          ← CSS/JS(自包含)
+├── resources/        ← 媒体文件(自包含)
 ├── index.html        ← 首页
 ├── analyse/          ← 统计分析页
 ├── report/           ← 综合报告页
 ├── topic/            ← 话题专题页
-├── personality/      ← 人格画像页
+├── personality/      ← 沟通行为画像页(目录名兼容保留)
 ├── adventures/       ← 历险日记页
 └── more/             ← 精彩/神人发言页
 ```
 
-**相对路径保证：** 目录内所有链接(`href`、`src`)均使用相对路径,迁移后无需修改。页面间链接(如首页 → 人格画像)使用 `personality/用户名.html` 格式,资源引用使用 `.assets/style.css` 格式。
+**相对路径保证：** 目录内所有链接(`href`、`src`)均使用相对路径,迁移后无需修改。页面间链接(如首页 → 沟通行为画像)使用 `personality/用户名.html` 格式,资源引用使用 `.assets/style.css` 格式。
 
-### 场景 2：部署整个 html/ 目录
+### 4.2 手写静态路线:部署整个 html/ 目录
 
-将整个 `html/` 目录部署到服务器,包含所有形式目录。
+将整个 `html/` 目录部署到服务器,包含所有形式目录。各形式目录之间没有交叉引用;部署整个 `html/` 不会比部署单个 `.xxx/` 多出任何依赖关系。用户可以选择部署哪些形式目录。
 
-```
-# 复制整个 html/ 到服务器
-cp -r html/ /var/www/chat-analysis/
+### 4.3 手写静态路线:选择性部署多个形式目录
 
-# 目录结构（服务器上）
-/chat-analysis/
-├── .full/            ← 完整版（独立）
-├── .pure/            ← 纯净版（独立）
-├── .parts/           ← 分块版（独立）
-├── .whole/           ← 聊天记录长页（独立）
-└── .sensitive/       ← 敏感内容大赏（独立）
-```
+用户可以选择部署任意组合的形式目录,例如只部署 `.full/` 与 `.pure/` 到不同路径。每个目录独立运行,互不依赖。
 
-**注意：** 各形式目录之间**没有交叉引用**。部署整个 html/ 不会比部署单个 `.xxx/` 多出任何依赖关系。用户可以根据需要选择部署哪些形式目录。
+### 4.4 迁移检查清单
 
-### 场景 3：选择性部署多个形式目录
+- [ ] 目标 `.xxx/` 目录包含其路线所需的资源子目录(手写静态为 `.assets/` 与 `resources/`;VitePress 为 `assets/` 与 `resources/`)。
+- [ ] 手写静态路线的所有链接为相对路径;VitePress 路线的 `base` 与部署路径一致,或使用 2.x alpha 的 `base: './'`。
+- [ ] 页面内锚点使用裸 `#id`。
+- [ ] 部署后在浏览器中测试: 首页 → 子页面跳转、CSS 加载、媒体显示、主题切换。
+- [ ] VitePress 路线在 HTTP(S) 下测试水合与本地搜索;若使用 `file://`,确认只承诺无脚本的阅读与导航。
+- [ ] 无文件系统绝对路径、无 `file://` 引用、无越界路径、无外部请求;VitePress 的根绝对链接仅来自 `base`。
+- [ ] 已按授权脱敏;交付物无原始标识与未清理的媒体元数据。
+- [ ] 未把 `node_modules/`、构建缓存、原始数据或整个 `.output/` 上传为公开报告。
 
-用户可以选择部署任意组合的形式目录：
+### 4.5 VitePress 路线的部署要点
 
-```
-# 只部署完整版和纯净版
-cp -r html/.full/ /var/www/chat-full/
-cp -r html/.pure/ /var/www/chat-pure/
-```
-
-每个目录独立运行,互不依赖。
-
-### 迁移检查清单
-
-迁移前确认：
-- [ ] 目标 `.xxx/` 目录包含 `.assets/` 子目录
-- [ ] 目标 `.xxx/` 目录包含 `resources/` 子目录(如有媒体文件)
-- [ ] 所有 HTML 文件中的链接使用相对路径(`href="..."` 而非 `href="/..."` 或 `href="file://..."`)
-- [ ] 页面内锚点使用裸 `#id` 格式
-- [ ] 部署后在浏览器中测试：首页 → 子页面跳转、CSS 加载、媒体显示、主题切换
-
-### .output/scripts/ — 运行时脚本
-
-- Phase 1 生成的解析器脚本
-- Phase 3 生成的 HTML 渲染脚本
-- 正式保留,供后续增量分析复用
-
-### .output/.cache/ — 临时文件
-
-- 任务过程中所有临时文件和中间产物统一写入此目录
-- Phase 3 完成后清理
+- 部署对象是 `.output/html/<形式>/`,不是 `.output/vitepress/`。
+- 稳定 1.x 使用 `/` 或 `/<子路径>/` 的 `base`,并在对应 URL 路径提供服务;产物中的根绝对资源路径需要 HTTP(S) 服务器解析。
+- 2.x alpha 的 `base: './'` 产物可放在任意子路径;`file://` 下只有预渲染内容与链接可用,没有水合与搜索。
+- 保持 `cleanUrls: false`;若启用,托管平台必须能把 `/foo` 无重定向映射到 `/foo.html`。
+- 详见 [html_output_routes.md](html_output_routes.md) 3.5 与 3.6 节。
 
 ---
 
-## 扁平模式 vs 分组模式
+## 5. 扁平模式 vs 分组模式
 
-| 模式 | md/ 目录结构 | 适用场景 |
-|------|-------------|----------|
-| **扁平(默认)** | 所有 .md 直接在 md/ 下 | 文件数量少,结构简单 |
-| **分组** | 按类型分子目录(analyse/、report/ 等) | 文件数量多,需要分类浏览 |
+| 模式 | `md/` 目录结构 | 适用场景 |
+|:---:|:---:|:---:|
+| 扁平(默认) | 所有 .md 直接在 `md/` 下 | 文件数量少,结构简单 |
+| 分组 | 按类型分子目录(`analyse/`、`report/` 等) | 文件数量多,需要分类浏览 |
 
-用户可在 Phase 0 选择。扁平模式下,各子代理输出文件名加类型前缀避免冲突：
+用户可在 Phase 0 选择。扁平模式下,各子代理输出文件名加类型前缀避免冲突:
+
 - personality-agent → `personality-张三.md`
 - adventures-agent → `adventures-张三.md`
 - analyse-agent → `analyse-overview.md`
 - report-agent → `report-overview.md`
 - brilliant-agent / legendary-agent → 无需前缀
 
+VitePress 路线沿用同一 `md/` 布局,并在 `sites/<name>/` 中镜像报告结构;首页与分类 `index.md` 由 Agent 生成。
+
 ---
 
-## 形式目录列表
+## 6. 形式目录列表与默认入口
 
-所有 `.xxx/` 形式目录在 `html/` 下并列,按字母序排列：
+所有 `.xxx/` 形式目录在 `html/` 下并列,按字母序排列:
 
-```
+```text
 html/
-├── .full/          — 完整版（默认）
-├── .parts/         — 分块输出（可选）
+├── .full/          — 完整版(默认)
+├── .parts/         — 分块输出(可选)
 ├── .pure/          — 纯净版
-├── .sensitive/     — 敏感内容大赏（可选）
-└── .whole/         — 完整聊天记录长页（可选）
+├── .sensitive/     — 敏感内容大赏(可选)
+└── .whole/         — 完整聊天记录长页(可选)
 ```
 
-打开 `html/.full/index.html` 即可浏览全部内容。
+默认打开 `html/.full/index.html`。若用户只选择 `.pure/`,入口为 `html/.pure/index.html`;实际入口以 `output_manifest.json` 的 `entry` 为准。
+
+---
+
+## 7. 交付前检查
+
+- [ ] `chat_stats.json` 与 `md/` 完整,统计一致。
+- [ ] 选中的形式目录齐全,入口存在,无孤立文件。
+- [ ] 手写静态路线的 `.assets/`、`resources/` 与相对链接完整;VitePress 路线的 `dist` 与 `html/<形式>/` 文件一致。
+- [ ] `output_manifest.json` 与实际输出一致;`entry` 指向存在的文件。
+- [ ] `README.ai.md` 已生成且包含路线、入口与复用说明。
+- [ ] `.cache/` 已清理;VitePress 构建缓存已清理;`node_modules/` 未被列为交付物。
+- [ ] 最终校验记录已保存;未通过项已如实报告。
+- [ ] 已完成隐私脱敏与安全扫描。
