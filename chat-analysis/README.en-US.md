@@ -1,6 +1,6 @@
 # chat-analysis Developer Notes
 
-This directory is the SKILL package of ChatAnalysis.SKILL. See the repository [README](../README.md) for user-facing installation and feature documentation.
+This directory is the SKILL package of ChatAnalysis.SKILL. See the repository [README](../README_en-US.md) for user-facing installation and feature documentation.
 
 ## Directory Structure
 

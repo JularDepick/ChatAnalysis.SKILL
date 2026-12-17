@@ -4,7 +4,7 @@ description: "聊天记录深度分析工具。输入原始聊天数据,输出�
 license: MIT
 compatibility: "Python 3.11+(运行时生成解析与渲染脚本);手写静态 HTML 需要 Python 的 markdown 包;可选 VitePress 路线需 Node.js 18+ 与用户授权安装;无 Python 时降级且功能受限。"
 metadata:
-  version: "1.2"
+  version: "2.0"
   author: JularDepick
   date_added: "2026-05-31"
   risk: moderate
