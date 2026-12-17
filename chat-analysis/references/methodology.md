@@ -2,7 +2,7 @@
 
 > 本文档提供的框架和指标为通用参考。Agent 应根据实际聊天数据灵活适配,而非机械套用。
 >
-> 2026-12-17 修订: 阈值与行数只作启发式分诊,不是统计显著性、质量或人格判断的充分条件。证据应可回查;所谓“活动断层”实为发送者消息量分层;没有显式回复目标时只能报告相邻发言切换间隔。玩法总体、分母、区间、门槛、评分者一致性与 P1-P14 口径见 [play_statistics.md](play_statistics.md)。详见 [security.md](security.md)、[input_format.md](input_format.md) 与 [data_adapters.md](data_adapters.md)。
+> 2026-12-17 修订: 阈值与行数只作启发式分诊,不是统计显著性、质量或人格判断的充分条件。证据应可回查;所谓“活动断层”实为发送者消息量分层;没有显式回复目标时只能报告相邻发言切换间隔。玩法总体、分母、区间、门槛、评分者一致性与 P1-P14 口径见 [play_statistics.md](play_statistics.md)。详见 [security.md](security.md)、[input_format.md](input_format.md) 与 [data_adapters.md](data_adapters.md)。 文中阈值与门槛均为参考默认值,可按输入体量与数据情况调整或请用户决策并记录理由(见 [play_statistics.md](play_statistics.md) 第 2.5.1 节)。
 
 ## 1. 数据解析策略
 

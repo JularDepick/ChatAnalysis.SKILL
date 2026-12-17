@@ -104,7 +104,7 @@ events[] 可以包含 confirmed 与 candidate;views 只汇总 confirmed。candid
 
 ### 4.4 最小证据门槛与置信度
 
-最小门槛是运营性的编辑规则,不是概率置信区间,也不得反过来为了凑够条数而硬凑。
+最小门槛是运营性的编辑参考默认值,不是概率置信区间,也不得反过来为了凑够条数而硬凑;可依据事件密度与覆盖按 [play_statistics.md](play_statistics.md) 第 2.5.1 节调整并记录理由,若改变事件是否入选应先告知用户并请其决策。
 
 | 状态 | 最小证据门槛 | confidence 取值 |
 |:---:|:---:|:---:|
@@ -164,7 +164,7 @@ events[] 可以包含 confirmed 与 candidate;views 只汇总 confirmed。candid
 ### 5.5 区间切分(事件轴)
 
 - 取该事件全部 anchor 与 supporting 证据消息,按 (timestamp_ms, source_seq) 排序。
-- 默认阈值 method.interval_gap_minutes = 30: 相邻证据消息间隔大于 30 分钟即切成新 interval。该阈值是操作定义,不是自然边界。
+- 默认阈值 method.interval_gap_minutes = 30(参考默认值): 相邻证据消息间隔大于 30 分钟即切成新 interval。该阈值是操作定义,不是自然边界;可依事件节奏按 2.5.1 节调整并记录 used/default/reason/sensitivity。
 - 敏感性检查至少报告 10、30、60 分钟阈值下的区间数变化;记录在 method.interval_gap_sensitivity_minutes 与报告限制中。
 - 允许按语义边界切分(interval.basis = semantic),但必须仍有正间隔并说明理由;不得用语义切分掩盖随意性。
 - 每个 interval 的 start_ms/end_ms 为其 message_ids 中最早/最晚时间;gap_before_ms 为与上一段 end_ms 之差(第一段为 null);gap_after_ms 由下一段派生。
