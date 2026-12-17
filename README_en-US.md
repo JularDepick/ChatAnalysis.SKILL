@@ -115,14 +115,15 @@ See [chat-analysis/README.en-US.md](chat-analysis/README.en-US.md) for the direc
 14. **Avatar embedding** — Optional, if the raw data contains avatars
 15. **Real identity data** — All chats are anonymized by default; real names, accounts and other identity data appear only after explicit authorization
 16. **Time zone** — If the export does not carry a time zone, ask the user; do not silently use the local machine time zone
+17. **Event Timeline (optional)** — Built-in optional play, off by default; available for private and group chats when the user explicitly selects it
 
 ### Extra Options for Group Chats
 
 In group chat mode, you will be asked additionally:
 
-17. **TOP N** — Generate profiles for the top N active users (default 10)
-18. **more/ standalone pages** — Multi-select, confirmed item by item: Highlights, Legends; all off by default, with no fixed quote count and selection driven by rubric and evidence
-19. **Chat Adventures** — Adventure diaries written from different users' first-person perspectives (off by default)
+18. **TOP N** — Generate profiles for the top N active users (default 10)
+19. **more/ standalone pages** — Multi-select, confirmed item by item: Highlights, Legends; all off by default, with no fixed quote count and selection driven by rubric and evidence
+20. **Chat Adventures** — Adventure diaries written from different users' first-person perspectives (off by default)
 
 ### Output
 
@@ -251,6 +252,10 @@ Adventure diaries written from different users' first-person perspectives. No fi
 ### Full Chat Record Long Page
 
 Generates a single-page HTML with all messages, browsable along the timeline. Messages are grouped into 5-minute intervals. Sensitive content is individually collapsible via `<details>`. Media files are inserted as links (not embedded). Contains footer links (if allowed by user). Outputs to `html/.whole/`, independently deployable.
+
+### Event Timeline
+
+Built-in optional play (off by default; available for private and group chats when explicitly selected). Identifies evidenced events from normalized chat records; each event has a neutral title, an evidence-based summary, and a complete, untruncated chat fragment (with message_id, time, and sender alias). It provides two views: a time axis with each event's start/end, duration, overlaps and gaps, and an event axis with the multiple active intervals of the same event. Outputs `.output/event_timeline/events.json`, `.output/md/event-timeline.md`, and `html/<form>/more/event-timeline/index.html`. See [Event Timeline specification](chat-analysis/references/event_timeline.md).
 
 ### TOP N Leaderboard + Sender Message-Volume Tiers
 
