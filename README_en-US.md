@@ -19,6 +19,8 @@ Raw chat data ──→ Parsing & Stats ──→ Deep Analysis Reports ──�
                       interaction patterns, reply latency or adjacent-turn gaps, sender message-volume tiers
 ```
 
+Optional plays: Event Timeline (off by default), People Cards, Chat Data Poster, Maxim Extraction (off by default; text-only, non-interactive).
+
 ## Supported Scenarios
 
 | Scenario | Description | Highlights |

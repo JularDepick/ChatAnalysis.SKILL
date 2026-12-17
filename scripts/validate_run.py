@@ -551,6 +551,54 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
     report.info["forms"] = forms
 
 
+def validate_optional_blocks(output: Path, report: Report, manifest: dict[str, object] | None) -> None:
+    if not manifest:
+        return
+    mode = manifest.get("output_mode")
+    raw_forms = manifest.get("forms")
+    forms = raw_forms if isinstance(raw_forms, list) else []
+    for key in ("event_timeline", "person_cards", "chat_poster", "maxims"):
+        block = manifest.get(key)
+        if block is None:
+            continue
+        if not isinstance(block, dict):
+            report.error(f"output_manifest.json: {key} must be an object")
+            continue
+        enabled = block.get("enabled")
+        if enabled is False:
+            continue
+        if enabled is not True:
+            report.error(f"output_manifest.json: {key}.enabled must be true or false")
+            continue
+        for field in ("md", "data"):
+            if field not in block:
+                continue
+            value = block.get(field)
+            if not is_safe_relative(value):
+                report.error(f"output_manifest.json: {key}.{field} must be a safe relative path")
+            elif not (output / str(value)).is_file():
+                report.error(f"output_manifest.json: {key}.{field} does not exist: {value}")
+        if key == "event_timeline":
+            if block.get("schema_version") != "chat-analysis.event-timeline.v1":
+                report.error("output_manifest.json: event_timeline.schema_version must be chat-analysis.event-timeline.v1")
+        elif "md" not in block:
+            report.warn(f"output_manifest.json: {key}.md is missing; checking by default paths only")
+        if key == "maxims" and "data" not in block:
+            report.warn("output_manifest.json: maxims.data is missing; checking by default paths only")
+        pages = block.get("pages")
+        if isinstance(pages, dict):
+            for form, relative in pages.items():
+                if form not in forms:
+                    report.warn(f"output_manifest.json: {key}.pages[{form}] is not listed in forms")
+                if not is_safe_relative(relative):
+                    report.error(f"output_manifest.json: {key}.pages[{form}] must be a safe relative path")
+                elif not (output / str(relative)).is_file():
+                    report.error(f"output_manifest.json: {key}.pages[{form}] does not exist: {relative}")
+        elif isinstance(mode, str) and mode in {"html", "all"}:
+            report.warn(f"output_manifest.json: {key}.pages is missing; page checks skipped")
+    report.info["optional_blocks"] = [key for key in ("event_timeline", "person_cards", "chat_poster", "maxims") if isinstance(manifest.get(key), dict)]
+
+
 def validate_output(output: Path, stage: str) -> Report:
     report = Report()
     if not output.is_dir():
@@ -562,6 +610,7 @@ def validate_output(output: Path, stage: str) -> Report:
         validate_markdown(output, report)
     if stage == "all":
         manifest = validate_manifest(output, report)
+        validate_optional_blocks(output, report, manifest)
         validate_html(output, report, manifest)
         if manifest and manifest.get("html_route") == "vitepress":
             vp = manifest.get("vitepress")

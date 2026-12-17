@@ -24,7 +24,7 @@
   - 人物名片: `.output/md/person-cards.md`;html / all 时为 `html/<形式>/more/person-cards/index.html`。
   - 聊天数据海报: `.output/md/chat-poster.md`;html / all 时为 `html/<形式>/more/chat-poster/index.html`。
   - 名言提取: `.output/md/maxims.md` 与 `.output/maxims/maxims.json`;html / all 时为 `html/<形式>/more/maxims/index.html`,并附同目录 `maxims.json` 副本。
-- `output_manifest.json` 可在启用时增加对应的可选块(键名 `person_cards`、`chat_poster`、`maxims`);未启用时省略。任何形式目录均自包含,不跨目录引用。
+- `output_manifest.json` 可在启用时增加对应的可选块(键名 `person_cards`、`chat_poster`、`maxims`);未启用时省略。建议结构: `{"enabled": true, "md": "md/person-cards.md", "pages": {".full": "html/.full/more/person-cards/index.html"}}`;`chat_poster` 同理;`maxims` 另含 `"data": "maxims/maxims.json"`。任何形式目录均自包含,不跨目录引用。
 - 三个玩法均不改变已有统计、报告、前缀或入口。未启用时不得生成文件或增加占位。
 
 ### 1.3 统计与隐私底线

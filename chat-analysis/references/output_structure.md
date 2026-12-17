@@ -75,6 +75,9 @@ workdir/                          — 工作目录
     ├── md/                       ← Markdown 报告(Phase 2 核心输出)
     │   ├── *.md                  ← 扁平模式下所有 .md 直接在此目录
     │   ├── event-timeline.md     ← (可选)事件时间线报告;启用时始终在 md/ 根目录
+    │   ├── person-cards.md       ← (可选)人物名片
+    │   ├── chat-poster.md        ← (可选)聊天数据海报
+    │   ├── maxims.md             ← (可选)名言提取
     │   ├── analyse/              ← (分组模式)5 篇统计分析
     │   ├── report/               ← (分组模式)4 篇综合报告
     │   ├── topic/                ← (分组模式)N 篇话题专题
@@ -100,9 +103,16 @@ workdir/                          — 工作目录
         │       │   └── index.html
         │       ├── legendary/
         │       │   └── index.html
-        │       └── event-timeline/   ← (可选)事件时间线页 + events.json
+        │       ├── event-timeline/   ← (可选)事件时间线页 + events.json
+        │       │   ├── index.html
+        │       │   └── events.json
+        │       ├── person-cards/     ← (可选)人物名片
+        │       │   └── index.html
+        │       ├── chat-poster/      ← (可选)聊天数据海报
+        │       │   └── index.html
+        │       └── maxims/           ← (可选)名言提取
         │           ├── index.html
-        │           └── events.json
+        │           └── maxims.json
         ├── .parts/               ← 分块输出(可选,敏感内容大赏模块)
         │   ├── .assets/
         │   ├── resources/
@@ -156,6 +166,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 - `brilliant.md` 与 `legendary.md` 始终在 `md/` 根目录,无论是否启用分组模式。
 - 手写静态路线的映射示例: `md/brilliant.md` → `html/.full/more/brilliant/index.html`。
 - 可选事件时间线报告 `md/event-timeline.md` 始终在 `md/` 根目录;对应页面为 `html/<形式>/more/event-timeline/index.html`,仅启用时生成。
+- 三个可选纯文本报告 `md/person-cards.md`、`md/chat-poster.md`、`md/maxims.md` 始终在 `md/` 根目录,仅在启用对应玩法时生成。
 - `html` 模式下 `md/` 可被后续重渲染覆盖;`all` 模式下 `md/` 受保护;`md` 模式下它是唯一报告产物。
 
 ### .output/html/ — HTML 输出
