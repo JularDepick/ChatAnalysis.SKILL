@@ -16,7 +16,7 @@ Raw chat data ──→ Parsing & Stats ──→ Deep Analysis Reports ──�
                    │                    ├─ Highlights / Legends       ├─ Breadcrumb nav
                    │                    └─ Chat Adventures (opt.)     └─ Responsive layout
                    └─ Message stats, time distribution, word freq,
-                      interaction patterns, reply speed, activity cliffs
+                      interaction patterns, reply latency or adjacent-turn gaps, sender message-volume tiers
 ```
 
 ## Supported Scenarios
@@ -46,7 +46,7 @@ Common format examples:
 | Term | Meaning |
 |:---:|:---:|
 | Agent | An AI assistant capable of autonomous planning and execution, able to complete multi-step tasks per your instructions |
-| SKILL | A capability unit packaged as files that an Agent can load and reuse; the `ChatAnalysis/` directory in this repository is a SKILL |
+| SKILL | A capability unit packaged as files that an Agent can load and reuse; the `chat-analysis/` directory in this repository is a SKILL |
 | Sub-agent | A parallel worker spawned by the main Agent to handle bulk or independent subtasks |
 | TOKEN | The basic unit of billing and context for large language models; more text means higher consumption |
 
@@ -54,7 +54,7 @@ Common format examples:
 
 ### Steps
 
-1. **Register the SKILL** — clone or download the repository and place the `ChatAnalysis/` directory into the skill directory agreed by your Agent platform (see "Installation" for details)
+1. **Register the SKILL** — clone or download the repository and place the `chat-analysis/` directory into the skill directory agreed by your Agent platform (see "Installation" for details)
 2. **Trigger analysis** — send the trigger command in conversation (e.g., `/chat-analysis` with Claude Code)
 3. **Provide the data path** — tell the Agent where your chat record file or directory is
 4. **Confirm configuration** — answer prompts about chat platform, chat mode, output options, etc. (see "Usage")
@@ -66,14 +66,14 @@ Common format examples:
 
 ### Prerequisites
 
-- An Agent platform compatible with the [AgentSkill specification](https://github.com/anthropics/claude-code/blob/main/docs/agent_skills.md) (e.g., [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [OpenCode](https://github.com/sst/opencode), [AstrBot](https://github.com/Soulter/AstrBot))
+- An Agent platform that supports the open [Agent Skills](https://agentskills.io) format (e.g., [Claude Code](https://code.claude.com/docs/en/skills), [OpenAI Codex](https://github.com/openai/codex), [OpenCode](https://opencode.ai/docs/skills/), [Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/skills.md), [AstrBot](https://docs.astrbot.app/use/skills.md))
 
 ### Obtaining and Registering
 
 This SKILL is not a standalone program — it is a "skill pack" for Agents to load. Registration steps:
 
-1. **Obtain** — Clone or download this repository; the `ChatAnalysis/` directory inside is the SKILL itself
-2. **Register** — Place the `ChatAnalysis/` directory into the skill directory agreed by your Agent platform (the path varies by platform, e.g., Claude Code's skills directory; see your platform docs), or import it in the platform's own way
+1. **Obtain** — Clone or download this repository; the `chat-analysis/` directory inside is the SKILL itself
+2. **Register** — Place the `chat-analysis/` directory into the skill directory agreed by your Agent platform (common locations include Claude Code's `.claude/skills/` or `~/.claude/skills/`, the cross-client `.agents/skills/`, and Gemini CLI's `.gemini/skills/`; see your platform docs), or import it in the platform's own way
 
 ```bash
 # Clone the repository
@@ -83,33 +83,20 @@ cd ChatAnalysis.SKILL
 
 ### Recommended Environment
 
-- Python 3.8+ (parsing and HTML rendering scripts are generated at runtime; Python is recommended)
+- Python 3.11+ (parsing and HTML rendering scripts are generated at runtime; Python is recommended)
 - `pip install markdown` (required for HTML rendering; the tool will prompt you at runtime)
 
-> This SKILL is a general-purpose specification, not tied to any specific Agent platform or environment. The Agent adapts the script implementation based on what's actually available; if something is missing, just follow the prompts.
+> This SKILL follows the open Agent Skills format and works across several clients. Sub-agent and tool capabilities differ between clients; the Agent adapts the script implementation to what is available and degrades gracefully.
 
-### Repository Structure (for developers)
+### Developer Documentation
 
-```
-ChatAnalysis/                 ← The SKILL itself (point to this directory when registering)
-├── SKILL.md                  ← SKILL definition and full workflow specification
-├── examples/
-│   └── sample_chat.md        ← Sample chat data
-└── references/               ← Reference documents
-    ├── script_writing_guide.md   ← Parser / statistics / rendering script patterns
-    ├── methodology.md            ← Statistical dimensions, deep analysis framework
-    ├── topic_patterns.md         ← Topic detection patterns
-    ├── personality_guide.md      ← Personality profile writing guide
-    ├── frontend_spec.md          ← CSS design system, layout specification
-    ├── sensitive_content.md      ← Sensitive content definition and handling
-    └── output_structure.md       ← Full output directory structure
-```
+See [chat-analysis/README.en-US.md](chat-analysis/README.en-US.md) for the directory structure and development checks.
 
 ## Usage
 
 ### Configuration Items
 
-1. **Chat platform** — QQ, WeChat, Telegram, Discord, WhatsApp, or auto-detect
+1. **Chat platform** — QQ, WeChat, Telegram, Discord, WhatsApp, Slack, or auto-detect
 2. **Chat mode** — Private or group (auto-detectable)
 3. **Focus user** — The user to analyze in depth (usually your own account)
 4. **Output directory** — Where to write results
@@ -123,15 +110,16 @@ ChatAnalysis/                 ← The SKILL itself (point to this directory when
 12. **Sensitive content showcase** — Optional, requires explicit request
 13. **Max parallel sub-agents** — Private chat default 3, group chat default 5, max 9
 14. **Avatar embedding** — Optional, if the raw data contains avatars
+15. **Real identity data** — All chats are anonymized by default; real names, accounts and other identity data appear only after explicit authorization
+16. **Time zone** — If the export does not carry a time zone, ask the user; do not silently use the local machine time zone
 
 ### Extra Options for Group Chats
 
 In group chat mode, you will be asked additionally:
 
-15. **TOP N** — Generate personality profiles for the top N active users (default 10)
-16. **more/ standalone pages** — Multi-select, confirmed item by item: Highlights (20-30 quotes), Legends (10-20 quotes), all off by default
-17. **Chat Adventures** — Adventure diaries written from different users' first-person perspectives (off by default)
-18. **Real identity data** — Whether to allow real identities (real names, phone numbers, etc.) in group chat output (anonymized by default)
+17. **TOP N** — Generate profiles for the top N active users (default 10)
+18. **more/ standalone pages** — Multi-select, confirmed item by item: Highlights (20-30 quotes), Legends (10-20 quotes), all off by default
+19. **Chat Adventures** — Adventure diaries written from different users' first-person perspectives (off by default)
 
 ### Output
 
@@ -147,7 +135,7 @@ In group chat mode, you will be asked additionally:
 - Personality profiles per user
 - Topic reports
 - Highlights / Legends showcase pages (optional)
-- Activity cliff detection (tier-based)
+- Sender message-volume tiers
 - Chat Adventures (optional)
 
 ## Design Philosophy
@@ -259,9 +247,9 @@ Adventure diaries written from different users' first-person perspectives. Each 
 
 Generates a single-page HTML with all messages, browsable along the timeline. Messages are grouped into 5-minute intervals. Sensitive content is individually collapsible via `<details>`. Media files are inserted as links (not embedded). Contains footer links (if allowed by user). Outputs to `html/.whole/`, independently deployable.
 
-### TOP N Leaderboard + Activity Cliff Detection
+### TOP N Leaderboard + Sender Message-Volume Tiers
 
-In group chat mode, generates an activity ranking. Top three are highlighted; clicking jumps to the personality profile. Automatically detects activity cliffs (tier-based), distinguishing core active, moderately engaged, and lurking users.
+In group chat mode, generates an activity ranking. Top three are highlighted; clicking jumps to the profile. Sender message-count rankings are used to identify gaps and tiers, distinguishing core active, moderately engaged, and lurking users. This is a cross-sectional tier view, not a time-series drop in activity.
 
 ### HTML Style Themes
 
@@ -314,8 +302,8 @@ By default, sensitive judgment applies to media files only; optionally extended 
 
 ### Privacy
 
-- Real identities (real names, phone numbers, etc.) of group chat members are anonymized by default
-- In private chats, both parties' identities are allowed (both already know each other)
+- Real identities (real names, accounts, avatars, original file names, media metadata, etc.) are anonymized by default in all chats, including private chats
+- Real identity data appears only after explicit user authorization
 - At task startup, you will be asked whether to allow real identity data in the output
 
 ### Data Requirements
@@ -346,7 +334,7 @@ No. The parsing and HTML rendering scripts are generated automatically by the Ag
 A SKILL is not a standalone program — it is a specification document pack for Agents to load. The Agent reads it and executes the analysis accordingly, which is why it adapts to different data formats and environments.
 
 **Q: The Agent does not respond after registration. What should I do?**
-First confirm that the `ChatAnalysis/` directory is placed in the platform's agreed skill directory, and check that the trigger command follows the platform's convention. If it still fails, consult your platform's skill documentation.
+First confirm that the `chat-analysis/` directory is placed in the platform's agreed skill directory, and check that the trigger command follows the platform's convention. If it still fails, consult your platform's skill documentation.
 
 **Q: What Python command should I use on Windows?**
 Use `python`, not `python3`.
