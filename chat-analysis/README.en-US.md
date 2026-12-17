@@ -19,25 +19,43 @@ chat-analysis/
 │       ├── group_sample.jsonl
 │       └── injection_chat.md
 ├── references/
+│   ├── chat-analysis.input.v1.schema.json
 │   ├── data_adapters.md
 │   ├── frontend_spec.md
 │   ├── handbook.md
+│   ├── html_output_routes.md
+│   ├── input_conversion_excel.md
+│   ├── input_conversion_json.md
+│   ├── input_conversion_text.md
+│   ├── input_format.md
 │   ├── methodology.md
 │   ├── output_structure.md
 │   ├── personality_guide.md
+│   ├── play_statistics.md
 │   ├── script_writing_guide.md
 │   ├── security.md
 │   ├── sensitive_content.md
 │   └── topic_patterns.md
 └── scripts/
+    ├── validate_input.py
     ├── validate_skill.py
     └── validate_run.py
 ```
 
+## Output Contract
+
+- Output modes are `md`, `html` (default), and `all`. For `html` / `all`, Phase 0.3 selects the HTML implementation route.
+- Static route (`static`, default): zero external runtime dependencies; generates `.output/html/<form>/` with HTML + CSS + JS and supports all form directories plus `file://` browsing.
+- VitePress route (`vitepress`, optional): sources live in `.output/vitepress/sites/<name>/`, build to `.output/vitepress/dist/<name>/`, then publish to `.output/html/<form>/`. Requires Node.js and user-authorized dependency installation.
+- New runs write `.output/output_manifest.json` (mode, route, forms, entry, fallback). Save the validation record with `validate_run.py --report .output/validation.json`.
+- See [references/output_structure.md](references/output_structure.md) for the contract and [references/html_output_routes.md](references/html_output_routes.md) for route details and official sources.
+
 ## Development Checks
 
 - Package structure and frontmatter: `python chat-analysis/scripts/validate_skill.py`
+- Normalized input `chat-analysis.input.v1`: `python chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl`
 - Runtime output: `python chat-analysis/scripts/validate_run.py --output .output --stage all`
+- Save validation record: `python chat-analysis/scripts/validate_run.py --output .output --stage all --report .output/validation.json`
 - Evaluation assets and fixtures: see [evals/README.md](evals/README.md).
 
-The scripts use only the Python standard library. Run `validate_run.py` after Phase 1 and before delivery.
+The scripts use only the Python standard library. Run `validate_run.py` after Phase 1 and before delivery. It reads `output_manifest.json` and recognizes both static and VitePress routes; automated checks do not cover browser hydration, Vue template injection, or JavaScript search-index content.
