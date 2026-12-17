@@ -320,13 +320,13 @@ In group chat mode, generates an activity ranking by default (TOP N default 10, 
 
 5 preset visual styles, chosen at task startup in html/all mode; Apple is the default:
 
-| Theme | Style | Accent |
+| Theme | Style | Accent (light / dark) |
 |:---:|:---:|:---:|
-| Apple (default) | Apple-inspired, clean and minimal | `#007aff` blue |
-| Nord | Nordic cool tones, soft and muted | `#88c0d0` frost blue |
-| Dracula | Dark purple, predominantly dark | `#bd93f9` purple |
-| Gruvbox | Retro warm tones, nostalgic feel | `#d79921` gold |
-| Solarized | Balanced low contrast, eye-friendly | `#268bd2` cyan |
+| Apple (default) | Bright, precise, like a polished annual brief | `#0065d3` / `#2b94ff` |
+| Nord | Cool, quiet, low-saturation reading-room paper | `#466488` / `#8fc4d3` |
+| Dracula | Night-shift editor's desk; high-contrast dark is primary | `#8d4aa8` / `#c29cf9` |
+| Gruvbox | Warm old paper, lamplit proof sheet | `#86570f` / `#e4b250` |
+| Solarized | Calm blue-grey reading room, precise and lucid | `#1b6193` / `#6fb4e5` |
 
 ### HTML Page Layouts
 
@@ -344,9 +344,9 @@ In group chat mode, generates an activity ranking by default (TOP N default 10, 
 - **Hand-written static route** — Pure HTML + CSS + JS, zero external runtime dependencies, opens directly from local files
 - **VitePress route** — Optional, requires Node.js; sources in `.output/vitepress/sites/<name>/`, build to `.output/vitepress/dist/<name>/`, then publish to `.output/html/<form>/`
 - **Independently deployable** — Each `.xxx/` directory is fully self-contained (.assets + resources + pages); the static route can be deployed independently to any static server, while VitePress 1.x requires a deployment path matching `base`
-- **Light / dark mode** — One-click toggle, persisted across pages
+- **Light / dark mode** — One-click toggle; a same-origin site remembers the choice when possible, and `file://` pages may be isolated
 - **Relative paths** — The hand-written static route uses relative paths throughout and is relocatable; VitePress 1.x `base`-generated paths are a controlled exception: never hand-write them, and deploy only under the path matching `base` (not freely relocatable). Hand-written filesystem absolute paths, `file://`, and hardcoded domains remain forbidden
-- **Responsive** — Mobile-friendly, 768px breakpoint
+- **Responsive** — Checked at 375 / 768 / 1024 / 1440px; the Wide TOC becomes a same-source collapsed directory on narrow screens
 
 ## Important Notes
 

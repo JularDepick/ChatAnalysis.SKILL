@@ -69,7 +69,7 @@ from urllib.parse import urlparse
 # 同时检查 html lang、meta charset、敏感标记是否成对。
 ```
 
-完整字段与规则见 [output_structure.md](output_structure.md)、[frontend_spec.md](frontend_spec.md)、[security.md](security.md)。对交付物扫描绝对路径、原始身份、媒体元数据与危险内容。
+完整字段与规则见 [output_structure.md](output_structure.md)、[frontend_spec.md](frontend_spec.md)、[security.md](security.md)。HTML 界面另按 frontend_spec.md 第 12 节交付前 UI 验收清单执行;对交付物扫描绝对路径、原始身份、媒体元数据与危险内容。
 
 ## 5. 事件时间线校验样例
 

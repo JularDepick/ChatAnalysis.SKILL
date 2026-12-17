@@ -1,5 +1,6 @@
 # Agent Runtime
 AGENTS*.md
+.skills/
 .agent/
 .agents/
 version.index.md

@@ -509,51 +509,32 @@ def cluster_bootstrap_ci(rows, stat_fn, unit_key, B=2000, seed=20261217):
 
 ### 3.1 CSS 设计系统
 
-完整的 CSS 变量体系、5 种预设主题色值、布局系统见 `frontend_spec.md` 第 2 节。本节仅列出脚本生成时的关键约定：
+设计 token、字体、色板、布局、组件、可访问性与界面验收以 [frontend_spec.md](frontend_spec.md) 为唯一事实源。本节只保留脚本流程与模板,不复制视觉数值、完整 CSS 或 aria 文案;发现不一致时按规范实现并回写本节。
 
-- 所有颜色、间距、圆角通过 CSS 变量引用,禁止硬编码色值
-- 主题切换通过 `[data-theme="dark"]` 选择器实现
-- Python 脚本中用 `build_css(theme_name)` 函数注入主题变量到 `:root`
-- 每个 `.xxx/` 形式目录独立包含 `.assets/style.css`,不跨目录引用
+- 按选定主题调用 `build_css(theme_name)` **一次**,生成一份同时包含浅色 `:root` 与 `[data-theme="dark"]` 变量的完整 `style.css`;运行时只切换 `data-theme`,不在浏览器中重新调用 Python 或重建 CSS。
+- 把同一份 `style.css` 与 `theme.js` 写入每个选中的 `.xxx/.assets/`;每个形式目录自包含,不跨目录引用。
+- 页面结构统一取 `frontend_spec.md` 3.2 的页面外壳;`theme.js` 在 `<head>` 中同步加载(不要 `defer`/`async`),由它处理主题初始化、按钮绑定与打印前后的 `details` 展开。
+- 不在脚本中另造主题色、字族、字号、圆角、断点或 aria 文案;数值与规则从规范引用。
 
 ### 3.2 字体栈
 
-字体定义见 `frontend_spec.md` 2.2 节。核心字体栈：`-apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`。
+字体策略与字族、字号 token 见 [frontend_spec.md](frontend_spec.md) 2.1、2.2 与 5.1。本指南不复写字体栈;不得引入在线字体、`@import` 或网络来源的 `@font-face`。
 
 ### 3.3 主题切换(localStorage)
 
-主题切换的完整 HTML/CSS/JS 实现见 `frontend_spec.md` 2.4 节。关键要点：
+实现以 [frontend_spec.md](frontend_spec.md) 2.4 为准: `theme.js` 在 `<head>` 立即设置 `data-theme` 与 `color-scheme`,在 `DOMContentLoaded` 后绑定主题按钮。按钮采用规范的动作名方案: 可见文字与 `aria-label` 随明暗切换并包含可见文字,不设 `aria-pressed`;若用固定名称开关则必须同时改为 `aria-pressed` 方案,不得混用。
 
-- `<head>` 中内联初始化脚本(防闪烁)
-- 切换按钮使用 `aria-label="切换主题"`
-- `localStorage` 持久化用户选择,跨页面保持
+`localStorage` 读写只在同源下尽力保持,`file://` 下可能按页面隔离;须用 `try/catch` 兜底,无已保存偏好时跟随 `prefers-color-scheme`。不要另写第二套按钮文案、存储键或内联脚本。
 
 ### 3.4 排行榜组件(群聊)
 
-HTML 结构如下,完整 CSS 见 `frontend_spec.md` 4.2 节。
+排行榜的数据口径、排序、并列与覆盖率见 [play_statistics.md](play_statistics.md)。条目 class、量值条 `--bar-scale`、`aria-hidden`、44px 目标与窄屏第二行布局见 [frontend_spec.md](frontend_spec.md) 4.2 与 4.10;本文不再复制 HTML。
 
-```html
-<a class="leaderboard-item" href="personality/用户名.html">
-    <span class="leaderboard-rank top3">#1</span>
-    <span class="leaderboard-name">用户名</span>
-    <span class="leaderboard-count">2638 条</span>
-    <div class="leaderboard-bar">
-        <div class="leaderboard-bar-fill" style="width:100%"></div>
-    </div>
-</a>
-```
+脚本只负责按 `N_H` 计算排序,并以服务端确定的 0 到 1 数值填充 `style="--bar-scale:…"`;不得把别名、标题或原文写进 `style`。文字数量必须原样可读,量值条只是重复信息。
 
 ### 3.5 危险/警告区块(高风险内容)
 
-完整样式见 `frontend_spec.md` 4.3 节。HTML 结构：
-
-```html
-<div class="danger-block">
-    <p>原始聊天内容在这里...</p>
-</div>
-```
-
-CSS 使用 `var(--danger)` 变量(非硬编码色值),暗色模式下自动适配。
+DOM 结构、真实标题节点 `.danger-title` 与样式见 [frontend_spec.md](frontend_spec.md) 4.3;一般敏感内容用 4.4 的引用块。生成器必须输出真实的高危提醒文本节点,不得用 `::before` 生成警告文字;不得根据聊天原文匹配后赋予危险样式。`<details>` 的 `summary` 已提供可见警告文案时不重复叠标题。
 
 ### 3.6 Markdown 扩展
 
@@ -563,68 +544,33 @@ CSS 使用 `var(--danger)` 变量(非硬编码色值),暗色模式下自动适�
 EXTENSIONS = ["tables", "fenced_code", "toc", "nl2br", "sane_lists", "smarty"]
 ```
 
-将 Markdown 引用块转换为危险区块：
+将生成器自己产生的“高危提醒”引用块转换为危险区块,并保留真实标题节点:
 ```python
 html = re.sub(
     r'<blockquote>\s*<p>\s*<strong>高危提醒</strong>(.*?)</blockquote>',
-    r'<div class="danger-block">\1</div>',
+    r'<div class="danger-block"><p class="danger-title">高危提醒</p>\1</div>',
     html, flags=re.DOTALL
 )
 ```
 
+该替换只处理受控的内部 Markdown 约定,不是 HTML 净化器。所有动态文本仍须按 [security.md](security.md#安全渲染) 转义。
+
 ### 3.7 媒体嵌入
 
-报告中引用媒体文件时,**必须使用 HTML 标签**(`<img>`、`<audio>`、`<video>`),不能用纯文本占位符。关键是固定一个维度(width 或 height)到固定 px 值,不超过屏幕较短一边的 50%。
+报告正文引用媒体时,**必须使用 HTML 标签**(`<img>`、`<audio>`、`<video>`),不能用 Markdown 图片语法或纯文本占位符。使用相对路径与资源白名单;具体尺寸、圆角 token、横图/竖图、音频/视频与纯文本玩法例外的完整规则和示例见 [frontend_spec.md](frontend_spec.md) 6 节(本指南不复制数值)。
 
-**所有媒体引用必须使用相对路径**,不使用绝对路径或 `file://` 协议,确保输出目录可迁移部署。
-
-**图片：**
-```html
-<!-- 固定宽度（推荐，大多数场景） -->
-<img src="resources/images/photo.jpg" alt="描述" style="max-width: min(360px, 50vw); height: auto; border-radius: 10px;">
-
-<!-- 固定高度（竖图/长图） -->
-<img src="resources/images/tall.jpg" alt="描述" style="max-height: min(360px, 50vw); width: auto; border-radius: 10px;">
-```
-
-**音频：**
-```html
-<audio controls style="max-width: min(360px, 50vw); width: 100%;">
-    <source src="resources/audio/voice.mp3" type="audio/mpeg">
-</audio>
-```
-
-**视频：**
-```html
-<video controls style="max-width: min(360px, 50vw); border-radius: 10px;">
-    <source src="resources/video/clip.mp4" type="video/mp4">
-</video>
-```
-
-**尺寸约束规则：**
-- 取 `min(360px, 50vw)` 作为基准值(360px 在大多数屏幕上 < 50vw)
-- 横图固定 width,竖图固定 height,另一维度 `auto` 保持比例
-- 不使用百分比宽度(避免在不同布局下溢出)
-- 所有媒体标签加 `border-radius: 10px` 保持圆角风格(对应 `--radius-md`)
-
-**Markdown 中的写法：** 在 md 文件中直接写 HTML 标签,不要用 `![alt](url)` 语法(无法控制尺寸)：
-```markdown
-<img src="resources/images/screenshot.png" alt="截图" style="max-width: min(360px, 50vw); height: auto; border-radius: 10px;">
-```
-
-**善用原始媒体：** 报告引用聊天原文时,如果原始消息包含图片/音频/视频,应主动将对应媒体嵌入报告。媒体是聊天的重要组成部分,图文并茂的报告比纯文字更有质感。
-
-**选择性迁移：** 只有实际被报告引用的媒体文件才从 `data/` 迁移到对应 `.xxx/` 形式目录的 `resources/` 下。不要全量复制原始数据中的媒体。
+- 如引用聊天中的媒体: 仅在报告正文按规范嵌入;`.whole/chat.html` 的逐条消息用安全链接是显式例外,三个纯文本玩法不嵌入任何媒体。
+- 只有实际被报告引用的媒体文件才从 `data/` 迁移到对应 `.xxx/` 形式目录的 `resources/` 下,不共享、不全量复制。
 
 ### 3.8 CSS 主题系统(Python Dict → CSS 变量)
 
-完整的 5 种预设主题(Apple、Nord、Dracula、Gruvbox、Solarized)Python 字典定义见 `frontend_spec.md` 2.3 节。
+完整的 5 种预设主题(Apple、Nord、Dracula、Gruvbox、Solarized)的 Python 字典(含 `on-accent`)见 [frontend_spec.md](frontend_spec.md) 2.3 节。
 
 **实现要点：**
-- 用 Python 字典定义主题色值,运行时 `build_css(theme_name)` 生成 CSS 变量注入 `:root`
-- 每个主题含 light/dark 两个变体字典
-- 所有 CSS 规则引用变量(如 `var(--accent)`),禁止硬编码色值
-- 主题切换只需重新调用 `build_css()` 生成不同 CSS,无需修改 HTML 结构
+- 用 Python 字典定义主题色值;`build_css(theme_name)` 在生成期一次输出浅色 `:root` 与 `[data-theme="dark"]` 两套变量,写入 `style.css`。
+- 每个主题含浅色/暗色两个变体字典与 `on-accent`;accent 填充上的文字用 `var(--on-accent)`,不要写死 `#fff`。
+- 所有组件规则引用 token(如 `var(--accent)`、`var(--radius-md)`),禁止在组件中硬编码主题色或圆角;修改主题色后按规范 2.3 重算对比度。
+- 运行时主题切换只改 `data-theme`,不重新生成 CSS、不修改 HTML 结构。
 
 ### 3.9 分类名自动检测
 
@@ -647,7 +593,7 @@ for d in os.listdir(md_dir):
 
 ### 3.10 页面生成模式
 
-每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。
+每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。以下模板假定已 `import html`;所有动态文本必须以 `html.escape(..., quote=True)` 转义后进入 HTML,不得直接拼接未转义的标题、别名或链接。
 
 ```python
 def convert_file(md_path, html_path, category, filename, css, cat_names, footer=""):
@@ -658,12 +604,12 @@ def convert_file(md_path, html_path, category, filename, css, cat_names, footer=
     cat_name = cat_names.get(category, category)
 
     nav = (
-        f'<div class="nav">'
+        f'<nav class="breadcrumb" aria-label="面包屑">'
         f'<a href="../index.html">首页</a>'
-        f'<span class="sep">›</span>'
-        f'<a href="index.html">{cat_name}</a>'
-        f'<span class="sep">›</span>'
-        f'{title}</div>\n'
+        f'<span class="sep" aria-hidden="true">›</span>'
+        f'<a href="index.html">{html.escape(cat_name, quote=True)}</a>'
+        f'<span class="sep" aria-hidden="true">›</span>'
+        f'<span aria-current="page">{html.escape(title, quote=True)}</span></nav>\n'
     )
 
     body = md_to_html(md_content)
@@ -688,7 +634,9 @@ def generate_index(category, files_info, css, cat_names, footer=""):
         f'<li><a href="{fname}">{title}</a></li>\n'
         for fname, title in sorted(files_info)
     )
-    nav = f'<div class="nav"><a href="../index.html">首页</a><span class="sep">›</span>{cat_name}</div>'
+    nav = (f'<nav class="breadcrumb" aria-label="面包屑">'
+           f'<a href="../index.html">首页</a><span class="sep" aria-hidden="true">›</span>'
+           f'<span aria-current="page">{html.escape(cat_name, quote=True)}</span></nav>')
     body = f"<h1>{cat_name}</h1>\n<ul>\n{items}\n</ul>"
     return make_page(cat_name, nav, body, css, footer)
 
@@ -711,7 +659,7 @@ def generate_main_index(all_files, css, cat_names, footer=""):
 当某个页面中同类链接超过 5 个时,使用 `<details>` 标签收起,默认折叠,用户点击展开。适用于所有包含链接列表的页面(首页、子索引页等)。
 
 ```html
-<details>
+<details class="collapsed-links">
   <summary>话题专题（N 篇）</summary>
   <ul>
     <li><a href="topic/xxx.html">话题1</a></li>
@@ -794,13 +742,13 @@ def merge_time_display(messages, gap_seconds=300):
 
 ```html
 <div class="time-group">
-    <div class="time-header">2026-03-17 22:30</div>
-    <div class="msg">用户A：消息1</div>
-    <div class="msg">用户B：消息2</div>
-    <div class="msg">用户A：消息3</div>
+    <time class="time-header" datetime="2026-03-17T22:30:00+08:00">2026-03-17 22:30</time>
+    <div class="msg"><span class="sender">用户A：</span>消息1</div>
+    <div class="msg"><span class="sender">用户B：</span>消息2</div>
+    <div class="msg"><span class="sender">用户A：</span>消息3</div>
 </div>
 <div class="time-group">
-    <div class="time-header">2026-03-17 23:15</div>
+    <time class="time-header" datetime="2026-03-17T23:15:00+08:00">2026-03-17 23:15</time>
     <!-- 新分组 -->
 </div>
 ```
