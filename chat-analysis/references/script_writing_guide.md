@@ -2,7 +2,7 @@
 
 本文档包含运行时编写分析脚本的模式、约定和最佳实践。脚本不是预置的——每次任务根据实际数据格式现场生成。
 
-> 更新说明(2026-12-17): 唯一标准输入契约 `chat-analysis.input.v1` 见 [input_format.md](input_format.md);原始格式探测见 [data_adapters.md](data_adapters.md);三类输入的参考转换程序见 [input_conversion_json.md](input_conversion_json.md)、[input_conversion_excel.md](input_conversion_excel.md)、[input_conversion_text.md](input_conversion_text.md);安全渲染、转义、路径与隐私见 [security.md](security.md);玩法总体、分母、Wilson 与 bootstrap、最低门槛和 P1-P11 口径见 [play_statistics.md](play_statistics.md)。本文所有统计与渲染示例只读取 `normalized.jsonl` 的标准字段;渲染示例中的动态值必须按 security.md 转义,不得直接照抄不安全的 f-string。
+> 更新说明(2026-12-17): 唯一标准输入契约 `chat-analysis.input.v1` 见 [input_format.md](input_format.md);原始格式探测见 [data_adapters.md](data_adapters.md);三类输入的参考转换程序见 [input_conversion_json.md](input_conversion_json.md)、[input_conversion_excel.md](input_conversion_excel.md)、[input_conversion_text.md](input_conversion_text.md);安全渲染、转义、路径与隐私见 [security.md](security.md);玩法总体、分母、Wilson 与 bootstrap、最低门槛和 P1-P14 口径见 [play_statistics.md](play_statistics.md)。本文所有统计与渲染示例只读取 `normalized.jsonl` 的标准字段;渲染示例中的动态值必须按 security.md 转义,不得直接照抄不安全的 f-string。
 
 ## 核心原则
 
@@ -70,11 +70,11 @@ def classify_message(message):
 ```text
 原始文件 → 容器/结构探测(带置信度) → 适配器映射函数 → 标准 message 列表
         → 去重、派生 ID、回复解析、排序 → 写 header + messages
-        → validate_input.py → chat_stats.json
+        → 自编写的标准输入校验 → chat_stats.json
 ```
 
 - 适配器只负责原始结构到 [input_format.md](input_format.md) 字段的映射;统计函数不读取平台原始字段。
-- 参考程序见 [JSON 转换指南](input_conversion_json.md)、[Excel 与 CSV 转换指南](input_conversion_excel.md)、[纯文本转换指南](input_conversion_text.md)。把参考代码改写为运行时脚本写到 `.output/scripts/`,再运行 `python -B chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl`。
+- 参考程序见 [JSON 转换指南](input_conversion_json.md)、[Excel 与 CSV 转换指南](input_conversion_excel.md)、[纯文本转换指南](input_conversion_text.md)。把参考代码改写为运行时脚本写到 `.output/scripts/`,再按 [validation_examples.md](validation_examples.md) 与 [input_format.md](input_format.md) 自行编写并运行标准输入校验。
 - 不在统计阶段重新解析原始文件;不在报告生成阶段重新读取原始文件。
 
 ### 1.4 常见错误
@@ -891,7 +891,7 @@ if sys.platform == "win32":
 
 ### 5.2 数据验证
 
-先运行 `python -B chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl`,再验证:
+按 [validation_examples.md](validation_examples.md) 与 [input_format.md](input_format.md) 自行编写并运行标准输入校验,再验证:
 - 标准文件校验通过,`counts` 与实际行数一致
 - 总消息数 > 0;日期范围非空,或说明所有时间均无效
 - 至少找到 1 个发送者,或说明发送者缺失

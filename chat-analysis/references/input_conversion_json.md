@@ -113,7 +113,7 @@
 python -B convert_json.py data/qce.json --out .output/normalized --report-tz Asia/Shanghai --source-tz Asia/Shanghai --source-tz-status metadata --profile qce-v6 --conversation-id conv:qce:123456
 python -B convert_json.py data/telegram.json --profile telegram --chat-id 555 --out .output/normalized --report-tz Asia/Shanghai --source-tz Asia/Shanghai
 python -B convert_json.py data/messages.jsonl --profile generic --timestamp-unit ms --out .output/normalized --report-tz Asia/Shanghai --source-tz Asia/Shanghai
-python -B chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl
+# 校验：按 input_format.md 与 validation_examples.md 自行编写并运行
 ```
 
 ### 6.1 参考 Python 程序
@@ -840,4 +840,4 @@ if __name__ == "__main__":
 - `timestamp_ms` 与 `timestamp_utc` 一致;`report_timezone` 不是本机时区;无法解析的时间有标记。
 - `kind` 与 `media` 对应;`text` 无媒体占位符;回复、转发、系统消息字段正确。
 - `counts` 与实际行数一致;重复与排除有报告;排序符合 6.5。
-- 已运行 `validate_input.py` 且返回 0;转换报告的 `assumptions` 与 `loss_notes` 已写入交付限制说明。
+- 已按 [input_format.md](input_format.md) 与 [validation_examples.md](validation_examples.md) 自行编写校验并通过;转换报告的 `assumptions` 与 `loss_notes` 已写入交付限制说明。

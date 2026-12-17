@@ -196,7 +196,7 @@ events[] 可以包含 confirmed 与 candidate;views 只汇总 confirmed。candid
 ## 7. 数据契约 chat-analysis.event-timeline.v1
 
 - 文件: .output/event_timeline/events.json;UTF-8 无 BOM;单个 JSON 对象;建议两空格缩进并以换行结尾。
-- 正式 schema: [event-timeline.v1.schema.json](event-timeline.v1.schema.json)(形状);语义校验见 [validate_event_timeline.py](../scripts/validate_event_timeline.py)。
+- 正式 schema: [event-timeline.v1.schema.json](event-timeline.v1.schema.json)(形状);语义校验由 Agent 按第 12 节清单与 [validation_examples.md](validation_examples.md) 的样例自行编写。
 - 合成示例: [event_timeline.example.json](../examples/event_timeline.example.json) 与 [event_timeline.normalized.jsonl](../examples/event_timeline.normalized.jsonl)。
 
 ### 7.1 顶层字段
@@ -438,7 +438,7 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 ```
 
 - 所有路径相对 .output/,不得含绝对路径或 ..;pages 只列实际生成的形式目录。
-- 现有 validate_run.py 不识别该可选块,也不会因未知键报错;若后续把检查并入 validate_run.py,必须保持缺省兼容。
+- 若运行时生成的总校验包含可选块检查,必须保持未启用任务不要求该块。
 - .output/scripts/ 可保留运行时生成脚本;不得写入原始聊天正文或原始身份。
 
 ## 11. HTML 路线、形式目录与兼容
@@ -460,23 +460,17 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 
 ### 11.3 兼容性
 
-- 未启用时: 不新增文件,不改既有 md/、html/、output_manifest 字段;validate_skill.py 与 validate_run.py 的既有行为不变。
+- 未启用时: 不新增文件,不改既有 md/、html/、output_manifest 字段。
 - 启用时: 不改变任何默认报告的分母、章节或文件命名;新页面使用 more/ 下的独立子目录,不占用既有 brilliant/legendary 路径。
 - 输出模式 md 只生成 events.json 与 event-timeline.md;html/all 另生成 HTML 与形式目录副本。
 - 所有形式目录仍完全自包含;.pure = .full - 敏感事件(包括数据副本与搜索索引)。
 
 ## 12. 校验
 
-```text
-python -B chat-analysis/scripts/validate_event_timeline.py .output/event_timeline/events.json --normalized .output/normalized/normalized.jsonl
-python -B chat-analysis/scripts/validate_event_timeline.py chat-analysis/examples/event_timeline.example.json --normalized chat-analysis/examples/event_timeline.normalized.jsonl
-```
+使用 SKILL 的 Agent 按本节验收清单自行编写并运行校验,可参考 [validation_examples.md](validation_examples.md) 的样例改写;不依赖内置校验脚本。检查: schema_version;event_id 唯一与格式;状态与置信度组合;证据角色与 message_id 存在;start_ms/end_ms 等于 anchor/supporting 证据时间极值;区间 partition 与间隔阈值;fragment 为 normalized 连续切片且消息字段逐字一致(redacted 例外);sender_alias 一致;participant 别名有据;views 重算一致;coverage 计数与 messages_in_event_fragments;non_events 与 omissions 的引用。
 
-校验器为零依赖 Python 标准库脚本,只读输入。检查: schema_version;event_id 唯一与格式;状态与置信度组合;证据角色与 message_id 存在;start_ms/end_ms 等于 anchor/supporting 证据时间极值;区间 partition 与间隔阈值;fragment 为 normalized 连续切片且消息字段逐字一致(redacted 例外);sender_alias 一致;participant 别名有据;views 重算一致;coverage 计数与 messages_in_event_fragments;non_events 与 omissions 的引用。
-
-- 可选 --alias-map 接收本地 sender_id 到别名的映射,不写入交付物;不提供时只检查同一 sender 的别名一致性。
-- 退出码 0 为通过;非 0 必须修正或如实降级/记录未通过项。JSON 形状可另用 [event-timeline.v1.schema.json](event-timeline.v1.schema.json) 校验。
-- validate_run.py 仍是总输出校验器;本脚本不替代它。合并到主分支时可在 validate_run.py 增加可选块检查,但不得要求未启用任务提供文件。
+- 如需别名对照,在本地维护 sender_id 到别名的映射,不写入交付物;校验同一 sender 的别名一致性。
+- 任一项失败时必须修正或如实降级,并记录未通过项。JSON 形状可另用 [event-timeline.v1.schema.json](event-timeline.v1.schema.json) 校验。
 
 ## 13. 限制与未决
 
@@ -486,4 +480,4 @@ python -B chat-analysis/scripts/validate_event_timeline.py chat-analysis/example
 - 置信度是定性编辑判断;无统计区间、无显著性、无流行率。事件计数不能外推为“这个群最重要的事”。
 - LLM 偏好戏剧性、长消息和清晰叙事,可能漏掉平淡但真实的事件;反例检索与独立复核只能降低风险,不能消除。
 - 维基百科式的中性、简洁、可核查写法是本规范的设计目标;编写期间维基媒体域名不可达,未引用其指南原文。
-- 未决: 是否把 event_timeline 可选块纳入 validate_run.py 的正式检查;是否提供每个事件的独立详情页(当前为同页锚点);是否把事件账本接入 P10 群聊历险记(当前仅可引用,不自动联动)。
+- 未决: 是否提供每个事件的独立详情页(当前为同页锚点);是否把事件账本接入 P10 群聊历险记(当前仅可引用,不自动联动)。

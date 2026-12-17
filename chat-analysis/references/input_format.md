@@ -272,7 +272,7 @@
 - 破坏性变更必须发布 `chat-analysis.input.v2`: 删除或改名必需字段、改变字段语义或类型、收紧必需要求、改变排序或去重规则、改变 `message_id` 生成规则、向封闭枚举增加值。
 - v1 内允许的向后兼容变更只有新增可选字段、可选对象字段或说明性文字;旧消费端必须忽略未知字段。消费端遇到未知枚举值不得静默归为 `text`,应拒绝该文件或显式降级为 `other`/`unknown` 并在报告说明。
 - 扩展数据放在 `extensions` 对象内,键必须以 `x-` 开头,值可为任意 JSON。扩展不得改变标准字段的含义;若扩展成为分析必需,必须提升为主版本的新字段。
-- 本标准以 [chat-analysis.input.v1.schema.json](chat-analysis.input.v1.schema.json) 提供 JSON Schema,以 [validate_input.py](../scripts/validate_input.py) 提供零依赖的语义校验。Schema 负责字段形状,校验器额外检查引用完整性、计数、排序、ID 唯一与重复规则。发布或合并后的任何修改都必须同时更新两者。
+- 本标准以 [chat-analysis.input.v1.schema.json](chat-analysis.input.v1.schema.json) 提供 JSON Schema,描述字段形状。引用完整性、计数、排序、ID 唯一与重复规则等语义校验由使用 SKILL 的 Agent 按本规范自行编写,可参考 [validation_examples.md](validation_examples.md) 的样例;Schema 与校验实现应随版本一起维护。
 
 ## 8. 完整最小示例
 
@@ -295,11 +295,8 @@
 
 ## 9. 校验
 
-```text
-python -B chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl
-python -B chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl --json
-```
+使用 SKILL 的 Agent 按本规范自行编写并运行校验,可参考 [validation_examples.md](validation_examples.md) 的样例代码改写。检查: UTF-8 无 BOM、无 CR、无空行、首行 header、版本精确、字段类型与枚举、ID 唯一、发送者引用、时间对一致性、时间排序、`source_seq` 唯一、回复目标存在、质量标记约束、`rich_text` 拼接、`media.path` 安全、`counts` 与实际记录一致。
 
-校验器返回码 0 表示通过;非 0 时逐条输出错误。它检查: UTF-8 无 BOM、无 CR、无空行、首行 header、版本精确、字段类型与枚举、ID 唯一、发送者引用、时间对一致性、时间排序、`source_seq` 唯一、回复目标存在、质量标记约束、`rich_text` 拼接、`media.path` 安全、`counts` 与实际记录一致。
+校验未通过时逐项记录并修正,不得猜测或绕过。
 
 转换指南与参考 Python 程序见 [input_conversion_json.md](input_conversion_json.md)、[input_conversion_excel.md](input_conversion_excel.md)、[input_conversion_text.md](input_conversion_text.md)。原始格式检测见 [data_adapters.md](data_adapters.md),下游统计与渲染脚本写法见 [script_writing_guide.md](script_writing_guide.md)。

@@ -6,7 +6,7 @@
 
 - 原始输入格式不限,用户不需要预先转换。Agent 在 Phase 0 探测容器与结构,在 Phase 1 编写适配器,把选定的单个会话规范化为 `.output/normalized/normalized.jsonl`。
 - 每个适配器声明 `id`、`version`、`container`、`signature`、`timestamp_unit`、`timezone_mode`、`capabilities`、`sample_requirements`;它只负责把原始结构映射到 [input_format.md](input_format.md) 的字段,统计、报告与渲染只消费标准文件。
-- 适配器的输出必须通过 [validate_input.py](../scripts/validate_input.py) 的校验;转换报告写到 `.output/normalized/conversion_report.json`。
+- 适配器的输出必须按 [input_format.md](input_format.md) 的规则校验:使用 SKILL 的 Agent 按 [validation_examples.md](validation_examples.md) 的样例自行编写并运行校验;转换报告写到 `.output/normalized/conversion_report.json`。
 - 三种常见输入格式的探测、映射、时间处理与参考 Python 程序见 [JSON 转换指南](input_conversion_json.md)、[Excel 与 CSV 转换指南](input_conversion_excel.md)、[纯文本转换指南](input_conversion_text.md)。参考程序只是 Markdown 代码块;Agent 按实际数据改写并写入 `.output/scripts/`。
 
 ## 容器优先的检测流程

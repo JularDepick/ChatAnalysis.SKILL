@@ -13,7 +13,7 @@ metadata:
 
 # 聊天记录分析
 
-聊天记录深度分析完整流水线。支持**私聊**(1v1)和**群聊**(多人): 解析聊天日志,提取多维统计,生成话题报告与沟通行为画像。核心输出为 Markdown,推荐渲染为可独立部署的 HTML。解析与渲染脚本按实际数据格式在运行时生成;HTML 可选零依赖的手写静态路线(默认)或 VitePress 路线。所有玩法的统计口径统一见 [玩法与分析模块统计规范](references/play_statistics.md)。
+聊天记录深度分析完整流水线。支持私聊(1v1)与群聊(多人): 解析聊天日志,产出多维统计、话题专题、沟通行为画像与可独立部署的 HTML 报告。解析与渲染脚本按实际格式运行时生成;HTML 可选零依赖手写静态(默认)或 VitePress 路线。玩法统计口径见 [play_statistics.md](references/play_statistics.md)。
 
 ## 必须遵守
 
@@ -76,7 +76,7 @@ HTML 路线、VitePress 源/构建/发布与回退见 [html_output_routes.md](re
 | JSONL | 通用 JSONL 或 QCE manifest + chunks | 首行键、目录清单与 manifest |
 | 目录或归档 | Slack 导出目录、Discord 数据包、分块导出 | 目录布局或 ZIP 目录 |
 
-QCE v6 已提供单文件 JSON、`manifest.json` + `chunks/*.jsonl` 与多行 TXT;不得继续假设只有“文本 + 顶层 JSONL”两类。检测结果须带置信度与命中证据,低置信度时让用户在前 2-3 个候选中确认。原始容器与平台细节见 [数据适配器与格式检测](references/data_adapters.md);规范化字段与规则见 [标准输入格式](references/input_format.md);JSON、Excel/CSV、纯文本的参考转换程序见 [JSON 转换指南](references/input_conversion_json.md)、[Excel 与 CSV 转换指南](references/input_conversion_excel.md)、[纯文本转换指南](references/input_conversion_text.md)。
+QCE v6 已有单文件 JSON、`manifest.json` + `chunks/*.jsonl` 与多行 TXT;不得继续假设只有“文本 + 顶层 JSONL”两类。检测须带置信度与命中证据,低置信度时让用户在前 2-3 个候选中确认。原始格式见 [data_adapters.md](references/data_adapters.md),标准字段见 [input_format.md](references/input_format.md),转换参考见 [JSON](references/input_conversion_json.md)、[Excel/CSV](references/input_conversion_excel.md)、[纯文本](references/input_conversion_text.md)。
 
 ### 0.2 聊天模式检测
 
@@ -91,7 +91,7 @@ QCE v6 已提供单文件 JSON、`manifest.json` + `chunks/*.jsonl` 与多行 TX
 - **焦点用户** — 需深度分析的用户标识或别名(通常是自己的账号)。
 - **输出目录** — 结果写入路径。
 - **输出模式** — `md`(仅核心) / `html`(核心 + 渲染,默认推荐) / `all`(核心 + 渲染 + 保留 md)。
-- **HTML 输出实现路线** — 仅 html/all 时询问,默认 `static`(手写静态,零外部依赖);可选 `vitepress`(需 Node.js,依赖安装须用户授权)。选择 vitepress 前先探测 `node --version` 与 `npm --version`,缺失或版本不足时告知影响并提供 `static` 回退。VitePress 路线的主题与布局按路线文档映射,不能等价实现时须告知用户。
+- **HTML 输出实现路线** — 仅 html/all 时询问,默认 `static`(零外部依赖);可选 `vitepress`(需 Node.js,安装须用户授权)。选择 vitepress 前探测 `node --version` 与 `npm --version`,缺失或不足时告知影响并提供 `static` 回退;主题与布局差异按路线文档告知用户。
 - **HTML 风格主题** — 仅 html/all 时询问,默认 Apple;可选 Apple / Nord / Dracula / Gruvbox / Solarized。
 - **HTML 页面布局** — 仅 html/all 时询问,默认 Standard;可选 Standard / Wide / Magazine / Compact。
 - **完整聊天记录长页(可选)** — 是否生成 `.whole/` 单页 HTML,默认不生成。
@@ -100,8 +100,9 @@ QCE v6 已提供单文件 JSON、`manifest.json` + `chunks/*.jsonl` 与多行 TX
 - **敏感内容判断范围** — 仅媒体文件(默认)或所有内容。
 - **敏感内容大赏(可选)** — 仅用户主动要求时开启,不主动引导。
 - **事件时间线(可选)** — 默认关闭,用户选择后启用,见 [event_timeline.md](references/event_timeline.md)。
+- **人物名片、聊天数据海报、名言提取(可选)** — 三个纯文本、非交互玩法,默认关闭,用户选择后启用;只用合格人类文本字段,不依赖图片、头像或 OCR,见 [text_plays.md](references/text_plays.md)。
 - **最大并行子代理数** — 私聊默认 3,群聊默认 5,最大 9。
-- **头像嵌入(可选)** — 原始数据含头像时是否嵌入报告,默认不嵌入。
+- **头像嵌入(可选)** — 仅用于既有画像/报告;默认不嵌入;三个纯文本玩法不使用头像。
 - **时区** — 优先采用导出元数据中的时区;缺失时必须询问用户或明确标记为假定值,不得静默使用运行机器时区。确认结果写入标准文件 header 的 `report_timezone` 与 `source_timezone`,并如实记录状态。
 - **真实身份数据** — 默认对所有聊天脱敏;只有用户明确授权时才可显示真实姓名、账号等身份信息。
 
@@ -117,9 +118,9 @@ QCE v6 已提供单文件 JSON、`manifest.json` + `chunks/*.jsonl` 与多行 TX
 
 HTML 路线只影响 HTML 生成方式,不改变输出模式与形式目录;完整约定见 [html_output_routes.md](references/html_output_routes.md)。
 
-### 0.4 媒体资源检测
+### 0.4 媒体资源检测(仅既有报告,纯文本玩法不涉及媒体与头像)
 
-规范化后按 `normalized.jsonl` 的 `media[]` 与 `data/` 扫描媒体文件,`availability: missing` 的资源要告知用户。发现时询问用户: 全部使用 / 选择性使用 / 不使用。手写静态路线使用 HTML 标签(`<img>`/`<audio>`/`<video>`),固定维度 `min(360px, 50vw)`,相对路径;VitePress 路线按 [html_output_routes.md](references/html_output_routes.md) 把引用媒体放入站点 `public/resources/`。各 `.xxx/` 独立迁移 `resources/`。大文件默认过滤 10MB。媒体路径必须来自安全映射,详见 [安全、隐私与不可信输入](references/security.md#安全渲染)。
+规范化后按 `media[]` 与 `data/` 扫描媒体文件,缺失资源要告知用户。询问用户: 全部使用 / 选择性使用 / 不使用。手写静态用 HTML 标签(`<img>`/`<audio>`/`<video>`),尺寸、路径与安全映射见 [frontend_spec.md](references/frontend_spec.md) 与 [security.md](references/security.md#安全渲染);VitePress 把引用媒体放入 `public/resources/`。各 `.xxx/` 独立迁移 `resources/`;大文件默认过滤 10MB。
 
 ## Phase 1: 规范化、解析与统计
 
@@ -137,11 +138,11 @@ HTML 路线只影响 HTML 生成方式,不改变输出模式与形式目录;完�
 - [methodology.md](references/methodology.md) — 统计分析维度、深度分析框架。
 - [topic_patterns.md](references/topic_patterns.md) — 话题检测模式与报告模板。
 
-流程: 读取实际数据 20-50 行 → 输出带置信度的检测报告 → 改写参考适配器并写入 `.output/scripts/` → 生成标准文件与转换报告 → 运行 `scripts/validate_input.py` → 迭代修正 → 统计。
+流程: 读取实际数据 20-50 行 → 输出带置信度的检测报告 → 改写参考适配器并写入 `.output/scripts/` → 生成标准文件与转换报告 → 按 [校验样例](references/validation_examples.md) 自行编写并运行标准输入校验 → 迭代修正 → 统计。
 
 ### 1.2 唯一标准输入
 
-所有原始格式统一为 `chat-analysis.input.v1`: UTF-8 无 BOM 的 JSONL,第 1 行 header,之后为 message。header 定义 `schema_version`、`conversation`、`report_timezone`、`senders`、`counts`、`sources`、`completeness`;message 定义 `message_id`、`sender_id`、`timestamp_ms`/`timestamp_utc`、`kind`、`text`、`media`、回复/转发/系统关系与 `quality_flags`。时间统一为 UTC 毫秒并保留源偏移;发送者稳定 ID 优先于显示名;缺失、重复、排序与版本规则见 [input_format.md](references/input_format.md)。统计脚本不得重新读取平台原始结构。
+所有原始格式统一为 `chat-analysis.input.v1`: UTF-8 无 BOM 的 JSONL,首行 header,之后为 message;字段、缺失、重复、排序规则见 [input_format.md](references/input_format.md)。时间用 UTC 毫秒并保留源偏移;发送者稳定 ID 优先于显示名。统计脚本不得重新读取平台原始结构。
 
 ### 1.3 统计输出
 
@@ -153,7 +154,7 @@ HTML 路线只影响 HTML 生成方式,不改变输出模式与形式目录;完�
 
 ### 1.5 数据完整性验证
 
-先运行 `python -B chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl` 校验标准输入,未通过不得进入统计;再验证: 总消息数、有效消息数、日期范围、发送者区分、焦点用户存在、消息类型分布、时间序列求和、媒体汇总与用户统计的一致性。优先运行 `scripts/validate_run.py --stage stats`(若可用),未通过不得进入 Phase 2。
+先按 [校验样例](references/validation_examples.md) 自行编写并运行标准输入校验: 必填字段、计数、唯一性、引用与排序;未通过不得进入统计。再验证: 总消息数、有效消息数、日期范围、发送者区分、焦点用户存在、消息类型分布、时间序列求和、媒体汇总与用户统计的一致性;未通过不得进入 Phase 2。
 
 ### 1.6 输出前确认
 
@@ -205,13 +206,13 @@ Phase 1 完成后向用户报告数据扫描结果并确认 HTML 输出架构(�
 
 ### 2.3 写作规范
 
-每篇报告应: 基于证据并使用限定性语言;在关键主张旁提供可回查的聊天原文引用;引用统计数据;在相关处嵌入媒体;说明数据范围与局限;使用与用户一致的语言;遵循叙述视角。所有数字由脚本重算并给出分母、门槛与不确定性;不得手算统计量。报告篇幅以信息密度为准,不得为凑行数灌水。详细证据标准见 [methodology.md](references/methodology.md) 的 3.6 节。
+每篇报告应: 基于证据并使用限定性语言;在关键主张旁提供可回查的聊天原文引用;引用统计数据;在相关处嵌入媒体(纯文本玩法除外);说明数据范围与局限;使用与用户一致的语言;遵循叙述视角。所有数字由脚本重算并给出分母、门槛与不确定性;不得手算统计量。报告篇幅以信息密度为准,不得为凑行数灌水。详细证据标准见 [methodology.md](references/methodology.md) 的 3.6 节。
 
 **禁止:** 无证据论断、推测私人生活或心理健康、包含敏感个人信息、空洞总结、把相关当因果。
 
 ### 2.4 话题检测
 
-四阶段方法(详见 [topic_patterns.md](references/topic_patterns.md)): 发现(分层抽样阅读片段并记录种子) → 分类(以对话段为多标签单位,关键词只作高召回候选) → 深潜(收集代表性引文、反例、分母与不确定性) → 交叉分析(话题 × 时间/发送者/情绪,比较比例而非原始条数)。候选分诊线不是统计显著性;报告应给出话题段覆盖、消息覆盖、未归类比例、门槛与不报区间的理由,详见 [play_statistics.md](references/play_statistics.md) P3。
+四阶段方法(详见 [topic_patterns.md](references/topic_patterns.md)): 发现(分层抽样并记录种子) → 分类(以对话段为多标签单位,关键词只作高召回候选) → 深潜(收集引文、反例、分母与不确定性) → 交叉分析(话题 × 时间/发送者/情绪,比较比例)。候选分诊线不是统计显著性;报告给话题段覆盖、未归类比例、门槛与不报区间理由,见 [play_statistics.md](references/play_statistics.md) P3。
 
 ### 2.5 沟通行为画像(人格画像)
 
@@ -219,7 +220,7 @@ Phase 1 完成后向用户报告数据扫描结果并确认 HTML 输出架构(�
 
 **群聊:** 聚焦个人沟通风格、社交角色、互动模式。分析 Bot 互动、回复目标、角色假设(话题驱动者、回应者、潜水者、Bot 用户、梗传播者等)。角色原型是可多选、可随时间变化的假设,不是对人的定性。
 
-通用: 所有观察基于可验证的聊天行为,每个重要论断附证据与反例检索,使用限定性语言,以“局限性声明”结尾。此处的画像仅指特定聊天情境下的沟通行为画像,不是心理测评或稳定人格判断。仅对合格人类发送者生成;低于 30 条 `N_H` 或 3 个活跃日只作低证据观察。消息份额、发起份额、显式回复对象与回复延迟的分母和门槛见 [play_statistics.md](references/play_statistics.md) P4,详见 [personality_guide.md](references/personality_guide.md)。
+通用: 所有观察基于可验证的聊天行为,重要论断附证据与反例检索,使用限定性语言,以“局限性声明”结尾。此处画像仅指特定情境下的沟通行为画像,不是心理测评或稳定人格判断。仅对合格人类发送者生成;低于 30 条 `N_H` 或 3 个活跃日只作低证据观察。口径见 [play_statistics.md](references/play_statistics.md) P4,详见 [personality_guide.md](references/personality_guide.md)。
 
 ### 2.6 精彩发言 / 神人发言(群聊,可选)
 
@@ -247,6 +248,10 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 
 用户选择后生成,默认关闭;见 [event_timeline.md](references/event_timeline.md)。
 
+### 2.12 纯文本玩法(可选)
+
+仅用户选择后生成,默认关闭;只使用合格人类 `kind: text` 文本,无媒体依赖与交互控件。人物名片须逐卡原样载明 text_plays.md 2.1 的声明;海报复用既有统计并按门槛降级;名言提取须有发言人、逐字原话、message_id 与“AI 生成”释义声明。见 [text_plays.md](references/text_plays.md)。
+
 ## Phase 3: 输出渲染与清理
 
 ### 3.1 输出模式
@@ -263,11 +268,13 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 
 按 Phase 0.3 选定的路线执行;两条路线均按 [安全、隐私与不可信输入](references/security.md#安全渲染) 做输出编码、白名单与路径校验。
 
-**手写静态路线(默认):** 按 [script_writing_guide.md](references/script_writing_guide.md) 第 3 节编写转换脚本。渲染时把 `<!-- sensitive-start/end -->` 转为 `<details>`。用户允许技术支持链接时添加 `--footer-link` 参数(布尔标志,无额外值)。渲染完成后从 `.full/` 派生其他形式;用户选择时生成 `.output/html/.whole/chat.html`。技术架构为严格 HTML + CSS + JS,零外部依赖,每个 `.xxx/` 完全自包含。设计系统见 [frontend_spec.md](references/frontend_spec.md)。
+**手写静态路线(默认):** 按 [script_writing_guide.md](references/script_writing_guide.md) 第 3 节渲染;敏感标记转 `<details>`,可选 `--footer-link` 与 `.whole/chat.html`。从 `.full/` 派生其他形式。纯 HTML + CSS + JS,零外部依赖,每个 `.xxx/` 自包含;设计见 [frontend_spec.md](references/frontend_spec.md)。
 
-**VitePress 路线:** 按 [html_output_routes.md](references/html_output_routes.md) 生成 `.output/vitepress/sites/<name>/` 源,在用户授权安装依赖后构建到 `.output/vitepress/dist/<name>/`,再发布到 `.output/html/<形式>/`。`.pure` 必须从净化后的独立源构建;`.full` 的 HTML/JS 不可用于派生 `.pure`。聊天原文不得作为 Vue 模板、原始 HTML 或 `{{ }}` 插值直接写入源。
+**VitePress 路线:** 按 [html_output_routes.md](references/html_output_routes.md) 生成 `.output/vitepress/sites/<name>/` 源并构建到 `.output/vitepress/dist/<name>/`,发布到 `.output/html/<形式>/`;`.pure` 从独立净化源构建,聊天原文禁止直接进入 Vue 模板、原始 HTML 或 `{{ }}` 插值。
 
 **事件时间线(可选):** 仅启用时按 [event_timeline.md](references/event_timeline.md) 生成页面与数据副本;`.pure` 从过滤后数据重建。
+
+**纯文本玩法(可选):** 仅启用时按 [text_plays.md](references/text_plays.md) 生成 `more/person-cards/`、`more/chat-poster/`、`more/maxims/` 页面;`.pure` 从过滤后数据重建。
 
 ### 3.3 可移植性
 
@@ -275,7 +282,7 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 
 ### 3.4 验证
 
-优先运行 `scripts/validate_run.py --stage all --report .output/validation.json`(若可用)。**Markdown:** 文件完整、媒体路径正确、统计一致、敏感标记成对、链接正确。**HTML:** 页面可从索引访问、面包屑或导航正常、表格渲染正确、中文无乱码、主题切换持久化、排行榜链接正确、响应式正常;VitePress 路线额外检查生成器标记、`base` 映射、`dist` 与发布副本一致。**安全:** 动态文本已转义、无事件属性与危险协议、无越界路径。**隐私:** 已按用户授权完成脱敏扫描。自动校验不覆盖浏览器水合、Vue 模板注入与 JS 搜索索引内容,需人工复核。
+按 [校验样例](references/validation_examples.md) 自行编写并运行交付校验。检查:**Markdown** 文件完整、媒体路径正确、统计一致、敏感标记成对、链接正确;**HTML** 页面可从索引访问、导航正常、无乱码、主题持久化、排行榜与响应式正常,VitePress 另查生成器、`base`、`dist` 与发布副本一致;**安全** 转义、无危险属性或协议、路径不越界;**隐私** 按授权脱敏。自动校验不覆盖水合、Vue 模板注入与搜索索引,需人工复核。
 
 ### 3.5 文件清理与输出清单
 
@@ -287,12 +294,13 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 
 ## 质量检查清单
 
-- **数据完整性:** `validate_input.py` 通过、统计一致、日期范围准确、发送者正确区分、时间序列与媒体汇总可重算。
+- **数据完整性:** 标准输入校验通过、统计一致、日期范围准确、发送者正确区分、时间序列与媒体汇总可重算。
 - **报告质量:** 每个重要论断有可回查证据、覆盖范围明确、画像含局限性声明、无敏感个人数据泄露、无最低行数凑数。
 - **统计口径:** 每个量化结论有分子/分母、排除规则、不确定性、门槛与敏感性;排名并列与覆盖率清楚;不设固定条数、固定引文数或证据配额;阈值未写成统计显著性。
 - **评分与复核:** 编辑评分有 rubric;双评报告一致性;未做人工复核时如实披露;关键引文与数值可重算、可回链。
 - **输出质量:** md 文件完整、媒体路径有效、HTML 渲染正确、主题切换正常、排行榜正确、响应式正常;VitePress 路线确认 HTTP(S) 预览、`dist` 与发布副本一致、构建缓存已清理。
 - **安全与隐私:** 动态内容已转义、无危险协议或越界路径、已按授权脱敏、无原始身份与绝对路径泄露;VitePress 源无未转义原文进入 Vue 模板,未启用未授权外部搜索或 CDN,`.pure` 为独立构建。
+- **纯文本玩法(启用时):** 只用文本字段;人物名片含规范声明;名言有逐字原话与 AI 生成释义声明;无媒体依赖或玩法交互控件。
 - **文件组织:** 目录结构正确、`chat_stats.json` 有效、`output_manifest.json` 与实际一致、`README.ai.md` 存在、`.cache/` 已清理、无孤立文件、校验记录已保存。
 
 ## 自迭代规则
@@ -311,7 +319,8 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 |:---:|:---:|:---:|
 | [methodology.md](references/methodology.md) | 设计统计口径、证据标准与深度分析框架时 | 统计分析维度、深度分析框架、报告写作标准、画像框架 |
 | [event_timeline.md](references/event_timeline.md) | 用户选择事件时间线玩法时 | 事件判定、双轴、事件账本与完整片段 |
-| [play_statistics.md](references/play_statistics.md) | 设计或实现任一玩法、排行、分层、筛选与不确定性时 | 玩法盘点、公共总体与分母、Wilson 与 bootstrap、最低门槛、评分者一致性、P1-P11 统计口径、防灌水 |
+| [text_plays.md](references/text_plays.md) | 用户选择人物名片、海报或名言提取时 | 纯文本玩法规范 |
+| [play_statistics.md](references/play_statistics.md) | 设计或实现任一玩法、排行、分层、筛选与不确定性时 | 玩法盘点、公共总体与分母、Wilson 与 bootstrap、最低门槛、评分者一致性、P1-P14 统计口径、防灌水 |
 | [script_writing_guide.md](references/script_writing_guide.md) | 编写规范化后的统计、渲染脚本时 | 基于标准消息的统计计算、HTML 渲染、输出结构 |
 | [input_format.md](references/input_format.md) | Phase 0.1 与 Phase 1 规范化前 | 唯一标准输入格式 chat-analysis.input.v1、字段表、ID/时间/缺失/排序规则与校验 |
 | [input_conversion_json.md](references/input_conversion_json.md) | 原始输入为 JSON/JSONL 时 | 探测、字段映射、QCE v6 与 Telegram 参考程序、转换报告 |
@@ -323,6 +332,7 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 | [frontend_spec.md](references/frontend_spec.md) | Phase 3 生成 HTML 前 | CSS 设计系统、主题色值、布局规范、组件模式、媒体嵌入 |
 | [sensitive_content.md](references/sensitive_content.md) | 处理敏感内容与形式目录时 | 敏感内容定义、处置流程、形式目录派生、可选模块 |
 | [output_structure.md](references/output_structure.md) | 设计输出目录与交付前检查时 | 完整输出目录结构、各目录职责、扁平/分组模式 |
+| [校验样例](references/validation_examples.md) | 编写校验或交付检查时 | 校验样例与验收思路,供 Agent 按实际数据改写 |
 | [html_output_routes.md](references/html_output_routes.md) | 选择 HTML 实现路线、配置 VitePress 或处理回退时 | 手写静态与 VitePress 路线、Node 检查与授权、源/构建/dist/发布、base 与 file:// 限制、导航/主题/搜索限制 |
 | [security.md](references/security.md) | 任务开始、渲染前、交付前 | 不可信输入边界、隐私与数据最小化、安全渲染、分享注意事项 |
 | [handbook.md](references/handbook.md) | 需要设计理念、示例、限制、性能与规模建议时 | 使用示例、最佳实践、限制、常见陷阱、性能与规模指南 |

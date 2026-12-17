@@ -36,10 +36,13 @@
 | `.output/event_timeline/events.json` | 仅事件时间线启用时 | 可选玩法事件账本;结构见 [event_timeline.md](event_timeline.md) 第 7 节 |
 | `.output/md/event-timeline.md` | 仅事件时间线启用时 | 可选玩法 Markdown 报告;始终位于 md/ 根目录 |
 | `.output/html/<形式>/more/event-timeline/` | 仅启用且 html / all | 时间轴与事件轴页面及自包含 events.json 副本 |
+| `.output/md/person-cards.md` | 仅人物名片启用时 | 纯文本人物名片报告;页面为 `html/<形式>/more/person-cards/index.html` |
+| `.output/md/chat-poster.md` | 仅聊天数据海报启用时 | 纯文本统计海报报告;页面为 `html/<形式>/more/chat-poster/index.html` |
+| `.output/maxims/maxims.json` 与 `.output/md/maxims.md` | 仅名言提取启用时 | 名言数据与报告;页面为 `html/<形式>/more/maxims/index.html` 并附同目录 maxims.json 副本 |
 | `.output/html/<形式>/` | `html` / `all` 必需 | 至少一个选中的形式目录;默认 `.full/` + `.pure/` |
 | `.output/README.ai.md` | 必需 | Phase 3 生成的 Agent 复用指南 |
 | `.output/output_manifest.json` | 新任务必需 | 机器可读的输出清单与路线记录;校验器缺省时按旧布局告警并继续 |
-| `.output/validation.json` | 推荐 | `validate_run.py --report .output/validation.json` 写出的最终校验记录 |
+| `.output/validation.json` | 推荐 | Agent 按 validation_examples.md 自行校验后保存的最终校验记录(格式可包含 ok、stage、errors、warnings、info) |
 | `.output/scripts/` | 正式保留 | 运行时生成的解析、统计、渲染脚本,供增量分析复用 |
 | `.output/.cache/` | 任务结束应清理 | 临时文件与中间产物 |
 | `.output/vitepress/` | 仅 VitePress 路线 | 源、依赖、缓存、`dist` 构建产物;不是报告交付目录 |
@@ -50,7 +53,7 @@
 - 页面内锚点使用裸 `#id`;跨页面链接使用相对路径或 VitePress `base` 允许的站点路径。
 - 形式目录固定为 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts`;不得改名或合并。
 - 报告文件名来自报告标题或安全别名,不得直接使用原始昵称、UIN、UID 或原始文件名。
-- 入口固定: 首页为 `html/<形式>/index.html`;完整聊天记录长页为 `html/.whole/chat.html`;精彩/神人发言为 `html/<形式>/more/<module>/index.html`;事件时间线为 `html/<形式>/more/event-timeline/index.html`。
+- 入口固定: 首页为 `html/<形式>/index.html`;完整聊天记录长页为 `html/.whole/chat.html`;精彩/神人发言为 `html/<形式>/more/<module>/index.html`;事件时间线为 `html/<形式>/more/event-timeline/index.html`;三个纯文本可选玩法分别为 `more/person-cards/`、`more/chat-poster/`、`more/maxims/`。
 
 ---
 
@@ -200,6 +203,13 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 - `events.json` 为 `chat-analysis.event-timeline.v1` 数据,含 confirmed / candidate 事件、完整片段、coverage 与派生 views;结构见 [event_timeline.md](event_timeline.md) 第 7 节。
 - 含完整聊天文本,敏感级别等同 `.full`;不随 `.pure` 分享包发布。HTML 各形式目录的 `more/event-timeline/events.json` 为自包含副本,`.pure` 必须过滤敏感事件。
 
+### 三个纯文本可选玩法的输出(默认关闭)
+
+- 仅用户选择后生成,未启用时不得生成;只使用 `normalized.jsonl` 中合格人类 `kind: text` 文本,不依赖图片、头像、媒体或 OCR,无交互控件。详见 [text_plays.md](text_plays.md)。
+- 人物名片: `.output/md/person-cards.md` 与 `html/<形式>/more/person-cards/index.html`;每张名片顶部须原样出现 [text_plays.md](text_plays.md) 2.1 的完整规范声明,不得省略或改写。
+- 聊天数据海报: `.output/md/chat-poster.md` 与 `html/<形式>/more/chat-poster/index.html`;复用既有统计,未达门槛时为简版数据卡。
+- 名言提取: `.output/maxims/maxims.json`、`.output/md/maxims.md` 与 `html/<形式>/more/maxims/index.html` + 同目录 `maxims.json` 副本;每条含原话、发言人、message_id 与“AI 生成释义”声明。
+
 ### .output/output_manifest.json — 输出清单
 
 新任务在 Phase 3 生成,记录实际生效的模式、路线、形式与入口。不得写入原始身份、绝对路径或原始媒体名。示例(手写静态路线):
@@ -243,17 +253,12 @@ VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记
 }
 ```
 
-- `data`、`md`、`pages` 均为相对 `.output/` 的安全路径;`pages` 只列实际生成的形式目录。现有 `validate_run.py` 忽略未知键,不要求未启用任务提供该块;语义校验用 `scripts/validate_event_timeline.py`。
+- `data`、`md`、`pages` 均为相对 `.output/` 的安全路径;`pages` 只列实际生成的形式目录。运行时校验应忽略未知键,不要求未启用任务提供该块;事件语义校验由 Agent 按 [event_timeline.md](event_timeline.md) 第 12 节与 [validation_examples.md](validation_examples.md) 自行编写。
+- 启用人物名片、聊天数据海报或名言提取时,可分别增加可选块 `person_cards`、`chat_poster`、`maxims`,记录 `enabled` 与对应的 `md` / `pages`(名言提取另有 `data`);未启用时省略。
 
 ### .output/validation.json — 校验记录
 
-推荐在交付前执行:
-
-```text
-python chat-analysis/scripts/validate_run.py --output .output --stage all --report .output/validation.json
-```
-
-记录包含 `ok`、`stage`、`errors`、`warnings`、`info`。它只记录路径与校验信息,不得包含原始聊天正文或原始身份。存在错误时不得交付为已完成;`ok: false` 的记录必须如实保留并说明未通过项。
+交付前由 Agent 按 [validation_examples.md](validation_examples.md) 的验收思路自行编写并运行校验,将结果保存为 `.output/validation.json`。记录可包含 `ok`、`stage`、`errors`、`warnings`、`info`;只记录路径与校验信息,不得包含原始聊天正文或原始身份。存在错误时不得交付为已完成;`ok: false` 的记录必须如实保留并说明未通过项。
 
 ### .output/README.ai.md — 复用指南
 
@@ -364,3 +369,4 @@ html/
 - [ ] 最终校验记录已保存;未通过项已如实报告。
 - [ ] 已完成隐私脱敏与安全扫描。
 - [ ] 启用事件时间线时: `.output/event_timeline/events.json`、`md/event-timeline.md`、选中形式目录的 `more/event-timeline/` 页面与 events.json 副本齐全;`.pure` 已过滤敏感事件;`output_manifest.json` 的 `event_timeline` 块与实际一致。
+- [ ] 启用人物名片、聊天数据海报或名言提取时: 对应 md、页面与数据文件齐全;仅使用文本字段;人物名片含规范声明;名言含 AI 生成释义声明与可回查原话;`.pure` 不含敏感内容。

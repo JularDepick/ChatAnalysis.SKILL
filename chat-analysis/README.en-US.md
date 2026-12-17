@@ -39,12 +39,9 @@ chat-analysis/
 │   ├── script_writing_guide.md
 │   ├── security.md
 │   ├── sensitive_content.md
-│   └── topic_patterns.md
-└── scripts/
-    ├── validate_event_timeline.py
-    ├── validate_input.py
-    ├── validate_skill.py
-    └── validate_run.py
+│   ├── text_plays.md
+│   ├── topic_patterns.md
+│   └── validation_examples.md
 ```
 
 ## Output Contract
@@ -52,7 +49,7 @@ chat-analysis/
 - Output modes are `md`, `html` (default), and `all`. For `html` / `all`, Phase 0.3 selects the HTML implementation route.
 - Static route (`static`, default): zero external runtime dependencies; generates `.output/html/<form>/` with HTML + CSS + JS and supports all form directories plus `file://` browsing.
 - VitePress route (`vitepress`, optional): sources live in `.output/vitepress/sites/<name>/`, build to `.output/vitepress/dist/<name>/`, then publish to `.output/html/<form>/`. Requires Node.js and user-authorized dependency installation.
-- New runs write `.output/output_manifest.json` (mode, route, forms, entry, fallback). Save the validation record with `validate_run.py --report .output/validation.json`.
+- New runs write `.output/output_manifest.json` (mode, route, forms, entry, fallback). Write your own validation following the examples in references/validation_examples.md and save the validation record.
 - See [references/output_structure.md](references/output_structure.md) for the contract and [references/html_output_routes.md](references/html_output_routes.md) for route details and official sources.
 
 ## Optional Play: Event Timeline
@@ -62,13 +59,19 @@ chat-analysis/
 - Two orthogonal axes: the time axis records each event's start, end, duration, overlaps, and gaps; the event axis records the multiple active intervals of one event. Each confirmed event has a stable event_id, a neutral title, an evidence-only summary, complete untruncated chat fragments, participants, evidence roles, confidence, and uncertainties.
 - Full contract: [references/event_timeline.md](references/event_timeline.md); schema: [references/event-timeline.v1.schema.json](references/event-timeline.v1.schema.json); synthetic example: [examples/event_timeline.example.json](examples/event_timeline.example.json).
 
-## Development Checks
+## Optional Plays: Text-only Plays (People Cards, Chat Data Poster, Maxim Extraction)
 
-- Package structure and frontmatter: `python chat-analysis/scripts/validate_skill.py`
-- Normalized input `chat-analysis.input.v1`: `python chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl`
-- Event timeline (when enabled): `python chat-analysis/scripts/validate_event_timeline.py .output/event_timeline/events.json --normalized .output/normalized/normalized.jsonl`
-- Runtime output: `python chat-analysis/scripts/validate_run.py --output .output --stage all`
-- Save validation record: `python chat-analysis/scripts/validate_run.py --output .output --stage all --report .output/validation.json`
+- Off by default; enabled only when the user selects them in Phase 0.3. They use only qualified human `kind: text` messages, do not depend on images, avatars, media or OCR, and have no interactive controls.
+- People Cards: `.output/md/person-cards.md` and `html/<form>/more/person-cards/index.html`; extended from the catchphrase card and must include the required disclaimer on every card.
+- Chat Data Poster: `.output/md/chat-poster.md` and `html/<form>/more/chat-poster/index.html`; reuses existing statistics and falls back to a short data card below thresholds.
+- Maxim Extraction: `.output/maxims/maxims.json`, `.output/md/maxims.md` and `html/<form>/more/maxims/index.html` with a maxims.json copy; each item includes speaker, verbatim quote and an AI-generated interpretation disclaimer.
+- Full specification: [references/text_plays.md](references/text_plays.md); statistics: P12-P14.
+
+## Development Checks (Repository Development Only)
+
+The repository-level [scripts/](../scripts/README.md) directory contains development tools for SKILL maintainers and delivery tests only. They are not part of the SKILL package, and an Agent using the SKILL must not assume they exist. Agents should write their own validation based on [references/validation_examples.md](references/validation_examples.md) and the actual data.
+
+- Repository development commands and notes: [scripts/README.md](../scripts/README.md).
 - Evaluation assets and fixtures: see [evals/README.md](evals/README.md).
 
-The scripts use only the Python standard library. Run `validate_run.py` after Phase 1 and before delivery. It reads `output_manifest.json` and recognizes both static and VitePress routes; automated checks do not cover browser hydration, Vue template injection, or JavaScript search-index content.
+Automated checks do not replace semantic review; browser hydration, Vue template injection, and JavaScript search-index content still need manual inspection.

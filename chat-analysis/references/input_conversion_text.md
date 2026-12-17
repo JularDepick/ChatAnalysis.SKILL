@@ -53,7 +53,7 @@
 ```text
 python -B convert_text.py data/chat.txt --out .output/normalized --report-tz Asia/Shanghai --source-tz Asia/Shanghai --profile auto --date-order auto
 python -B convert_text.py data/whatsapp.txt --profile whatsapp --date-order dmy --out .output/normalized --report-tz Asia/Shanghai --source-tz Asia/Shanghai
-python -B chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl
+# 校验：按 input_format.md 与 validation_examples.md 自行编写并运行
 ```
 
 ### 5.1 参考 Python 程序
@@ -686,4 +686,4 @@ if __name__ == "__main__":
 - `source_timezone` 与 `report_timezone` 已确认或标记 `assumed`;日期顺序歧义已处理;`unparsed_samples` 已查看。
 - 媒体占位符已映射并从 `text` 移除;系统提示未混入普通文本;`kind` 无默认 `text` 兜底。
 - 派生 ID 与 `source_seq` 符合规则;排序按时间升序;`counts` 与实际行数一致。
-- 已运行 `validate_input.py` 且返回 0;`loss_notes` 已写入交付限制说明。
+- 已按 [input_format.md](input_format.md) 与 [validation_examples.md](validation_examples.md) 自行编写校验并通过;`loss_notes` 已写入交付限制说明。

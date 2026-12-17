@@ -27,6 +27,7 @@ Phase 0.3 在输出模式为 `html` 或 `all` 时询问 **HTML 输出实现路�
 - 支持 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts` 全部形式目录,派生关系见 [sensitive_content.md](sensitive_content.md)。
 - 不引入构建工具或第三方运行时库;这是默认路线,也是 VitePress 不可用时的回退路线。
 - 启用事件时间线时,在选中形式目录生成 `more/event-timeline/index.html` 与同目录 `events.json`;`.pure` 的页面与数据副本都必须从过滤敏感事件后的数据重新生成。
+- 启用人物名片、聊天数据海报或名言提取时,在选中形式目录生成 `more/person-cards/index.html`、`more/chat-poster/index.html`、`more/maxims/index.html`(及同目录 `maxims.json` 副本);三者均为纯文本、非交互的静态页面,规则见 [text_plays.md](text_plays.md)。
 
 ---
 
@@ -109,6 +110,7 @@ npx vitepress preview sites/full
 - 每个被选中的形式目录独立建站、独立构建。`.pure` 必须从移除敏感块后的独立源构建,不能从 `.full` 的 HTML 或 JS 产物上删除节点得到。
 - `.whole` 的入口仍为 `html/.whole/chat.html`;对应源为 `sites/whole/chat.md`。`.parts`、`.sensitive` 也按各自独立站点构建,不使用 `.full` 的资源。
 - 启用事件时间线时,源为 `sites/<name>/more/event-timeline/index.md`,数据为 `public/more/event-timeline/events.json`;构建后位于 `more/event-timeline/events.json`。页面不得把聊天原文写入 Vue 模板;`.pure` 必须从过滤敏感事件后的独立源构建。详见 [event_timeline.md](event_timeline.md) 第 11 节。
+- 三个纯文本可选玩法的 VitePress 源按同一映射生成 `more/person-cards/index.md`、`more/chat-poster/index.md`、`more/maxims/index.md`(maxims 数据放 `public/more/maxims/maxims.json`);应使用 Markdown 表格或固定组件,不得把动态文本作为 Vue 模板;`.pure` 必须从过滤后的独立源构建。
 
 ### 3.4 构建与发布
 
@@ -175,6 +177,7 @@ npx vitepress preview sites/full
 | `.pure` 派生 | 从 `.full` 移除敏感块 | 从净化后的独立源单独构建 |
 | 形式间引用 | 禁止 | 禁止 |
 | 事件时间线(可选) | 渲染到 `html/<形式>/more/event-timeline/index.html`,events.json 放同目录 | 源 `sites/<name>/more/event-timeline/index.md`,数据 `public/more/event-timeline/events.json` |
+| 人物名片 / 聊天数据海报 / 名言提取(可选) | 纯文本、非交互静态页面,分别位于 `more/person-cards/`、`more/chat-poster/`、`more/maxims/` | 源 `sites/<name>/more/<name>/index.md`;名言数据 `public/more/maxims/maxims.json` |
 
 结论: VitePress 路线 **替代手写渲染实现,保留形式目录路径与入口语义**;它不是 `.full/` 之外的第二种交付位置。`.output/html/.full/index.html` 仍是默认入口。
 
@@ -212,7 +215,7 @@ npx vitepress preview sites/full
 
 ### 3.10 校验范围
 
-- `scripts/validate_run.py` 读取 `.output/output_manifest.json`,识别 `html_route`、选中的形式目录、VitePress 的 `base` 与 `vitepress.sites` 映射。
+- 按 `.output/output_manifest.json` 自行编写校验: 识别 `html_route`、选中的形式目录、VitePress 的 `base` 与 `vitepress.sites` 映射。
 - 手写静态路线继续检查形式目录、相对链接、危险协议、越界路径与缺失目标。
 - VitePress 路线检查生成器标记、选中形式的入口、`dist` 与发布副本的文件集合及大小一致,并按 `base` 把根绝对链接映射回形式目录后检查目标存在性。
 - 自动校验不能证明浏览器水合、交互、可访问性、搜索索引内容或 Vue 模板注入安全;这些仍需按 `security.md` 做源码审查与浏览器检查。`<details>` 与 JS 包中的敏感内容不在静态检查的保密范围内。

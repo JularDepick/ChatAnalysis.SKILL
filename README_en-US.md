@@ -92,7 +92,7 @@ cd ChatAnalysis.SKILL
 
 ### Developer Documentation
 
-See [chat-analysis/README.en-US.md](chat-analysis/README.en-US.md) for the directory structure and development checks.
+See [chat-analysis/README.en-US.md](chat-analysis/README.en-US.md) for the SKILL package structure, and [scripts/README.md](scripts/README.md) for repository development scripts (not part of the SKILL package).
 
 ## Usage
 
@@ -116,14 +116,15 @@ See [chat-analysis/README.en-US.md](chat-analysis/README.en-US.md) for the direc
 15. **Real identity data** — All chats are anonymized by default; real names, accounts and other identity data appear only after explicit authorization
 16. **Time zone** — If the export does not carry a time zone, ask the user; do not silently use the local machine time zone
 17. **Event Timeline (optional)** — Built-in optional play, off by default; available for private and group chats when the user explicitly selects it
+18. **Text-only plays (optional)** — People Cards, Chat Data Poster, Maxim Extraction; off by default and enabled only when selected; text-only and non-interactive
 
 ### Extra Options for Group Chats
 
 In group chat mode, you will be asked additionally:
 
-18. **TOP N** — Generate profiles for the top N active users (default 10)
-19. **more/ standalone pages** — Multi-select, confirmed item by item: Highlights, Legends; all off by default, with no fixed quote count and selection driven by rubric and evidence
-20. **Chat Adventures** — Adventure diaries written from different users' first-person perspectives (off by default)
+19. **TOP N** — Generate profiles for the top N active users (default 10)
+20. **more/ standalone pages** — Multi-select, confirmed item by item: Highlights, Legends; all off by default, with no fixed quote count and selection driven by rubric and evidence
+21. **Chat Adventures** — Adventure diaries written from different users' first-person perspectives (off by default)
 
 ### Output
 
@@ -256,6 +257,18 @@ Generates a single-page HTML with all messages, browsable along the timeline. Me
 ### Event Timeline
 
 Built-in optional play (off by default; available for private and group chats when explicitly selected). Identifies evidenced events from normalized chat records; each event has a neutral title, an evidence-based summary, and a complete, untruncated chat fragment (with message_id, time, and sender alias). It provides two views: a time axis with each event's start/end, duration, overlaps and gaps, and an event axis with the multiple active intervals of the same event. Outputs `.output/event_timeline/events.json`, `.output/md/event-timeline.md`, and `html/<form>/more/event-timeline/index.html`. See [Event Timeline specification](chat-analysis/references/event_timeline.md).
+
+### People Cards
+
+Built-in optional play (off by default). Generates a text-only observation card for each qualified human sender covering participation, language expression, catchphrase candidates, interaction, topic participation, and representative fragments, and must reproduce the required disclaimer from [text_plays.md](chat-analysis/references/text_plays.md) section 2.1 verbatim on each card. Outputs `.output/md/person-cards.md` and `html/<form>/more/person-cards/index.html`. See [Text-only play specification](chat-analysis/references/text_plays.md).
+
+### Chat Data Poster
+
+Built-in optional play (off by default). Turns text-only chat statistics into a printable static poster (activity heatmap, message length distribution, top text terms, and more), reusing existing statistics with no image or media dependency and no interactive controls. Falls back to a short data card when thresholds are not met. See [Text-only play specification](chat-analysis/references/text_plays.md).
+
+### Maxim Extraction
+
+Built-in optional play (off by default). Extracts philosophical or experiential remarks from qualified human text, records the speaker alias, verbatim quote and message_id, and adds a normalized interpretation labeled AI-generated (explicitly not the speaker's true intent). See [Text-only play specification](chat-analysis/references/text_plays.md).
 
 ### TOP N Leaderboard + Sender Message-Volume Tiers
 

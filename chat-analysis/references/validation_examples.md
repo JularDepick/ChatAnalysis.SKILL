@@ -1,0 +1,94 @@
+# 校验样例与验收思路
+
+> 本文件提供可改写的校验样例,不是 SKILL 内置且必须运行的可执行脚本。使用 SKILL 的 Agent 应按实际数据结构、字段覆盖与运行环境自行编写校验。
+> 校验应尽量先做确定性检查,再做人或模型的语义复核;通过校验不等于结论正确。
+
+## 1. 何时校验
+
+- Phase 1 规范化后: 检查标准输入 `normalized.jsonl` 的必需字段、计数、唯一性、时间、引用与排序。
+- Phase 1 统计后: 检查 `chat_stats.json` 的总和、分母与汇总守恒。
+- Phase 2 完成后: 检查报告引用是否可回查、敏感标记是否成对。
+- Phase 3 交付前: 检查链接、自包含资源、相对路径、manifest、形式目录、隐私与验证记录。
+- 事件时间线、人物名片、聊天数据海报与名言提取启用时,按各自规范追加检查。
+
+## 2. 标准输入校验样例(Python,仅作改写起点)
+
+```python
+import json
+from collections import Counter
+
+with open('.output/normalized/normalized.jsonl', encoding='utf-8') as f:
+    records = [json.loads(line) for line in f if line.strip()]
+
+header, messages = records[0], records[1:]
+assert header['record_type'] == 'header'
+assert header['schema_version'] == 'chat-analysis.input.v1'
+assert header['counts']['messages_total'] == len(messages)
+ids = Counter(m['message_id'] for m in messages)
+assert all(n == 1 for n in ids.values())
+sender_ids = {s['id'] for s in header['senders']}
+assert all(m.get('sender_id') in sender_ids for m in messages if m.get('sender_id'))
+# 继续按 input_format.md 检查: 必填字段、枚举、时间一致性、source_seq 唯一、
+# 回复目标存在、rich_text 与 text 拼接一致、media 路径安全、quality_flags 约束等。
+```
+
+这只是示例,不是完整校验器。字段缺失时记录 `quality_flags` 与覆盖缺口;不要把无法解析的时间伪造成有效时间。
+
+## 3. 统计汇总校验样例
+
+```python
+stats = json.load(open('.output/chat_stats.json', encoding='utf-8'))
+basic = stats['basic']
+assert sum(basic['senders'].values()) == basic['total_messages']
+assert sum(basic['message_types'].values()) == basic['valid_messages']
+assert basic['active_days'] == len(basic['dates'])
+assert sum(stats['time']['daily'].values()) == basic['valid_messages']
+# 按 script_writing_guide.md 第 6 节逐项核对时间、媒体、用户统计和 top_users 引用。
+```
+
+## 4. 输出、链接与安全校验样例
+
+```python
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlparse
+
+# 读取页面并检查相对路径、危险协议、事件属性;使用标准库 HTMLParser 遍历标签。
+# 对每个 href/src: 跳过 # 锚点;拒绝 javascript:/data:/file: 等协议;
+# 解析后的目标必须位于当前 .xxx/ 形式目录内且存在;
+# 同时检查 html lang、meta charset、敏感标记是否成对。
+```
+
+完整字段与规则见 [output_structure.md](output_structure.md)、[frontend_spec.md](frontend_spec.md)、[security.md](security.md)。对交付物扫描绝对路径、原始身份、媒体元数据与危险内容。
+
+## 5. 事件时间线校验样例
+
+```python
+# 以 normalized.jsonl 的 message_id 顺序建立切片;对每个 fragment:
+# 1) 相邻 message_id 在原顺序中连续;2) 每条 text 与 normalized 逐字一致(redacted 例外);
+# 3) start_ms/end_ms 等于 anchor/supporting 证据时间极值;
+# 4) intervals 无重无漏,views 的数字由 events 重新计算后一致;
+# 5) coverage 计数与实际 events、fragments 一致。
+```
+
+完整规则见 [event_timeline.md](event_timeline.md) 第 7、12 节。
+
+## 6. 纯文本玩法校验样例
+
+- 人物名片: 检查每张名片含 [text_plays.md](text_plays.md) 2.1 的完整规范声明;仅存在 `kind: text` 文本证据;数字分母为 `N_T`/`N_T_i`。
+- 聊天数据海报: 检查没有媒体、头像或 OCR 依赖;未达门槛时只出现简版数据卡;图有文字等价物。
+- 名言提取: 检查每条 `quote_text` 是对应 `message_id` 文本的逐字连续子串;`interpretation` 旁有“AI 生成”声明;原话与释义分开显示;status 与 certainty 存在。
+
+```python
+# 示例: quote_text 的逐字子串校验
+text_by_id = {m['message_id']: m.get('text', '') for m in messages}
+for q in maxims['quotes']:
+    assert q['quote_text'] in text_by_id[q['message_id']]
+    assert q['status'] in {'selected', 'candidate'}
+```
+
+## 7. 校验记录与人工复核
+
+- 将运行日期、规则版本、检查项与结果写入 `.output/validation.json` 或在 `README.ai.md` 记录。
+- 机器校验不能证明语义结论正确;引文是否支持主张、语气与反例仍需抽样复核。
+- 未执行或未通过的检查项须如实披露,不得写成“已通过”。

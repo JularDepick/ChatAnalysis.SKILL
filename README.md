@@ -92,7 +92,7 @@ cd ChatAnalysis.SKILL
 
 ### 开发者文档
 
-目录结构与开发校验命令见 [chat-analysis/README.md](chat-analysis/README.md)。
+技能包结构见 [chat-analysis/README.md](chat-analysis/README.md);仓库开发期脚本见 [scripts/README.md](scripts/README.md),它们不属于 SKILL 本体。
 
 ## 使用方式
 
@@ -116,14 +116,15 @@ cd ChatAnalysis.SKILL
 15. **真实身份数据** — 所有聊天默认脱敏;仅明确授权后才可显示真实姓名、账号等身份信息
 16. **时区** — 导出未携带时区时必须询问用户,不得默认使用本机时区
 17. **事件时间线(可选)** — 内置可选玩法,默认关闭;私聊与群聊均可,用户明确选择后启用
+18. **纯文本玩法(可选)** — 人物名片、聊天数据海报、名言提取;默认关闭,用户选择后启用;仅使用文本数据,非交互
 
 ### 群聊额外配置
 
 群聊模式下会额外询问:
 
-18. **TOP N 排名** — 为排名前 N 的用户单独生成画像(默认 10)
-19. **more/ 功能性单独页** — 多选,逐项确认: 精彩发言、神人发言,默认全不选;不设固定条数,按 rubric 与证据选择
-20. **群聊历险记** — 以不同用户的第一人称视角撰写历险日记(默认不生成)
+19. **TOP N 排名** — 为排名前 N 的用户单独生成画像(默认 10)
+20. **more/ 功能性单独页** — 多选,逐项确认: 精彩发言、神人发言,默认全不选;不设固定条数,按 rubric 与证据选择
+21. **群聊历险记** — 以不同用户的第一人称视角撰写历险日记(默认不生成)
 
 ### 输出内容
 
@@ -256,6 +257,18 @@ workdir/
 ### 事件时间线
 
 内置可选玩法(默认关闭,私聊与群聊均可,用户明确选择后启用)。从规范化聊天记录中识别有证据的聊天事件,每个事件给出中性标题、基于证据的简述与完整未截断的聊天记录片段(含 message_id、时间、发送者别名)。同时提供两个维度: 时间轴记录每个事件的首尾、持续、重叠与空档;事件轴记录同一事件的多个活跃区间。输出 `.output/event_timeline/events.json`、`.output/md/event-timeline.md` 与 `html/<形式>/more/event-timeline/index.html`。详见 [事件时间线规范](chat-analysis/references/event_timeline.md)。
+
+### 人物名片
+
+内置可选玩法(默认关闭)。为每位合格人类发送者生成仅基于文本的观察卡,涵盖参与概况、语言表达、口头禅候选、交流方式、话题参与与代表片段,并在每张名片上原样标注 [text_plays.md](chat-analysis/references/text_plays.md) 2.1 的完整规范声明。输出 `.output/md/person-cards.md` 与 `html/<形式>/more/person-cards/index.html`。详见 [纯文本玩法规范](chat-analysis/references/text_plays.md)。
+
+### 聊天数据海报
+
+内置可选玩法(默认关闭)。把纯文本聊天统计做成可打印的静态信息海报(活跃时间热力、消息长度分布、文本高频词等),复用既有统计,无图片或媒体依赖、无交互控件。未达门槛时为简版数据卡。详见 [纯文本玩法规范](chat-analysis/references/text_plays.md)。
+
+### 名言提取
+
+内置可选玩法(默认关闭)。从合格人类文本中提取具有哲理性或经验性的话语,记录发言人别名、逐字原话与 message_id,并附“AI 生成释义”的规范化解释(明确标注由 AI 生成,不代表原发言人的真实意图)。详见 [纯文本玩法规范](chat-analysis/references/text_plays.md)。
 
 ### TOP N 排行榜 + 发送者消息量分层
 

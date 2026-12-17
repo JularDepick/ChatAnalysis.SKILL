@@ -68,7 +68,7 @@
 ```text
 python -B convert_excel.py data/chat.xlsx --out .output/normalized --report-tz Asia/Shanghai --source-tz Asia/Shanghai --source-tz-status assumed --date-order auto
 python -B convert_excel.py data/chat.csv --out .output/normalized --report-tz Asia/Shanghai --source-tz Asia/Shanghai --date-order dmy --column-map '{"timestamp":"发送时间","sender":"发送者","text":"内容"}'
-python -B chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl
+# 校验：按 input_format.md 与 validation_examples.md 自行编写并运行
 ```
 
 ### 6.1 参考 Python 程序
@@ -718,4 +718,4 @@ if __name__ == "__main__":
 - Excel 序列号与 `date1904` 处理正确;CSV 编码与分隔符正确;歧义日期已询问用户。
 - 媒体路径相对工作目录且未越界;缺失媒体已标记;未下载 URL。
 - 重复 ID、重复表头、空行与坏行分别计数;没有把合法重复发言误删。
-- 已运行 `validate_input.py` 且返回 0;`loss_notes` 中说明了公式、合并单元格等限制。
+- 已按 [input_format.md](input_format.md) 与 [validation_examples.md](validation_examples.md) 自行编写校验并通过;`loss_notes` 中说明了公式、合并单元格等限制。
