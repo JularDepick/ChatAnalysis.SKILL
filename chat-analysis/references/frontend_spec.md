@@ -562,6 +562,20 @@ blockquote {
 .btn-whole-page:hover { background: var(--accent-hover); }
 ```
 
+### 4.8 事件时间线(可选)
+
+仅当用户启用“事件时间线”玩法时使用,页面位于 `more/event-timeline/index.html`,包含时间轴与事件轴两个视图;数据契约与完整模板见 [event_timeline.md](event_timeline.md)。沿用既有主题、布局、面包屑与安全渲染规则,不新增依赖。
+
+**时间轴(事件首尾)**: 使用有序列表或表格,每条显示标题、`<time datetime>` 起止、持续、与上一事件空档、重叠;可选用数值型 CSS 自定义属性画比例条,并给出文字等价物。禁止用条长暗示重要性。
+
+**事件轴(多段区间)**: 每个事件一个 `<article>`,内部 `<ol class="event-intervals">` 列出各 interval 的起止、与上一段间隔、消息数与片段链接;多段条必须有文字列表等价物,不得只用颜色区分。
+
+**完整片段**: 放在 `<details>` 或可见 `<pre>` 中,保留原始换行与全部文本,不得截断;每条消息显示 message_id、本地时间与发送者别名。片段必须 HTML 转义,不得作为原始 HTML 注入。
+
+**可访问性**: 时间用 `<time datetime="UTC ISO">` 并附本地可读文本;折叠摘要说明条数与时间段;打印时展开 details;重叠/空档信息不得只靠图形。
+
+**敏感内容**: 沿用 4.3 与 4.4 的警告块;`.pure` 不生成敏感事件节点或数据副本。
+
 ---
 
 ## 5. 排版规范
@@ -720,6 +734,7 @@ footer a:hover { color: var(--link); }
 - **TOP N 排行榜** — 柱状图可视化(纯 CSS),前三名高亮强调色,点击跳转沟通行为画像;排序须按 `N_H` 并处理并列与覆盖率
 - **报告分类链接** — analyse/、report/、topic/、personality/ 等入口
 - **more/ 链接(按需)** — 仅展示 Phase 0 用户选择的 more/ 页面
+- **事件时间线入口(按需)** — 仅用户启用事件时间线时显示,指向 `more/event-timeline/index.html`;私聊首页同样增加该入口。
 
 ### 8.3 Magazine 布局首页
 
@@ -783,4 +798,5 @@ footer a:hover { color: var(--link); }
 - **导航:** `themeConfig.nav` 与 `themeConfig.sidebar` 配置;面包屑、排行榜、`more/` 入口等组件需要自写 Vue 组件或使用 Markdown 结构实现。
 - **搜索:** 仅可默认使用 `themeConfig.search.provider = 'local'`(浏览器内 MiniSearch);本地索引包含页面内容,敏感页面应排除。外部 Algolia 或社区插件须经用户知情同意。
 - **交互:** 2.x alpha 的 `base: './'` 在 `file://` 下无水合,搜索与主题切换不可用;需在 HTTP(S) 下验证。
+- **事件时间线:** 手写静态的 `more/event-timeline/index.html` 与双轴组件在 VitePress 中需以 Markdown 表格/列表或自定义 Vue 组件实现;不得把聊天原文写入模板,`events.json` 放 `public/more/event-timeline/`。
 - **安全:** 不得把聊天原文直接作为 Vue 模板/原始 HTML;禁止 `v-html`。详见 [security.md](security.md) 与 [html_output_routes.md](html_output_routes.md)。

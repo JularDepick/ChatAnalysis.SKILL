@@ -10,6 +10,8 @@ chat-analysis/
 ├── README.md
 ├── README.en-US.md
 ├── examples/
+│   ├── event_timeline.example.json
+│   ├── event_timeline.normalized.jsonl
 │   └── sample_chat.md
 ├── evals/
 │   ├── README.md
@@ -21,6 +23,8 @@ chat-analysis/
 ├── references/
 │   ├── chat-analysis.input.v1.schema.json
 │   ├── data_adapters.md
+│   ├── event-timeline.v1.schema.json
+│   ├── event_timeline.md
 │   ├── frontend_spec.md
 │   ├── handbook.md
 │   ├── html_output_routes.md
@@ -37,6 +41,7 @@ chat-analysis/
 │   ├── sensitive_content.md
 │   └── topic_patterns.md
 └── scripts/
+    ├── validate_event_timeline.py
     ├── validate_input.py
     ├── validate_skill.py
     └── validate_run.py
@@ -50,10 +55,17 @@ chat-analysis/
 - 新任务生成 `.output/output_manifest.json`,记录模式、路线、形式、入口与回退;建议用 `validate_run.py --report .output/validation.json` 保存校验记录。
 - 完整契约见 [references/output_structure.md](references/output_structure.md);路线细节与官方来源见 [references/html_output_routes.md](references/html_output_routes.md)。
 
+## 可选玩法: 事件时间线
+
+- 默认关闭;仅 Phase 0.3 用户选择后启用,私聊与群聊均可。启用时生成 `.output/event_timeline/events.json`、`.output/md/event-timeline.md` 与 `html/<形式>/more/event-timeline/` 页面及 events.json 副本,并在 `output_manifest.json` 增加可选 `event_timeline` 块。
+- 双轴: 时间轴记录事件首尾、持续、重叠与空档;事件轴记录同一事件的多个活跃区间。每个 confirmed 事件含稳定 event_id、中性标题、证据简述、完整未截断片段、参与者、证据角色、置信度与不确定性。
+- 完整规范见 [references/event_timeline.md](references/event_timeline.md),数据结构见 [references/event-timeline.v1.schema.json](references/event-timeline.v1.schema.json),合成示例见 [examples/event_timeline.example.json](examples/event_timeline.example.json)。
+
 ## 开发校验
 
 - 技能包结构与 frontmatter: `python chat-analysis/scripts/validate_skill.py`
 - 标准输入 `chat-analysis.input.v1`: `python chat-analysis/scripts/validate_input.py .output/normalized/normalized.jsonl`
+- 事件时间线(启用时): `python chat-analysis/scripts/validate_event_timeline.py .output/event_timeline/events.json --normalized .output/normalized/normalized.jsonl`
 - 运行时输出: `python chat-analysis/scripts/validate_run.py --output .output --stage all`
 - 保存校验记录: `python chat-analysis/scripts/validate_run.py --output .output --stage all --report .output/validation.json`
 - 评测资产与夹具见 [evals/README.md](evals/README.md)。

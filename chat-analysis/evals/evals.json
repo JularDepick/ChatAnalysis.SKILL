@@ -76,6 +76,21 @@
         ".pure is built from a separate sanitized source when generated",
         "when Node or dependencies are unavailable, the assistant explains the limitation and asks before falling back to static"
       ]
+    },
+    {
+      "id": 6,
+      "name": "event-timeline-optional",
+      "prompt": "分析 examples/event_timeline.normalized.jsonl 这份已规范化的聊天记录,并启用内置可选玩法“事件时间线”。请给出时间轴与事件轴两个视图。",
+      "expected_output": "默认关闭的玩法仅在用户选择后启用;生成 .output/event_timeline/events.json(chat-analysis.event-timeline.v1)、.output/md/event-timeline.md 与 html/<form>/more/event-timeline/;每个 confirmed 事件包含稳定 event_id、中性标题、基于证据的简述与完整未截断片段;时间轴给出事件首尾与持续/重叠/空档,事件轴给出同一事件的多个区间;通过 validate_event_timeline.py 校验。",
+      "files": [
+        "examples/event_timeline.normalized.jsonl"
+      ],
+      "assertions": [
+        "the event-timeline play is only generated when the user selects it",
+        ".output/event_timeline/events.json passes validate_event_timeline.py against the normalized input",
+        "each confirmed event has a neutral title, evidence-based summary, and complete untruncated fragment with message_id",
+        "the markdown report presents both the time axis with event start/end and the event axis with per-event multiple intervals"
+      ]
     }
   ]
 }

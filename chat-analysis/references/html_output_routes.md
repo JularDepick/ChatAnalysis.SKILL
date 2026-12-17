@@ -26,6 +26,7 @@ Phase 0.3 在输出模式为 `html` 或 `all` 时询问 **HTML 输出实现路�
 - 每个 `.output/html/.xxx/` 自包含 `.assets/`、`resources/` 与页面,可直接从 `file://` 打开,也可上传到任意静态服务器。
 - 支持 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts` 全部形式目录,派生关系见 [sensitive_content.md](sensitive_content.md)。
 - 不引入构建工具或第三方运行时库;这是默认路线,也是 VitePress 不可用时的回退路线。
+- 启用事件时间线时,在选中形式目录生成 `more/event-timeline/index.html` 与同目录 `events.json`;`.pure` 的页面与数据副本都必须从过滤敏感事件后的数据重新生成。
 
 ---
 
@@ -107,6 +108,7 @@ npx vitepress preview sites/full
 - 媒体只复制报告实际引用的文件到 `sites/<name>/public/resources/`,使用安全数字名;VitePress 会原样复制到 `dist/<name>/resources/`。在 Markdown 中引用 `/resources/<安全名>` 时,`base` 会自动加到资源地址前。
 - 每个被选中的形式目录独立建站、独立构建。`.pure` 必须从移除敏感块后的独立源构建,不能从 `.full` 的 HTML 或 JS 产物上删除节点得到。
 - `.whole` 的入口仍为 `html/.whole/chat.html`;对应源为 `sites/whole/chat.md`。`.parts`、`.sensitive` 也按各自独立站点构建,不使用 `.full` 的资源。
+- 启用事件时间线时,源为 `sites/<name>/more/event-timeline/index.md`,数据为 `public/more/event-timeline/events.json`;构建后位于 `more/event-timeline/events.json`。页面不得把聊天原文写入 Vue 模板;`.pure` 必须从过滤敏感事件后的独立源构建。详见 [event_timeline.md](event_timeline.md) 第 11 节。
 
 ### 3.4 构建与发布
 
@@ -172,6 +174,7 @@ npx vitepress preview sites/full
 | 媒体 | `resources/` | `public/resources/` → `dist/<name>/resources/` → 发布后的 `resources/` |
 | `.pure` 派生 | 从 `.full` 移除敏感块 | 从净化后的独立源单独构建 |
 | 形式间引用 | 禁止 | 禁止 |
+| 事件时间线(可选) | 渲染到 `html/<形式>/more/event-timeline/index.html`,events.json 放同目录 | 源 `sites/<name>/more/event-timeline/index.md`,数据 `public/more/event-timeline/events.json` |
 
 结论: VitePress 路线 **替代手写渲染实现,保留形式目录路径与入口语义**;它不是 `.full/` 之外的第二种交付位置。`.output/html/.full/index.html` 仍是默认入口。
 

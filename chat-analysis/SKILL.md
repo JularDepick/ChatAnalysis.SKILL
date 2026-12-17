@@ -99,6 +99,7 @@ QCE v6 已提供单文件 JSON、`manifest.json` + `chunks/*.jsonl` 与多行 TX
 - **叙述人称** — 第三人称(默认)或第一人称;第一人称需指定“我”对应哪个账号。
 - **敏感内容判断范围** — 仅媒体文件(默认)或所有内容。
 - **敏感内容大赏(可选)** — 仅用户主动要求时开启,不主动引导。
+- **事件时间线(可选)** — 默认关闭,用户选择后启用,见 [event_timeline.md](references/event_timeline.md)。
 - **最大并行子代理数** — 私聊默认 3,群聊默认 5,最大 9。
 - **头像嵌入(可选)** — 原始数据含头像时是否嵌入报告,默认不嵌入。
 - **时区** — 优先采用导出元数据中的时区;缺失时必须询问用户或明确标记为假定值,不得静默使用运行机器时区。确认结果写入标准文件 header 的 `report_timezone` 与 `source_timezone`,并如实记录状态。
@@ -242,6 +243,10 @@ Phase 1 完成后向用户报告数据扫描结果并确认 HTML 输出架构(�
 
 Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块实际分母、未达门槛项和未报区间理由,确认无遗漏后进入 Phase 3。
 
+### 2.11 事件时间线(可选)
+
+用户选择后生成,默认关闭;见 [event_timeline.md](references/event_timeline.md)。
+
 ## Phase 3: 输出渲染与清理
 
 ### 3.1 输出模式
@@ -261,6 +266,8 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 **手写静态路线(默认):** 按 [script_writing_guide.md](references/script_writing_guide.md) 第 3 节编写转换脚本。渲染时把 `<!-- sensitive-start/end -->` 转为 `<details>`。用户允许技术支持链接时添加 `--footer-link` 参数(布尔标志,无额外值)。渲染完成后从 `.full/` 派生其他形式;用户选择时生成 `.output/html/.whole/chat.html`。技术架构为严格 HTML + CSS + JS,零外部依赖,每个 `.xxx/` 完全自包含。设计系统见 [frontend_spec.md](references/frontend_spec.md)。
 
 **VitePress 路线:** 按 [html_output_routes.md](references/html_output_routes.md) 生成 `.output/vitepress/sites/<name>/` 源,在用户授权安装依赖后构建到 `.output/vitepress/dist/<name>/`,再发布到 `.output/html/<形式>/`。`.pure` 必须从净化后的独立源构建;`.full` 的 HTML/JS 不可用于派生 `.pure`。聊天原文不得作为 Vue 模板、原始 HTML 或 `{{ }}` 插值直接写入源。
+
+**事件时间线(可选):** 仅启用时按 [event_timeline.md](references/event_timeline.md) 生成页面与数据副本;`.pure` 从过滤后数据重建。
 
 ### 3.3 可移植性
 
@@ -303,7 +310,8 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 | 文档 | 何时读取 | 内容 |
 |:---:|:---:|:---:|
 | [methodology.md](references/methodology.md) | 设计统计口径、证据标准与深度分析框架时 | 统计分析维度、深度分析框架、报告写作标准、画像框架 |
-| [play_statistics.md](references/play_statistics.md) | 设计或实现任一玩法、排行、分层、筛选与不确定性时 | 玩法盘点、公共总体与分母、Wilson 与 bootstrap、最低门槛、评分者一致性、P1-P10 统计口径、防灌水 |
+| [event_timeline.md](references/event_timeline.md) | 用户选择事件时间线玩法时 | 事件判定、双轴、事件账本与完整片段 |
+| [play_statistics.md](references/play_statistics.md) | 设计或实现任一玩法、排行、分层、筛选与不确定性时 | 玩法盘点、公共总体与分母、Wilson 与 bootstrap、最低门槛、评分者一致性、P1-P11 统计口径、防灌水 |
 | [script_writing_guide.md](references/script_writing_guide.md) | 编写规范化后的统计、渲染脚本时 | 基于标准消息的统计计算、HTML 渲染、输出结构 |
 | [input_format.md](references/input_format.md) | Phase 0.1 与 Phase 1 规范化前 | 唯一标准输入格式 chat-analysis.input.v1、字段表、ID/时间/缺失/排序规则与校验 |
 | [input_conversion_json.md](references/input_conversion_json.md) | 原始输入为 JSON/JSONL 时 | 探测、字段映射、QCE v6 与 Telegram 参考程序、转换报告 |

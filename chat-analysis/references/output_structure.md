@@ -33,6 +33,9 @@
 |:---:|:---:|:---:|
 | `.output/chat_stats.json` | 必需 | Phase 1 统计数据;字段见 `script_writing_guide.md` 第 6 节 |
 | `.output/md/**/*.md` | 必需 | Phase 2 核心 Markdown 报告 |
+| `.output/event_timeline/events.json` | 仅事件时间线启用时 | 可选玩法事件账本;结构见 [event_timeline.md](event_timeline.md) 第 7 节 |
+| `.output/md/event-timeline.md` | 仅事件时间线启用时 | 可选玩法 Markdown 报告;始终位于 md/ 根目录 |
+| `.output/html/<形式>/more/event-timeline/` | 仅启用且 html / all | 时间轴与事件轴页面及自包含 events.json 副本 |
 | `.output/html/<形式>/` | `html` / `all` 必需 | 至少一个选中的形式目录;默认 `.full/` + `.pure/` |
 | `.output/README.ai.md` | 必需 | Phase 3 生成的 Agent 复用指南 |
 | `.output/output_manifest.json` | 新任务必需 | 机器可读的输出清单与路线记录;校验器缺省时按旧布局告警并继续 |
@@ -47,7 +50,7 @@
 - 页面内锚点使用裸 `#id`;跨页面链接使用相对路径或 VitePress `base` 允许的站点路径。
 - 形式目录固定为 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts`;不得改名或合并。
 - 报告文件名来自报告标题或安全别名,不得直接使用原始昵称、UIN、UID 或原始文件名。
-- 入口固定: 首页为 `html/<形式>/index.html`;完整聊天记录长页为 `html/.whole/chat.html`;精彩/神人发言为 `html/<形式>/more/<module>/index.html`。
+- 入口固定: 首页为 `html/<形式>/index.html`;完整聊天记录长页为 `html/.whole/chat.html`;精彩/神人发言为 `html/<形式>/more/<module>/index.html`;事件时间线为 `html/<形式>/more/event-timeline/index.html`。
 
 ---
 
@@ -68,6 +71,7 @@ workdir/                          — 工作目录
     ├── .cache/                   ← 临时文件/中间产物(任务完成后清理)
     ├── md/                       ← Markdown 报告(Phase 2 核心输出)
     │   ├── *.md                  ← 扁平模式下所有 .md 直接在此目录
+    │   ├── event-timeline.md     ← (可选)事件时间线报告;启用时始终在 md/ 根目录
     │   ├── analyse/              ← (分组模式)5 篇统计分析
     │   ├── report/               ← (分组模式)4 篇综合报告
     │   ├── topic/                ← (分组模式)N 篇话题专题
@@ -91,8 +95,11 @@ workdir/                          — 工作目录
         │   └── more/
         │       ├── brilliant/
         │       │   └── index.html
-        │       └── legendary/
-        │           └── index.html
+        │       ├── legendary/
+        │       │   └── index.html
+        │       └── event-timeline/   ← (可选)事件时间线页 + events.json
+        │           ├── index.html
+        │           └── events.json
         ├── .parts/               ← 分块输出(可选,敏感内容大赏模块)
         │   ├── .assets/
         │   ├── resources/
@@ -145,6 +152,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 - 分组模式子目录: `analyse/`、`report/`、`topic/`、`personality/`、`adventures/`。
 - `brilliant.md` 与 `legendary.md` 始终在 `md/` 根目录,无论是否启用分组模式。
 - 手写静态路线的映射示例: `md/brilliant.md` → `html/.full/more/brilliant/index.html`。
+- 可选事件时间线报告 `md/event-timeline.md` 始终在 `md/` 根目录;对应页面为 `html/<形式>/more/event-timeline/index.html`,仅启用时生成。
 - `html` 模式下 `md/` 可被后续重渲染覆盖;`all` 模式下 `md/` 受保护;`md` 模式下它是唯一报告产物。
 
 ### .output/html/ — HTML 输出
@@ -186,6 +194,12 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 - 任务过程中所有临时文件和中间产物统一写入此目录。
 - Phase 3 完成后清理;VitePress 的构建缓存位于 `.output/vitepress/cache/`,同样在任务结束后清理。
 
+### .output/event_timeline/ — 可选事件账本
+
+- 仅在用户选择“事件时间线”玩法时生成;默认不存在。
+- `events.json` 为 `chat-analysis.event-timeline.v1` 数据,含 confirmed / candidate 事件、完整片段、coverage 与派生 views;结构见 [event_timeline.md](event_timeline.md) 第 7 节。
+- 含完整聊天文本,敏感级别等同 `.full`;不随 `.pure` 分享包发布。HTML 各形式目录的 `more/event-timeline/events.json` 为自包含副本,`.pure` 必须过滤敏感事件。
+
 ### .output/output_manifest.json — 输出清单
 
 新任务在 Phase 3 生成,记录实际生效的模式、路线、形式与入口。不得写入原始身份、绝对路径或原始媒体名。示例(手写静态路线):
@@ -214,6 +228,22 @@ VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记
 - `entry`: 默认入口相对路径;`md` 模式为 `null`。
 - `fallback`: 发生路线回退时为 `{"from":"vitepress","to":"static","reason":"..."}`;否则 `null`。
 - `validation`: 校验记录相对路径;尚未生成时为 `null`。
+
+**可选玩法事件时间线(仅启用时):** 顶层增加 `event_timeline` 对象,不改变 schema_version 与既有字段;未启用时省略。示例:
+
+```json
+"event_timeline": {
+  "enabled": true,
+  "schema_version": "chat-analysis.event-timeline.v1",
+  "data": "event_timeline/events.json",
+  "md": "md/event-timeline.md",
+  "event_count": 2,
+  "candidate_count": 1,
+  "pages": {".full": "html/.full/more/event-timeline/index.html", ".pure": "html/.pure/more/event-timeline/index.html"}
+}
+```
+
+- `data`、`md`、`pages` 均为相对 `.output/` 的安全路径;`pages` 只列实际生成的形式目录。现有 `validate_run.py` 忽略未知键,不要求未启用任务提供该块;语义校验用 `scripts/validate_event_timeline.py`。
 
 ### .output/validation.json — 校验记录
 
@@ -333,3 +363,4 @@ html/
 - [ ] `.cache/` 已清理;VitePress 构建缓存已清理;`node_modules/` 未被列为交付物。
 - [ ] 最终校验记录已保存;未通过项已如实报告。
 - [ ] 已完成隐私脱敏与安全扫描。
+- [ ] 启用事件时间线时: `.output/event_timeline/events.json`、`md/event-timeline.md`、选中形式目录的 `more/event-timeline/` 页面与 events.json 副本齐全;`.pure` 已过滤敏感事件;`output_manifest.json` 的 `event_timeline` 块与实际一致。

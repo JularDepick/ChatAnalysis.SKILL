@@ -2,7 +2,7 @@
 
 > 本文档提供的框架和指标为通用参考。Agent 应根据实际聊天数据灵活适配,而非机械套用。
 >
-> 2026-12-17 修订: 阈值与行数只作启发式分诊,不是统计显著性、质量或人格判断的充分条件。证据应可回查;所谓“活动断层”实为发送者消息量分层;没有显式回复目标时只能报告相邻发言切换间隔。玩法总体、分母、区间、门槛、评分者一致性与 P1-P10 口径见 [play_statistics.md](play_statistics.md)。详见 [security.md](security.md)、[input_format.md](input_format.md) 与 [data_adapters.md](data_adapters.md)。
+> 2026-12-17 修订: 阈值与行数只作启发式分诊,不是统计显著性、质量或人格判断的充分条件。证据应可回查;所谓“活动断层”实为发送者消息量分层;没有显式回复目标时只能报告相邻发言切换间隔。玩法总体、分母、区间、门槛、评分者一致性与 P1-P11 口径见 [play_statistics.md](play_statistics.md)。详见 [security.md](security.md)、[input_format.md](input_format.md) 与 [data_adapters.md](data_adapters.md)。
 
 ## 1. 数据解析策略
 
@@ -213,7 +213,7 @@
 
 **敏感内容处理:** 详见 [sensitive_content.md](sensitive_content.md),包括敏感内容分类、默认处置流程、形式目录派生等规则。
 
-**推荐扩展:** 梗速查表、社交网络图、时间线大事记仅在用户接受后按 [play_statistics.md](play_statistics.md) P9 生成;内容集锦与深度点评属编辑展示,引用数字时复用来源模块口径。
+**推荐扩展:** 梗速查表、社交网络图、时间线大事记仅在用户接受后按 [play_statistics.md](play_statistics.md) P9 生成;内容集锦与深度点评属编辑展示,引用数字时复用来源模块口径。内置可选玩法事件时间线默认关闭,规范见 [event_timeline.md](event_timeline.md) 与 P11;启用时其口径取代 P9c。
 
 ### 3.6 证据标准
 
