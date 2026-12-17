@@ -1,2 +1,22 @@
-# Agent Tool
+# Agent Runtime
 AGENTS*.md
+.agent/
+.agents/
+version.index.md
+
+# temporary
+temp/
+tmp/
+
+# Python
+__pycache__/
+*.pyc
+
+# build & release
+build/
+dist/
+release/
+releases/
+
+# docs for some versions
+v*-*.md

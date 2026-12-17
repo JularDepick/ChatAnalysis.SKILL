@@ -1,0 +1,8 @@
+{"id":"g1","timestamp":1773700000000,"sender":{"uin":"1001","name":"用户A"},"type":"text","content":{"text":"早上好"}}
+{"id":"g2","timestamp":1773700060000,"sender":{"uin":"1002","name":"用户B"},"type":"text","content":{"text":"早,今天继续讨论项目吗?"}}
+{"id":"g3","timestamp":1773700120000,"sender":{"uin":"1001","name":"用户A"},"type":"text","content":{"text":"先看一下昨天的数据"}}
+{"id":"g4","timestamp":1773700180000,"sender":{"uin":"1003","name":"用户C"},"type":"text","content":{"text":"我同意,数据里的活跃高峰在晚上"}}
+{"id":"g5","timestamp":1773700240000,"sender":{"uin":"1002","name":"用户B"},"type":"text","content":{"text":"那就从统计结果开始"}}
+{"id":"g6","timestamp":1773700300000,"sender":{"uin":"1003","name":"用户C"},"type":"text","content":{"text":"好的,我来整理话题"}}
+{"id":"g7","timestamp":1773700360000,"sender":{"uin":"1001","name":"用户A"},"type":"text","content":{"text":"辛苦了"}}
+{"id":"g8","timestamp":1773700420000,"sender":{"uin":"1002","name":"用户B"},"type":"text","content":{"text":"晚点见"}}

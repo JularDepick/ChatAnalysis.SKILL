@@ -1,0 +1,82 @@
+[
+  {
+    "query": "帮我分析一下这个群聊导出的聊天记录,文件在 ./data/group.jsonl",
+    "should_trigger": true
+  },
+  {
+    "query": "这是我和朋友的微信聊天导出,想看看我们的沟通模式和活跃时段,该怎么分析?",
+    "should_trigger": true
+  },
+  {
+    "query": "把这份 QQ 聊天记录做成统计报告和 HTML 页面,需要话题分布和用户画像",
+    "should_trigger": true
+  },
+  {
+    "query": "我想分析 Discord 群聊的活跃度、话题专题和社交互动,数据已经导出在 data 目录",
+    "should_trigger": true
+  },
+  {
+    "query": "用 Slack 导出的聊天数据生成一份群成员沟通风格分析报告",
+    "should_trigger": true
+  },
+  {
+    "query": "这份 Telegram 聊天导出能统计一下消息量、回复关系和每日活跃趋势吗?",
+    "should_trigger": true
+  },
+  {
+    "query": "分析我的私聊记录,生成两人关系动态与人格画像,输出 html",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我把这段聊天记录整理成可分享的报告,包含统计、话题和精彩发言",
+    "should_trigger": true
+  },
+  {
+    "query": "我有一个 JSONL 聊天日志,想做聊天数据分析和用户画像",
+    "should_trigger": true
+  },
+  {
+    "query": "这份聊天记录里有哪些主要话题?请基于原文证据写专题报告",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我写一个 QQ 机器人插件,可以自动回复群消息",
+    "should_trigger": false
+  },
+  {
+    "query": "把这份聊天记录从 JSONL 转换成 CSV 格式",
+    "should_trigger": false
+  },
+  {
+    "query": "教我如何导出微信聊天记录到电脑上",
+    "should_trigger": false
+  },
+  {
+    "query": "这个 Discord 机器人的抽卡系统怎么配置?",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我写一个解析 Telegram 导出 JSON 的 Python 脚本,只提取链接",
+    "should_trigger": false
+  },
+  {
+    "query": "总结一下这份会议纪要的待办事项",
+    "should_trigger": false
+  },
+  {
+    "query": "给这段聊天记录做一个数据备份脚本,不要分析内容",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我给这个群聊起一个名字并写一段群公告",
+    "should_trigger": false
+  },
+  {
+    "query": "我的应用需要接入 WhatsApp Business API,怎么申请?",
+    "should_trigger": false
+  },
+  {
+    "query": "请把这份聊天记录加密并上传到网盘",
+    "should_trigger": false
+  }
+]
