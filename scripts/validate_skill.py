@@ -181,7 +181,7 @@ def validate(skill_dir: Path) -> tuple[list[str], list[str], dict[str, object]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--skill-dir", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--skill-dir", type=Path, default=Path(__file__).resolve().parents[1] / "chat-analysis")
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
     args = parser.parse_args()
     errors, warnings, info = validate(args.skill_dir.resolve())
