@@ -1,0 +1,716 @@
+{
+  "schema_version": "chat-analysis.event-timeline.v1",
+  "conversation_id": "conv:event-timeline-demo",
+  "timezone": "Asia/Shanghai",
+  "generated_at": "2026-12-17T00:00:00Z",
+  "source": {
+    "normalized_path": "examples/event_timeline.normalized.jsonl",
+    "sha256": null,
+    "messages_total": 21,
+    "messages_with_valid_time": 21
+  },
+  "method": {
+    "protocol": "event-timeline-2026-12-17",
+    "codebook_version": "example-1",
+    "interval_gap_minutes": 30,
+    "interval_gap_sensitivity_minutes": [
+      10,
+      30,
+      60
+    ],
+    "sampling": null,
+    "llm": {
+      "used": false,
+      "model": null,
+      "prompt_version": null,
+      "temperature": null
+    },
+    "reviewer": {
+      "type": "synthetic_fixture",
+      "independent": false,
+      "note": "合成示例,未进行独立复核"
+    }
+  },
+  "events": [
+    {
+      "event_id": "ev-ac26c48b92",
+      "title": "周末聚餐改期",
+      "summary": "群内讨论把原定周六的聚餐改到周日;1 月 7 日确认店家周日晚七点有位置并已订好。",
+      "status": "confirmed",
+      "confidence": "high",
+      "confidence_basis": [
+        "1001 明确说明改期原因与目标日期",
+        "1006 报告已订好并给出时间,多条消息相互印证"
+      ],
+      "start_ms": 1767578400000,
+      "end_ms": 1767749700000,
+      "stated_times": [
+        {
+          "text": "周日",
+          "normalized_start": "2026-01-11",
+          "normalized_end": "2026-01-11",
+          "precision": "day",
+          "assumption": "按消息日期 2026-01-05 的下一周日解释"
+        },
+        {
+          "text": "周日晚上七点",
+          "normalized_start": "2026-01-11T19:00:00+08:00",
+          "normalized_end": "2026-01-11T19:00:00+08:00",
+          "precision": "minute",
+          "assumption": "按消息日期 2026-01-07 所在周的周日解释"
+        }
+      ],
+      "participants": [
+        {
+          "alias": "用户A",
+          "role": "actor"
+        },
+        {
+          "alias": "用户B",
+          "role": "participant"
+        },
+        {
+          "alias": "用户C",
+          "role": "participant"
+        }
+      ],
+      "evidence": [
+        {
+          "message_id": "demo:1001",
+          "role": "anchor"
+        },
+        {
+          "message_id": "demo:1002",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1003",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1004",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1005",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1006",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1007",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1008",
+          "role": "supporting"
+        }
+      ],
+      "fragments": [
+        {
+          "fragment_id": "ev-ac26c48b92-f1",
+          "interval_id": "ev-ac26c48b92-i1",
+          "message_ids": [
+            "demo:1001",
+            "demo:1002",
+            "demo:1003",
+            "demo:1004",
+            "demo:1005"
+          ],
+          "redacted": false,
+          "redaction_notes": [],
+          "messages": [
+            {
+              "message_id": "demo:1001",
+              "timestamp_ms": 1767578400000,
+              "timestamp_utc": "2026-01-05T02:00:00Z",
+              "timestamp_local": "2026-01-05 10:00:00+08:00",
+              "sender_alias": "用户A",
+              "kind": "text",
+              "text": "周六的聚餐要不要改到周日?店家刚说周六满座了。"
+            },
+            {
+              "message_id": "demo:1002",
+              "timestamp_ms": 1767578520000,
+              "timestamp_utc": "2026-01-05T02:02:00Z",
+              "timestamp_local": "2026-01-05 10:02:00+08:00",
+              "sender_alias": "用户B",
+              "kind": "text",
+              "text": "周日可以,我这边没问题。"
+            },
+            {
+              "message_id": "demo:1003",
+              "timestamp_ms": 1767578580000,
+              "timestamp_utc": "2026-01-05T02:03:00Z",
+              "timestamp_local": "2026-01-05 10:03:00+08:00",
+              "sender_alias": "用户C",
+              "kind": "text",
+              "text": "我周日中午有事,晚上可以。"
+            },
+            {
+              "message_id": "demo:1004",
+              "timestamp_ms": 1767578700000,
+              "timestamp_utc": "2026-01-05T02:05:00Z",
+              "timestamp_local": "2026-01-05 10:05:00+08:00",
+              "sender_alias": "用户A",
+              "kind": "text",
+              "text": "那就先按周日晚上看,我问问店家还有没有位置。"
+            },
+            {
+              "message_id": "demo:1005",
+              "timestamp_ms": 1767578880000,
+              "timestamp_utc": "2026-01-05T02:08:00Z",
+              "timestamp_local": "2026-01-05 10:08:00+08:00",
+              "sender_alias": "用户B",
+              "kind": "text",
+              "text": "好,定了记得在群里说一声。"
+            }
+          ]
+        },
+        {
+          "fragment_id": "ev-ac26c48b92-f2",
+          "interval_id": "ev-ac26c48b92-i2",
+          "message_ids": [
+            "demo:1006",
+            "demo:1007",
+            "demo:1008"
+          ],
+          "redacted": false,
+          "redaction_notes": [],
+          "messages": [
+            {
+              "message_id": "demo:1006",
+              "timestamp_ms": 1767749400000,
+              "timestamp_utc": "2026-01-07T01:30:00Z",
+              "timestamp_local": "2026-01-07 09:30:00+08:00",
+              "sender_alias": "用户A",
+              "kind": "text",
+              "text": "店家回复了,周日晚上七点有位置,已经订好。"
+            },
+            {
+              "message_id": "demo:1007",
+              "timestamp_ms": 1767749520000,
+              "timestamp_utc": "2026-01-07T01:32:00Z",
+              "timestamp_local": "2026-01-07 09:32:00+08:00",
+              "sender_alias": "用户C",
+              "kind": "text",
+              "text": "收到,周日晚上七点见。"
+            },
+            {
+              "message_id": "demo:1008",
+              "timestamp_ms": 1767749700000,
+              "timestamp_utc": "2026-01-07T01:35:00Z",
+              "timestamp_local": "2026-01-07 09:35:00+08:00",
+              "sender_alias": "用户B",
+              "kind": "text",
+              "text": "收到。"
+            }
+          ]
+        }
+      ],
+      "intervals": [
+        {
+          "interval_id": "ev-ac26c48b92-i1",
+          "start_ms": 1767578400000,
+          "end_ms": 1767578880000,
+          "message_ids": [
+            "demo:1001",
+            "demo:1002",
+            "demo:1003",
+            "demo:1004",
+            "demo:1005"
+          ],
+          "fragment_ids": [
+            "ev-ac26c48b92-f1"
+          ],
+          "gap_before_ms": null,
+          "basis": "gap_threshold"
+        },
+        {
+          "interval_id": "ev-ac26c48b92-i2",
+          "start_ms": 1767749400000,
+          "end_ms": 1767749700000,
+          "message_ids": [
+            "demo:1006",
+            "demo:1007",
+            "demo:1008"
+          ],
+          "fragment_ids": [
+            "ev-ac26c48b92-f2"
+          ],
+          "gap_before_ms": 170520000,
+          "basis": "gap_threshold"
+        }
+      ],
+      "uncertainties": [
+        "未说明聚餐的具体地点与人数,参与者名单仅来自本片段。",
+        "‘已经订好’为群内自述,片段中没有商家确认消息。"
+      ],
+      "related_event_ids": [
+        "ev-0ff5a95e44"
+      ],
+      "tags": [
+        "聚餐",
+        "改期"
+      ],
+      "sensitivity": "normal"
+    },
+    {
+      "event_id": "ev-0ff5a95e44",
+      "title": "桌游店预约取消",
+      "summary": "群内提议周日聚餐后去桌游店;1 月 7 日下午得知店家周日晚八点仅剩一张六人桌,因与聚餐时间冲突,决定暂不预约。",
+      "status": "confirmed",
+      "confidence": "high",
+      "confidence_basis": [
+        "1009 至 1016 的消息构成完整的提议、询价与决定链",
+        "1015 与 1016 对‘暂不预约’的表述一致"
+      ],
+      "start_ms": 1767749760000,
+      "end_ms": 1767769560000,
+      "stated_times": [
+        {
+          "text": "周日晚八点",
+          "normalized_start": "2026-01-11T20:00:00+08:00",
+          "normalized_end": "2026-01-11T20:00:00+08:00",
+          "precision": "minute",
+          "assumption": "按消息日期 2026-01-07 所在周的周日解释"
+        }
+      ],
+      "participants": [
+        {
+          "alias": "用户A",
+          "role": "actor"
+        },
+        {
+          "alias": "用户B",
+          "role": "participant"
+        },
+        {
+          "alias": "用户C",
+          "role": "participant"
+        }
+      ],
+      "evidence": [
+        {
+          "message_id": "demo:1009",
+          "role": "anchor"
+        },
+        {
+          "message_id": "demo:1010",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1011",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1012",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1013",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1014",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1015",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1016",
+          "role": "supporting"
+        }
+      ],
+      "fragments": [
+        {
+          "fragment_id": "ev-0ff5a95e44-f1",
+          "interval_id": "ev-0ff5a95e44-i1",
+          "message_ids": [
+            "demo:1009",
+            "demo:1010",
+            "demo:1011",
+            "demo:1012"
+          ],
+          "redacted": false,
+          "redaction_notes": [],
+          "messages": [
+            {
+              "message_id": "demo:1009",
+              "timestamp_ms": 1767749760000,
+              "timestamp_utc": "2026-01-07T01:36:00Z",
+              "timestamp_local": "2026-01-07 09:36:00+08:00",
+              "sender_alias": "用户A",
+              "kind": "text",
+              "text": "对了,桌游店要不要也提前约一下?"
+            },
+            {
+              "message_id": "demo:1010",
+              "timestamp_ms": 1767749880000,
+              "timestamp_utc": "2026-01-07T01:38:00Z",
+              "timestamp_local": "2026-01-07 09:38:00+08:00",
+              "sender_alias": "用户B",
+              "kind": "text",
+              "text": "可以,我问一下那家店周日有没有空位。"
+            },
+            {
+              "message_id": "demo:1011",
+              "timestamp_ms": 1767750000000,
+              "timestamp_utc": "2026-01-07T01:40:00Z",
+              "timestamp_local": "2026-01-07 09:40:00+08:00",
+              "sender_alias": "用户C",
+              "kind": "text",
+              "text": "我记得周日晚上有团购,可以顺便看看。"
+            },
+            {
+              "message_id": "demo:1012",
+              "timestamp_ms": 1767750120000,
+              "timestamp_utc": "2026-01-07T01:42:00Z",
+              "timestamp_local": "2026-01-07 09:42:00+08:00",
+              "sender_alias": "用户A",
+              "kind": "text",
+              "text": "好,等你消息。"
+            }
+          ]
+        },
+        {
+          "fragment_id": "ev-0ff5a95e44-f2",
+          "interval_id": "ev-0ff5a95e44-i2",
+          "message_ids": [
+            "demo:1013",
+            "demo:1014",
+            "demo:1015",
+            "demo:1016"
+          ],
+          "redacted": false,
+          "redaction_notes": [],
+          "messages": [
+            {
+              "message_id": "demo:1013",
+              "timestamp_ms": 1767769200000,
+              "timestamp_utc": "2026-01-07T07:00:00Z",
+              "timestamp_local": "2026-01-07 15:00:00+08:00",
+              "sender_alias": "用户B",
+              "kind": "text",
+              "text": "桌游店回我了,周日晚八点只剩一张六人桌,要不要订?"
+            },
+            {
+              "message_id": "demo:1014",
+              "timestamp_ms": 1767769380000,
+              "timestamp_utc": "2026-01-07T07:03:00Z",
+              "timestamp_local": "2026-01-07 15:03:00+08:00",
+              "sender_alias": "用户C",
+              "kind": "text",
+              "text": "八点有点赶,吃饭七点开始。"
+            },
+            {
+              "message_id": "demo:1015",
+              "timestamp_ms": 1767769500000,
+              "timestamp_utc": "2026-01-07T07:05:00Z",
+              "timestamp_local": "2026-01-07 15:05:00+08:00",
+              "sender_alias": "用户A",
+              "kind": "text",
+              "text": "那就先不订桌游了,吃完饭再看情况。"
+            },
+            {
+              "message_id": "demo:1016",
+              "timestamp_ms": 1767769560000,
+              "timestamp_utc": "2026-01-07T07:06:00Z",
+              "timestamp_local": "2026-01-07 15:06:00+08:00",
+              "sender_alias": "用户B",
+              "kind": "text",
+              "text": "行,那桌游就先算了。"
+            }
+          ]
+        }
+      ],
+      "intervals": [
+        {
+          "interval_id": "ev-0ff5a95e44-i1",
+          "start_ms": 1767749760000,
+          "end_ms": 1767750120000,
+          "message_ids": [
+            "demo:1009",
+            "demo:1010",
+            "demo:1011",
+            "demo:1012"
+          ],
+          "fragment_ids": [
+            "ev-0ff5a95e44-f1"
+          ],
+          "gap_before_ms": null,
+          "basis": "gap_threshold"
+        },
+        {
+          "interval_id": "ev-0ff5a95e44-i2",
+          "start_ms": 1767769200000,
+          "end_ms": 1767769560000,
+          "message_ids": [
+            "demo:1013",
+            "demo:1014",
+            "demo:1015",
+            "demo:1016"
+          ],
+          "fragment_ids": [
+            "ev-0ff5a95e44-f2"
+          ],
+          "gap_before_ms": 19080000,
+          "basis": "gap_threshold"
+        }
+      ],
+      "uncertainties": [
+        "未说明是否改日再约桌游。"
+      ],
+      "related_event_ids": [
+        "ev-ac26c48b92"
+      ],
+      "tags": [
+        "桌游",
+        "预约"
+      ],
+      "sensitivity": "normal"
+    },
+    {
+      "event_id": "ev-82a751de52",
+      "title": "科技展参观提议",
+      "summary": "有人询问下月科技展是否有人想去,两人表示兴趣但尚未确认时间,也未形成具体计划。",
+      "status": "candidate",
+      "confidence": "low",
+      "confidence_basis": [
+        "仅有询问与不确定回应,没有明确决定或安排"
+      ],
+      "start_ms": 1767952800000,
+      "end_ms": 1767953100000,
+      "stated_times": [
+        {
+          "text": "下个月",
+          "normalized_start": null,
+          "normalized_end": null,
+          "precision": "month",
+          "assumption": null
+        }
+      ],
+      "participants": [
+        {
+          "alias": "用户A",
+          "role": "actor"
+        },
+        {
+          "alias": "用户B",
+          "role": "participant"
+        },
+        {
+          "alias": "用户C",
+          "role": "participant"
+        }
+      ],
+      "evidence": [
+        {
+          "message_id": "demo:1019",
+          "role": "anchor"
+        },
+        {
+          "message_id": "demo:1020",
+          "role": "supporting"
+        },
+        {
+          "message_id": "demo:1021",
+          "role": "supporting"
+        }
+      ],
+      "fragments": [
+        {
+          "fragment_id": "ev-82a751de52-f1",
+          "interval_id": "ev-82a751de52-i1",
+          "message_ids": [
+            "demo:1019",
+            "demo:1020",
+            "demo:1021"
+          ],
+          "redacted": false,
+          "redaction_notes": [],
+          "messages": [
+            {
+              "message_id": "demo:1019",
+              "timestamp_ms": 1767952800000,
+              "timestamp_utc": "2026-01-09T10:00:00Z",
+              "timestamp_local": "2026-01-09 18:00:00+08:00",
+              "sender_alias": "用户A",
+              "kind": "text",
+              "text": "下个月那场科技展有人想去吗?"
+            },
+            {
+              "message_id": "demo:1020",
+              "timestamp_ms": 1767952920000,
+              "timestamp_utc": "2026-01-09T10:02:00Z",
+              "timestamp_local": "2026-01-09 18:02:00+08:00",
+              "sender_alias": "用户B",
+              "kind": "text",
+              "text": "有点兴趣,不过还不确定时间。"
+            },
+            {
+              "message_id": "demo:1021",
+              "timestamp_ms": 1767953100000,
+              "timestamp_utc": "2026-01-09T10:05:00Z",
+              "timestamp_local": "2026-01-09 18:05:00+08:00",
+              "sender_alias": "用户C",
+              "kind": "text",
+              "text": "我可能出差,到时候再看。"
+            }
+          ]
+        }
+      ],
+      "intervals": [
+        {
+          "interval_id": "ev-82a751de52-i1",
+          "start_ms": 1767952800000,
+          "end_ms": 1767953100000,
+          "message_ids": [
+            "demo:1019",
+            "demo:1020",
+            "demo:1021"
+          ],
+          "fragment_ids": [
+            "ev-82a751de52-f1"
+          ],
+          "gap_before_ms": null,
+          "basis": "gap_threshold"
+        }
+      ],
+      "uncertainties": [
+        "尚未形成明确日期与安排,属于未确认提议。"
+      ],
+      "related_event_ids": [],
+      "tags": [
+        "科技展"
+      ],
+      "sensitivity": "normal"
+    }
+  ],
+  "non_events": [
+    {
+      "description": "天气转冷的寒暄",
+      "message_ids": [
+        "demo:1017",
+        "demo:1018"
+      ],
+      "reason": "日常寒暄,没有具体事件、行动或决定"
+    }
+  ],
+  "coverage": {
+    "review_scope": "full_scan",
+    "messages_total": 21,
+    "messages_reviewed": 21,
+    "eligible_messages": 21,
+    "candidate_count": 4,
+    "confirmed_event_count": 2,
+    "candidate_event_count": 1,
+    "rejected_candidate_count": 1,
+    "messages_in_event_fragments": 19,
+    "sampling": null,
+    "notes": [
+      "合成示例为全量阅读;真实任务必须如实填写审阅范围与覆盖。"
+    ]
+  },
+  "omissions": [
+    {
+      "kind": "non_event",
+      "note": "两条天气寒暄未归入事件",
+      "message_ids": [
+        "demo:1017",
+        "demo:1018"
+      ]
+    }
+  ],
+  "views": {
+    "time_axis": {
+      "basis": "evidence_span",
+      "events": [
+        {
+          "event_id": "ev-ac26c48b92",
+          "start_ms": 1767578400000,
+          "end_ms": 1767749700000,
+          "duration_ms": 171300000,
+          "active_ms": 780000,
+          "internal_gap_ms": 170520000,
+          "gap_before_ms": null,
+          "overlaps": []
+        },
+        {
+          "event_id": "ev-0ff5a95e44",
+          "start_ms": 1767749760000,
+          "end_ms": 1767769560000,
+          "duration_ms": 19800000,
+          "active_ms": 720000,
+          "internal_gap_ms": 19080000,
+          "gap_before_ms": 60000,
+          "overlaps": []
+        }
+      ],
+      "overlaps": [],
+      "gaps": [
+        {
+          "after_event_id": "ev-ac26c48b92",
+          "before_event_id": "ev-0ff5a95e44",
+          "start_ms": 1767749700000,
+          "end_ms": 1767749760000,
+          "gap_ms": 60000
+        }
+      ]
+    },
+    "event_axis": {
+      "events": [
+        {
+          "event_id": "ev-ac26c48b92",
+          "interval_count": 2,
+          "active_ms": 780000,
+          "intervals": [
+            {
+              "interval_id": "ev-ac26c48b92-i1",
+              "start_ms": 1767578400000,
+              "end_ms": 1767578880000,
+              "duration_ms": 480000,
+              "gap_before_ms": null,
+              "message_count": 5
+            },
+            {
+              "interval_id": "ev-ac26c48b92-i2",
+              "start_ms": 1767749400000,
+              "end_ms": 1767749700000,
+              "duration_ms": 300000,
+              "gap_before_ms": 170520000,
+              "message_count": 3
+            }
+          ]
+        },
+        {
+          "event_id": "ev-0ff5a95e44",
+          "interval_count": 2,
+          "active_ms": 720000,
+          "intervals": [
+            {
+              "interval_id": "ev-0ff5a95e44-i1",
+              "start_ms": 1767749760000,
+              "end_ms": 1767750120000,
+              "duration_ms": 360000,
+              "gap_before_ms": null,
+              "message_count": 4
+            },
+            {
+              "interval_id": "ev-0ff5a95e44-i2",
+              "start_ms": 1767769200000,
+              "end_ms": 1767769560000,
+              "duration_ms": 360000,
+              "gap_before_ms": 19080000,
+              "message_count": 4
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

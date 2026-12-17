@@ -1,0 +1,853 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/chat-analysis/event-timeline.v1.schema.json",
+  "title": "chat-analysis.event-timeline.v1",
+  "description": "Event timeline dataset for the optional ChatAnalysis.SKILL play. Shape-level schema; arithmetic, ordering, contiguity and normalized-message checks live in scripts/validate_event_timeline.py.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "conversation_id",
+    "timezone",
+    "source",
+    "method",
+    "events",
+    "non_events",
+    "coverage",
+    "omissions",
+    "views"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "chat-analysis.event-timeline.v1"
+    },
+    "conversation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timezone": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "normalized_path",
+        "messages_total",
+        "messages_with_valid_time"
+      ],
+      "properties": {
+        "normalized_path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "messages_total": {
+          "type": "integer"
+        },
+        "messages_with_valid_time": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": true
+    },
+    "method": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "codebook_version",
+        "interval_gap_minutes",
+        "interval_gap_sensitivity_minutes",
+        "sampling",
+        "llm",
+        "reviewer"
+      ],
+      "properties": {
+        "protocol": {
+          "type": "string"
+        },
+        "codebook_version": {
+          "type": "string"
+        },
+        "interval_gap_minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "interval_gap_sensitivity_minutes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "sampling": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "llm": {
+          "type": "object",
+          "required": [
+            "used"
+          ],
+          "properties": {
+            "used": {
+              "type": "boolean"
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "prompt_version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "temperature": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": true
+        },
+        "reviewer": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "non_events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/non_event"
+      }
+    },
+    "coverage": {
+      "$ref": "#/$defs/coverage"
+    },
+    "omissions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/omission"
+      }
+    },
+    "views": {
+      "$ref": "#/$defs/views"
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "event": {
+      "type": "object",
+      "required": [
+        "event_id",
+        "title",
+        "summary",
+        "status",
+        "confidence",
+        "confidence_basis",
+        "start_ms",
+        "end_ms",
+        "participants",
+        "evidence",
+        "fragments",
+        "intervals",
+        "uncertainties",
+        "sensitivity"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^ev-[a-z0-9][a-z0-9_-]{2,31}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "confirmed",
+            "candidate"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "confidence_basis": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "start_ms": {
+          "type": "integer"
+        },
+        "end_ms": {
+          "type": "integer"
+        },
+        "stated_times": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stated_time"
+          }
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/participant"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "fragments": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/fragment"
+          }
+        },
+        "intervals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/interval"
+          }
+        },
+        "uncertainties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "related_event_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sensitivity": {
+          "enum": [
+            "normal",
+            "sensitive",
+            "high"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "stated_time": {
+      "type": "object",
+      "required": [
+        "text",
+        "precision"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "normalized_start": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "normalized_end": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "precision": {
+          "enum": [
+            "second",
+            "minute",
+            "hour",
+            "day",
+            "month",
+            "year",
+            "unknown"
+          ]
+        },
+        "assumption": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "participant": {
+      "type": "object",
+      "required": [
+        "alias",
+        "role"
+      ],
+      "properties": {
+        "alias": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "actor",
+            "participant",
+            "mentioned",
+            "observer"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "message_id",
+        "role"
+      ],
+      "properties": {
+        "message_id": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "anchor",
+            "supporting",
+            "context",
+            "counter"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "interval": {
+      "type": "object",
+      "required": [
+        "interval_id",
+        "start_ms",
+        "end_ms",
+        "message_ids",
+        "fragment_ids",
+        "gap_before_ms"
+      ],
+      "properties": {
+        "interval_id": {
+          "type": "string"
+        },
+        "start_ms": {
+          "type": "integer"
+        },
+        "end_ms": {
+          "type": "integer"
+        },
+        "message_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "fragment_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "gap_before_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "basis": {
+          "enum": [
+            "gap_threshold",
+            "semantic"
+          ]
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "fragment": {
+      "type": "object",
+      "required": [
+        "fragment_id",
+        "interval_id",
+        "message_ids",
+        "messages",
+        "redacted"
+      ],
+      "properties": {
+        "fragment_id": {
+          "type": "string"
+        },
+        "interval_id": {
+          "type": "string"
+        },
+        "message_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "redacted": {
+          "type": "boolean"
+        },
+        "redaction_notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/fragment_message"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "fragment_message": {
+      "type": "object",
+      "required": [
+        "message_id",
+        "timestamp_ms",
+        "timestamp_utc",
+        "timestamp_local",
+        "sender_alias",
+        "kind",
+        "text"
+      ],
+      "properties": {
+        "message_id": {
+          "type": "string"
+        },
+        "timestamp_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "timestamp_utc": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timestamp_local": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sender_alias": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "image",
+            "video",
+            "audio",
+            "file",
+            "sticker",
+            "location",
+            "card",
+            "system",
+            "recall",
+            "other",
+            "unknown"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "non_event": {
+      "type": "object",
+      "required": [
+        "description",
+        "reason",
+        "message_ids"
+      ],
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "message_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "omission": {
+      "type": "object",
+      "required": [
+        "kind",
+        "note"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "unreviewed",
+            "low_evidence",
+            "sensitive",
+            "timestamp_missing",
+            "non_event",
+            "other"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "message_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "review_scope",
+        "messages_total",
+        "messages_reviewed",
+        "eligible_messages",
+        "candidate_count",
+        "confirmed_event_count",
+        "candidate_event_count",
+        "rejected_candidate_count",
+        "messages_in_event_fragments",
+        "notes"
+      ],
+      "properties": {
+        "review_scope": {
+          "enum": [
+            "full_scan",
+            "sample"
+          ]
+        },
+        "messages_total": {
+          "type": "integer"
+        },
+        "messages_reviewed": {
+          "type": "integer"
+        },
+        "eligible_messages": {
+          "type": "integer"
+        },
+        "candidate_count": {
+          "type": "integer"
+        },
+        "confirmed_event_count": {
+          "type": "integer"
+        },
+        "candidate_event_count": {
+          "type": "integer"
+        },
+        "rejected_candidate_count": {
+          "type": "integer"
+        },
+        "messages_in_event_fragments": {
+          "type": "integer"
+        },
+        "sampling": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "views": {
+      "type": "object",
+      "required": [
+        "time_axis",
+        "event_axis"
+      ],
+      "properties": {
+        "time_axis": {
+          "type": "object",
+          "required": [
+            "basis",
+            "events",
+            "overlaps",
+            "gaps"
+          ],
+          "properties": {
+            "basis": {
+              "const": "evidence_span"
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/time_axis_event"
+              }
+            },
+            "overlaps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/overlap"
+              }
+            },
+            "gaps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/gap"
+              }
+            }
+          },
+          "additionalProperties": true
+        },
+        "event_axis": {
+          "type": "object",
+          "required": [
+            "events"
+          ],
+          "properties": {
+            "events": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/event_axis_event"
+              }
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "time_axis_event": {
+      "type": "object",
+      "required": [
+        "event_id",
+        "start_ms",
+        "end_ms",
+        "duration_ms",
+        "active_ms",
+        "internal_gap_ms",
+        "gap_before_ms"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string"
+        },
+        "start_ms": {
+          "type": "integer"
+        },
+        "end_ms": {
+          "type": "integer"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "active_ms": {
+          "type": "integer"
+        },
+        "internal_gap_ms": {
+          "type": "integer"
+        },
+        "gap_before_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "overlaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "event_id": {
+                "type": "string"
+              },
+              "overlap_ms": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "overlap": {
+      "type": "object",
+      "required": [
+        "a",
+        "b",
+        "start_ms",
+        "end_ms",
+        "overlap_ms"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "string"
+        },
+        "start_ms": {
+          "type": "integer"
+        },
+        "end_ms": {
+          "type": "integer"
+        },
+        "overlap_ms": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": true
+    },
+    "gap": {
+      "type": "object",
+      "required": [
+        "after_event_id",
+        "before_event_id",
+        "start_ms",
+        "end_ms",
+        "gap_ms"
+      ],
+      "properties": {
+        "after_event_id": {
+          "type": "string"
+        },
+        "before_event_id": {
+          "type": "string"
+        },
+        "start_ms": {
+          "type": "integer"
+        },
+        "end_ms": {
+          "type": "integer"
+        },
+        "gap_ms": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": true
+    },
+    "event_axis_event": {
+      "type": "object",
+      "required": [
+        "event_id",
+        "interval_count",
+        "active_ms",
+        "intervals"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string"
+        },
+        "interval_count": {
+          "type": "integer"
+        },
+        "active_ms": {
+          "type": "integer"
+        },
+        "intervals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "interval_id",
+              "start_ms",
+              "end_ms",
+              "duration_ms",
+              "gap_before_ms",
+              "message_count"
+            ],
+            "properties": {
+              "interval_id": {
+                "type": "string"
+              },
+              "start_ms": {
+                "type": "integer"
+              },
+              "end_ms": {
+                "type": "integer"
+              },
+              "duration_ms": {
+                "type": "integer"
+              },
+              "gap_before_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "message_count": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}
