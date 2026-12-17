@@ -2,10 +2,12 @@
 
 本文档包含运行时编写分析脚本的模式、约定和最佳实践。脚本不是预置的——每次任务根据实际数据格式现场生成。
 
+> 更新说明(2026-12-17): 数据格式检测、QCE v6、Telegram JSON、Slack 与统一消息模型见 [data_adapters.md](data_adapters.md);安全渲染、转义、路径与隐私见 [security.md](security.md)。本文第 1、4 节的早期检测示例与平台假设若与 data_adapters.md 冲突,以 data_adapters.md 为准;渲染示例中的动态值必须按 security.md 转义,不得直接照抄不安全的 f-string。
+
 ## 核心原则
 
-> 每次聊天导出都有细微的格式差异。脚本必须适配数据，而非反过来。
-> 先读取实际数据，再编写脚本。
+> 每次聊天导出都有细微的格式差异。脚本必须适配数据,而非反过来。
+> 先读取实际数据,再编写脚本。
 
 ---
 
@@ -15,20 +17,20 @@
 
 #### 检测阶段
 
-编写解析器前，先读取聊天文件的前 100-200 行，识别：
+编写解析器前,先读取聊天文件的前 100-200 行,识别：
 
 1. **日期头格式** — 日期/时间如何标记？
-   - `## YYYY-MM-DD HH:MM`（QQ 导出）
-   - `YYYY-MM-DD HH:MM:SS`（微信导出）
-   - `[YYYY.MM.DD HH:MM:SS]`（Telegram 导出）
-   - `MM/DD/YYYY, HH:MM -`（WhatsApp 导出）
+   - `## YYYY-MM-DD HH:MM`(QQ 导出)
+   - `YYYY-MM-DD HH:MM:SS`(微信导出)
+   - `[YYYY.MM.DD HH:MM:SS]`(Telegram 导出)
+   - `MM/DD/YYYY, HH:MM -`(WhatsApp 导出)
    - 自定义格式 — 据此构建正则表达式
 
 2. **发送者格式** — 发送者如何标识？
-   - `Name：content`（中文冒号）
-   - `Name: content`（英文冒号）
-   - `Name\ncontent`（换行分隔，微信风格）
-   - `Name —`（Discord 风格）
+   - `Name：content`(中文冒号)
+   - `Name: content`(英文冒号)
+   - `Name\ncontent`(换行分隔,微信风格)
+   - `Name —`(Discord 风格)
 
 3. **媒体标记** — 非文本消息如何标记？
    - `[图片]`、`[Image]`、`[Photo]`
@@ -37,13 +39,13 @@
    - `[文件]`、`[File]`
 
 4. **系统消息** — 哪些模式表示系统事件？
-   - `撤回了一条消息`（消息撤回）
-   - `加入了群聊`（加入群聊）
-   - `红包`（红包）
+   - `撤回了一条消息`(消息撤回)
+   - `加入了群聊`(加入群聊)
+   - `红包`(红包)
 
-#### 格式检测（评分机制）
+#### 格式检测(评分机制)
 
-当数据来源不明时，用评分机制自动检测格式。读取前 100 行，对每种已知格式的正则匹配计分，取最高分：
+当数据来源不明时,用评分机制自动检测格式。读取前 100 行,对每种已知格式的正则匹配计分,取最高分：
 
 ```python
 FORMAT_PATTERNS = {
@@ -94,7 +96,7 @@ def detect_format(filepath):
     return max(scores, key=scores.get)
 ```
 
-**要点：** 日期行权重高于发送人行（日期格式更具区分性）。新平台适配时只需往 `FORMAT_PATTERNS` 添加新条目。
+**要点：** 日期行权重高于发送人行(日期格式更具区分性)。新平台适配时只需往 `FORMAT_PATTERNS` 添加新条目。
 
 #### 解析器模板
 
@@ -185,16 +187,16 @@ def build_timestamp(date_str, time_str):
 
 #### 检测阶段
 
-读取 `.jsonl` 文件的前 5-10 行，识别：
+读取 `.jsonl` 文件的前 5-10 行,识别：
 
 1. **顶层字段** — 根级有哪些字段？
    - `id`, `seq`, `timestamp`, `time`, `sender`, `type`, `content`, `recalled`, `system`
 
 2. **发送者对象结构** — 发送者信息如何嵌套？
-   - `sender.uin` — QQ 号（稳定标识）
+   - `sender.uin` — QQ 号(稳定标识)
    - `sender.uid` — 内部 UID
    - `sender.name` — 显示名
-   - `sender.groupCard` — 群昵称（可能变更）
+   - `sender.groupCard` — 群昵称(可能变更)
 
 3. **内容对象结构** — 内容如何嵌套？
    - `content.text` — 纯文本
@@ -391,7 +393,7 @@ def compute_time_stats(valid_msgs):
     }
 ```
 
-### 2.3 中文词提取（不依赖 jieba）
+### 2.3 中文词提取(不依赖 jieba)
 
 ```python
 CHINESE_STOP_WORDS = set(
@@ -426,11 +428,11 @@ def extract_english_words(text):
     return [w.lower() for w in re.findall(r"[a-zA-Z]{2,}", text) if len(w) >= 2]
 ```
 
-与中文词提取配合使用，合并为完整的词频统计。按用户分组统计可生成个人兴趣画像。
+与中文词提取配合使用,合并为完整的词频统计。按用户分组统计可生成个人兴趣画像。
 
 ### 2.5 消息长度分布
 
-按消息长度分段统计，用于分析用户发言风格：
+按消息长度分段统计,用于分析用户发言风格：
 
 ```python
 msg_lengths = defaultdict(list)
@@ -450,11 +452,11 @@ length_dist = {
 }
 ```
 
-**分段含义：** 1-5（表情/语气词）、6-20（短句）、21-50（正常消息）、51-100（长消息）、100+（长文/转发说明）。
+**分段含义：** 1-5(表情/语气词)、6-20(短句)、21-50(正常消息)、51-100(长消息)、100+(长文/转发说明)。
 
 ### 2.6 逐用户词频
 
-逐用户统计词频，用于人格画像的兴趣图谱分析：
+逐用户统计词频,用于人格画像的兴趣图谱分析：
 
 ```python
 chinese_words_by_sender = defaultdict(list)
@@ -497,12 +499,14 @@ def detect_rounds(sorted_msgs, gap_seconds=1800):
     return rounds
 ```
 
-### 2.8 回复速度计算
+### 2.8 相邻发言切换间隔(历史名: 回复速度)
+
+> 有显式 `reply_to` 时,优先按回复目标计算“回复延迟”并报告覆盖率;没有回复目标时,以下函数只能报告“相邻不同发送者的发言切换间隔”,不得称为回复速度。主指标使用中位数与四分位距,均值仅作补充;排除 Bot、系统消息与转发。
 
 ```python
-def compute_reply_speed(sorted_msgs):
-    """Compute reply speed between consecutive messages from different senders.
-    Only considers replies within 1 hour.
+def compute_adjacent_turn_gaps(sorted_msgs):
+    """Measure time between consecutive messages from different senders.
+    This is only an adjacent-turn gap, not reply latency, unless reply_to exists.
     """
     reply_times = defaultdict(list)
 
@@ -572,11 +576,13 @@ def compute_media_stats(valid_msgs):
     }
 ```
 
-### 2.10 活动断层检测（群聊）
+### 2.10 发送者消息量分层(历史名: 活动断层,群聊)
+
+> 以下函数处理的是按消息量排序后的发送者名次间隙,不是时间序列活动骤降。函数名可保留兼容,但报告口径应使用“发送者消息量分层”;阈值只是启发式分诊。
 
 ```python
-def detect_activity_cliffs(senders_sorted):
-    """Find activity cliffs in group chat user rankings.
+def detect_sender_volume_gaps(senders_sorted):
+    """Find gaps in sender message-count rankings.
 
     A cliff is detected when:
     1. Drop % > 15% AND absolute drop > 80 messages
@@ -616,26 +622,26 @@ def detect_activity_cliffs(senders_sorted):
 
 完整的 CSS 变量体系、5 种预设主题色值、布局系统见 `frontend_spec.md` 第 2 节。本节仅列出脚本生成时的关键约定：
 
-- 所有颜色、间距、圆角通过 CSS 变量引用，禁止硬编码色值
+- 所有颜色、间距、圆角通过 CSS 变量引用,禁止硬编码色值
 - 主题切换通过 `[data-theme="dark"]` 选择器实现
 - Python 脚本中用 `build_css(theme_name)` 函数注入主题变量到 `:root`
-- 每个 `.xxx/` 形式目录独立包含 `.assets/style.css`，不跨目录引用
+- 每个 `.xxx/` 形式目录独立包含 `.assets/style.css`,不跨目录引用
 
 ### 3.2 字体栈
 
 字体定义见 `frontend_spec.md` 2.2 节。核心字体栈：`-apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`。
 
-### 3.3 主题切换（localStorage）
+### 3.3 主题切换(localStorage)
 
 主题切换的完整 HTML/CSS/JS 实现见 `frontend_spec.md` 2.4 节。关键要点：
 
-- `<head>` 中内联初始化脚本（防闪烁）
+- `<head>` 中内联初始化脚本(防闪烁)
 - 切换按钮使用 `aria-label="切换主题"`
-- `localStorage` 持久化用户选择，跨页面保持
+- `localStorage` 持久化用户选择,跨页面保持
 
-### 3.4 排行榜组件（群聊）
+### 3.4 排行榜组件(群聊)
 
-HTML 结构如下，完整 CSS 见 `frontend_spec.md` 4.2 节。
+HTML 结构如下,完整 CSS 见 `frontend_spec.md` 4.2 节。
 
 ```html
 <a class="leaderboard-item" href="personality/用户名.html">
@@ -648,7 +654,7 @@ HTML 结构如下，完整 CSS 见 `frontend_spec.md` 4.2 节。
 </a>
 ```
 
-### 3.5 危险/警告区块（高风险内容）
+### 3.5 危险/警告区块(高风险内容)
 
 完整样式见 `frontend_spec.md` 4.3 节。HTML 结构：
 
@@ -658,11 +664,11 @@ HTML 结构如下，完整 CSS 见 `frontend_spec.md` 4.2 节。
 </div>
 ```
 
-CSS 使用 `var(--danger)` 变量（非硬编码色值），暗色模式下自动适配。
+CSS 使用 `var(--danger)` 变量(非硬编码色值),暗色模式下自动适配。
 
 ### 3.6 Markdown 扩展
 
-使用 `markdown` Python 库，配合以下扩展：
+使用 `markdown` Python 库,配合以下扩展：
 
 ```python
 EXTENSIONS = ["tables", "fenced_code", "toc", "nl2br", "sane_lists", "smarty"]
@@ -671,7 +677,7 @@ EXTENSIONS = ["tables", "fenced_code", "toc", "nl2br", "sane_lists", "smarty"]
 将 Markdown 引用块转换为危险区块：
 ```python
 html = re.sub(
-    r'<blockquote>\s*<p>\s*⚠️\s*<strong>高危提醒</strong>\s*⚠️(.*?)</blockquote>',
+    r'<blockquote>\s*<p>\s*<strong>高危提醒</strong>(.*?)</blockquote>',
     r'<div class="danger-block">\1</div>',
     html, flags=re.DOTALL
 )
@@ -679,9 +685,9 @@ html = re.sub(
 
 ### 3.7 媒体嵌入
 
-报告中引用媒体文件时，**必须使用 HTML 标签**（`<img>`、`<audio>`、`<video>`），不能用纯文本占位符。关键是固定一个维度（width 或 height）到固定 px 值，不超过屏幕较短一边的 50%。
+报告中引用媒体文件时,**必须使用 HTML 标签**(`<img>`、`<audio>`、`<video>`),不能用纯文本占位符。关键是固定一个维度(width 或 height)到固定 px 值,不超过屏幕较短一边的 50%。
 
-**所有媒体引用必须使用相对路径**，不使用绝对路径或 `file://` 协议，确保输出目录可迁移部署。
+**所有媒体引用必须使用相对路径**,不使用绝对路径或 `file://` 协议,确保输出目录可迁移部署。
 
 **图片：**
 ```html
@@ -707,33 +713,33 @@ html = re.sub(
 ```
 
 **尺寸约束规则：**
-- 取 `min(360px, 50vw)` 作为基准值（360px 在大多数屏幕上 < 50vw）
-- 横图固定 width，竖图固定 height，另一维度 `auto` 保持比例
-- 不使用百分比宽度（避免在不同布局下溢出）
-- 所有媒体标签加 `border-radius: 10px` 保持圆角风格（对应 `--radius-md`）
+- 取 `min(360px, 50vw)` 作为基准值(360px 在大多数屏幕上 < 50vw)
+- 横图固定 width,竖图固定 height,另一维度 `auto` 保持比例
+- 不使用百分比宽度(避免在不同布局下溢出)
+- 所有媒体标签加 `border-radius: 10px` 保持圆角风格(对应 `--radius-md`)
 
-**Markdown 中的写法：** 在 md 文件中直接写 HTML 标签，不要用 `![alt](url)` 语法（无法控制尺寸）：
+**Markdown 中的写法：** 在 md 文件中直接写 HTML 标签,不要用 `![alt](url)` 语法(无法控制尺寸)：
 ```markdown
 <img src="resources/images/screenshot.png" alt="截图" style="max-width: min(360px, 50vw); height: auto; border-radius: 10px;">
 ```
 
-**善用原始媒体：** 报告引用聊天原文时，如果原始消息包含图片/音频/视频，应主动将对应媒体嵌入报告。媒体是聊天的重要组成部分，图文并茂的报告比纯文字更有质感。
+**善用原始媒体：** 报告引用聊天原文时,如果原始消息包含图片/音频/视频,应主动将对应媒体嵌入报告。媒体是聊天的重要组成部分,图文并茂的报告比纯文字更有质感。
 
 **选择性迁移：** 只有实际被报告引用的媒体文件才从 `data/` 迁移到对应 `.xxx/` 形式目录的 `resources/` 下。不要全量复制原始数据中的媒体。
 
-### 3.8 CSS 主题系统（Python Dict → CSS 变量）
+### 3.8 CSS 主题系统(Python Dict → CSS 变量)
 
-完整的 5 种预设主题（Apple、Nord、Dracula、Gruvbox、Solarized）Python 字典定义见 `frontend_spec.md` 2.3 节。
+完整的 5 种预设主题(Apple、Nord、Dracula、Gruvbox、Solarized)Python 字典定义见 `frontend_spec.md` 2.3 节。
 
 **实现要点：**
-- 用 Python 字典定义主题色值，运行时 `build_css(theme_name)` 生成 CSS 变量注入 `:root`
+- 用 Python 字典定义主题色值,运行时 `build_css(theme_name)` 生成 CSS 变量注入 `:root`
 - 每个主题含 light/dark 两个变体字典
-- 所有 CSS 规则引用变量（如 `var(--accent)`），禁止硬编码色值
-- 主题切换只需重新调用 `build_css()` 生成不同 CSS，无需修改 HTML 结构
+- 所有 CSS 规则引用变量(如 `var(--accent)`),禁止硬编码色值
+- 主题切换只需重新调用 `build_css()` 生成不同 CSS,无需修改 HTML 结构
 
 ### 3.9 分类名自动检测
 
-从 md 目录结构自动发现分类，映射为中文显示名：
+从 md 目录结构自动发现分类,映射为中文显示名：
 
 ```python
 DEFAULT_CAT_NAMES = {
@@ -752,7 +758,7 @@ for d in os.listdir(md_dir):
 
 ### 3.10 页面生成模式
 
-每个 md 文件 → 一个 html 页面，包含面包屑导航。以下代码模板适用于分组模式（md/ 下有子目录）；扁平模式下（md/ 下所有 .md 直接在同一目录），Agent 需自行适配遍历逻辑（直接遍历 md/ 下的 .md 文件，不进入子目录）。
+每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。
 
 ```python
 def convert_file(md_path, html_path, category, filename, css, cat_names, footer=""):
@@ -779,11 +785,11 @@ def convert_file(md_path, html_path, category, filename, css, cat_names, footer=
         f.write(page)
 ```
 
-**面包屑路径规律：** 子页面用 `../index.html`（返回首页），分类索引用 `index.html`（当前分类索引页）。
+**面包屑路径规律：** 子页面用 `../index.html`(返回首页),分类索引用 `index.html`(当前分类索引页)。
 
 ### 3.11 索引页生成
 
-两类索引页：分类索引（列出该分类下所有文件）和主页索引（列出所有分类及其文件）：
+两类索引页：分类索引(列出该分类下所有文件)和主页索引(列出所有分类及其文件)：
 
 ```python
 def generate_index(category, files_info, css, cat_names, footer=""):
@@ -811,9 +817,9 @@ def generate_main_index(all_files, css, cat_names, footer=""):
     return make_page("聊天记录深度分析", "", body, css, footer)
 ```
 
-### 3.12 同类链接收起（<details> 折叠）
+### 3.12 同类链接收起(<details> 折叠)
 
-当某个页面中同类链接超过 5 个时，使用 `<details>` 标签收起，默认折叠，用户点击展开。适用于所有包含链接列表的页面（首页、子索引页等）。
+当某个页面中同类链接超过 5 个时,使用 `<details>` 标签收起,默认折叠,用户点击展开。适用于所有包含链接列表的页面(首页、子索引页等)。
 
 ```html
 <details>
@@ -825,7 +831,7 @@ def generate_main_index(all_files, css, cat_names, footer=""):
 </details>
 ```
 
-**判断逻辑：** 在索引页生成时，如果某个分类下的链接数 > 5，则将该分类的链接列表包裹在 `<details>` 中。链接数 ≤ 5 时直接展示。
+**判断逻辑：** 在索引页生成时,如果某个分类下的链接数 > 5,则将该分类的链接列表包裹在 `<details>` 中。链接数 ≤ 5 时直接展示。
 
 ### 3.13 文件树遍历
 
@@ -861,13 +867,13 @@ def main():
 
 ### 3.14 页脚链接支持
 
-页脚链接通过 CLI 参数 `--footer-link` 控制（布尔标志，无额外值），用户允许时注入。完整 HTML/CSS 见 `frontend_spec.md` 7.3 节。
+页脚链接通过 CLI 参数 `--footer-link` 控制(布尔标志,无额外值),用户允许时注入。完整 HTML/CSS 见 `frontend_spec.md` 7.3 节。
 
 所有 `make_page`、`convert_file`、`generate_index`、`generate_main_index` 都接受 `footer=""` 参数透传。
 
 ### 3.15 时间合并显示
 
-前端展示聊天记录时，合并连续消息的时间显示：5 分钟内无中断的消息归入同一个起始时间戳下。原始数据保留每条消息的完整时间，仅在渲染层合并。
+前端展示聊天记录时,合并连续消息的时间显示：5 分钟内无中断的消息归入同一个起始时间戳下。原始数据保留每条消息的完整时间,仅在渲染层合并。
 
 ```python
 def merge_time_display(messages, gap_seconds=300):
@@ -895,7 +901,7 @@ def merge_time_display(messages, gap_seconds=300):
     ]
 ```
 
-渲染时，时间戳作为分组标题显示一次，组内消息不再重复显示时间：
+渲染时,时间戳作为分组标题显示一次,组内消息不再重复显示时间：
 
 ```html
 <div class="time-group">
@@ -911,15 +917,18 @@ def merge_time_display(messages, gap_seconds=300):
 ```
 
 **要点：**
-- 原始数据不修改，仅渲染层合并
-- 分组阈值可调（默认 5 分钟）
+- 原始数据不修改,仅渲染层合并
+- 分组阈值可调(默认 5 分钟)
 - Markdown 报告中同样适用此分组逻辑
 
 ### 3.16 完整聊天记录长页
 
-生成完整聊天记录的单页 HTML（`html/.whole/chat.html`），用于浏览全部原始消息。
+生成完整聊天记录的单页 HTML(`html/.whole/chat.html`),用于浏览全部原始消息。
 
 **结构：**
+
+> 安全提示: 下方早期示例中的 f-string 插值未做转义,只用于说明结构,不得直接照抄。实现时必须对 sender、content、time_str 等动态值使用 `html.escape(..., quote=True)`,媒体名只能来自白名单映射;见 [security.md](security.md#安全渲染)。
+
 ```python
 def generate_whole_page(messages, css, footer=""):
     """生成完整聊天记录长页 HTML。
@@ -939,10 +948,10 @@ def generate_whole_page(messages, css, footer=""):
             msg_type = m.get("msg_type", "text")
 
             # 敏感内容判断（需根据 SKILL.md 敏感内容处理规则实现）
-            # is_sensitive(m) 为占位函数，Agent 需根据 Phase 0.3 第 11 项配置和敏感内容定义自行实现
+            # is_sensitive(m) 为占位函数，Agent 需根据 Phase 0.3 的“敏感内容判断范围”配置和敏感内容定义自行实现
             if is_sensitive(m):
                 body_parts.append(
-                    f'  <details><summary>⚠️ 敏感内容（点击展开）</summary>'
+                    f'  <details><summary>敏感内容（点击展开）</summary>'
                     f'<div class="danger-block">{format_msg(sender, content, msg_type)}</div>'
                     f'</details>'
                 )
@@ -969,25 +978,25 @@ def format_msg(sender, content, msg_type):
 **CSS：** 时间分组和消息样式见 `frontend_spec.md` 4.6 节。
 
 **要点：**
-- 媒体用 `<a>` 链接而非 `<img>` 内嵌，避免页面过大
-- 敏感内容用 `<details>` 折叠，与 `.full/` 同逻辑
-- 使用时间合并显示（3.15 节），减少时间戳噪音
+- 媒体用 `<a>` 链接而非 `<img>` 内嵌,避免页面过大
+- 敏感内容用 `<details>` 折叠,与 `.full/` 同逻辑
+- 使用时间合并显示(3.15 节),减少时间戳噪音
 - 页脚链接按用户配置注入
 
 **放置位置与相对路径：**
 
 | 放置位置 | 输出路径 | 从首页 index.html 的相对路径 | 从分类页的相对路径 |
 |---------|---------|--------------------------|------------------|
-| 放入 html/（推荐） | `html/.whole/chat.html` | `.whole/chat.html` | `../.whole/chat.html` |
+| 放入 html/(推荐) | `html/.whole/chat.html` | `.whole/chat.html` | `../.whole/chat.html` |
 | 单独目录 | `.output/.whole/chat.html` | `../.whole/chat.html` | `../../.whole/chat.html` |
 
-不同输出形式可能被迁移到其他目录，因此：
-- **放入 html/** — `.whole/` 与各 HTML 页面同目录树，相对路径稳定，推荐此方式并允许添加链接
-- **单独目录** — whole-page 与 html/ 平级，迁移后相对路径不确定，**强烈不建议添加跨目录链接**
+不同输出形式可能被迁移到其他目录,因此：
+- **放入 html/** — `.whole/` 与各 HTML 页面同目录树,相对路径稳定,推荐此方式并允许添加链接
+- **单独目录** — whole-page 与 html/ 平级,迁移后相对路径不确定,**强烈不建议添加跨目录链接**
 
-**首页跳转链接：** 仅当用户选择放入 html/ 且允许链接时，在首页 `index.html` 添加入口按钮：
+**首页跳转链接：** 仅当用户选择放入 html/ 且允许链接时,在首页 `index.html` 添加入口按钮：
 ```html
-<a class="btn-whole-page" href=".whole/chat.html">📄 查看完整聊天记录</a>
+<a class="btn-whole-page" href=".whole/chat.html">查看完整聊天记录</a>
 ```
 CSS 见 `frontend_spec.md` 4.7 节。
 
@@ -997,36 +1006,36 @@ CSS 见 `frontend_spec.md` 4.7 节。
 
 ### 4.1 QQ
 
-- JSONL 格式，来自 QCE（QQ Chat Exporter）等导出工具
-- 发送者通过 `uin`（QQ 号，稳定标识）和 `uid`（内部标识）识别
+- JSONL 格式,来自 QCE(QQ Chat Exporter)等导出工具
+- 发送者通过 `uin`(QQ 号,稳定标识)和 `uid`(内部标识)识别
 - 群昵称在 `sender.groupCard` 字段
 - 群聊中常见 Bot 账号
-- 转发消息（`type: "forward"`）
-- 回复消息（`type: "reply"`）
+- 转发消息(`type: "forward"`)
+- 回复消息(`type: "reply"`)
 
 ### 4.2 微信
 
-- 文本格式，通常为 `Name\ncontent`（换行分隔）
+- 文本格式,通常为 `Name\ncontent`(换行分隔)
 - 时间戳格式：`YYYY-MM-DD HH:MM:SS`
 - 图片标记：`[图片]`
-- 可能有 `[动画表情]`（动态表情）
+- 可能有 `[动画表情]`(动态表情)
 
 ### 4.3 Telegram
 
-- 文本格式，时间戳为 `[YYYY.MM.DD HH:MM:SS]`
+- 文本格式,时间戳为 `[YYYY.MM.DD HH:MM:SS]`
 - 发送者格式：`Name: content`
 - 媒体标记：`[Photo]`、`[Video]`、`[Document]`
 - 通过消息 ID 引用实现回复链
 
 ### 4.4 Discord
 
-- 文本格式，时间戳为 `[YYYY-MM-DD HH:MM]`
+- 文本格式,时间戳为 `[YYYY-MM-DD HH:MM]`
 - 发送者格式：`Name —` 或 `Name:`
 - 支持富嵌入、表情回应、帖子
 
 ### 4.5 WhatsApp
 
-- 文本格式，时间戳为 `MM/DD/YYYY, HH:MM -`
+- 文本格式,时间戳为 `MM/DD/YYYY, HH:MM -`
 - 发送者格式：`Name: content`
 - 媒体消息标记：`<Media omitted>`
 - 加入/退出/管理员变更的系统消息
@@ -1058,100 +1067,239 @@ if sys.platform == "win32":
 
 ### 5.3 优雅降级
 
-- 时间戳解析失败时使用 `None`，跳过时间分析
+- 时间戳解析失败时使用 `None`,跳过时间分析
 - 发送者名称缺失时使用 UIN 或 "unknown"
 - 消息类型未识别时归类为 "text"
-- 始终产出部分结果，而非崩溃
+- 始终产出部分结果,而非崩溃
 
 ---
 
 ## 6. 输出 JSON 结构
 
-JSON 结构定义见 SKILL.md 第 1.4 节，本节提供实现示例。解析器脚本应输出 `chat_stats.json`，结构如下：
+JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器脚本应输出 `chat_stats.json`,结构如下：
 
 ```json
 {
     "basic": {
-        "total_messages": 10000,
-        "valid_messages": 9800,
-        "date_range": {"start": "2026-01-01", "end": "2026-03-31"},
-        "active_days": 75,
-        "total_days": 75,
-        "senders": {"uin1": 2638, "uin2": 2308},
-        "sender_names": {"uin1": "用户名", "uin2": "用户名2"},
-        "sender_uids": {"uin1": "uid1", "uin2": "uid2"},
-        "message_types": {"text": 18000, "image": 4753, "forward": 1273},
-        "dates": ["2026-03-17", "2026-03-18", "..."]
+        "total_messages": 100,
+        "valid_messages": 90,
+        "date_range": {
+            "start": "2026-03-17",
+            "end": "2026-03-18"
+        },
+        "active_days": 2,
+        "total_days": 2,
+        "senders": {
+            "uin1": 60,
+            "uin2": 40
+        },
+        "sender_names": {
+            "uin1": "用户A",
+            "uin2": "用户B"
+        },
+        "sender_uids": {
+            "uin1": "uid1",
+            "uin2": "uid2"
+        },
+        "message_types": {
+            "text": 70,
+            "image": 15,
+            "forward": 5
+        },
+        "dates": [
+            "2026-03-17",
+            "2026-03-18"
+        ]
     },
     "time": {
-        "hourly": {"0": 100, "1": 50},
-        "weekday": {"Monday": 3000, "Tuesday": 2800},
-        "monthly": {"2026-03": 5000, "2026-04": 8000},
-        "daily": {"2026-03-17": 200, "2026-03-18": 180},
-        "daily_per_sender": {"2026-03-17": {"uin1": 50, "uin2": 30}},
-        "hourly_per_sender": {"uin1": {"0": 20, "1": 10}}
+        "hourly": {
+            "9": 50,
+            "20": 40
+        },
+        "weekday": {
+            "Tuesday": 50,
+            "Wednesday": 40
+        },
+        "monthly": {
+            "2026-03": 90
+        },
+        "daily": {
+            "2026-03-17": 50,
+            "2026-03-18": 40
+        },
+        "daily_per_sender": {
+            "2026-03-17": {
+                "uin1": 30,
+                "uin2": 20
+            },
+            "2026-03-18": {
+                "uin1": 24,
+                "uin2": 16
+            }
+        },
+        "hourly_per_sender": {
+            "uin1": {
+                "9": 30,
+                "20": 24
+            },
+            "uin2": {
+                "9": 20,
+                "20": 16
+            }
+        }
     },
     "content": {
-        "chinese_word_freq": {"示例词1": 2882, "示例词2": 2376},
-        "english_word_freq": {"example1": 96, "example2": 87},
-        "chinese_by_sender": {"uin1": {"示例词": 500}},
-        "english_by_sender": {"uin1": {"example": 30}},
-        "avg_message_length": {"uin1": 13.8, "uin2": 116.0},
+        "chinese_word_freq": {
+            "示例词1": 20,
+            "示例词2": 15
+        },
+        "english_word_freq": {
+            "example1": 8
+        },
+        "chinese_by_sender": {
+            "uin1": {
+                "示例词1": 12
+            },
+            "uin2": {
+                "示例词1": 8
+            }
+        },
+        "english_by_sender": {
+            "uin1": {
+                "example1": 5
+            },
+            "uin2": {
+                "example1": 3
+            }
+        },
+        "avg_message_length": {
+            "uin1": 12.5,
+            "uin2": 18
+        },
         "message_length_distribution": {
-            "uin1": {"1-5": 500, "6-20": 1000, "21-50": 800, "51-100": 200, "100+": 138}
+            "uin1": {
+                "1-5": 10,
+                "6-20": 20,
+                "21-50": 12
+            },
+            "uin2": {
+                "1-5": 8,
+                "6-20": 15,
+                "21-50": 5
+            }
         }
     },
     "interaction": {
-        "total_rounds": 1500,
-        "avg_round_length": 15.7,
-        "round_length_distribution": {"1-5": 500, "6-20": 600, "21-50": 300, "50+": 100},
+        "total_rounds": 12,
+        "avg_round_length": 7.5,
+        "round_length_distribution": {
+            "1-5": 6,
+            "6-20": 5,
+            "21-50": 1
+        },
         "reply_speed": {
-            "uin1": {"median": 45.0, "mean": 120.5, "count": 500}
+            "uin1": {
+                "median": 45,
+                "mean": 120.5,
+                "count": 20
+            }
         }
     },
     "media": {
-        "total_images": 4753,
-        "total_forwards": 1273,
+        "total_images": 15,
+        "total_forwards": 5,
         "total_replies": 0,
-        "total_text": 18000,
-        "image_text_ratio": 0.26,
-        "images_by_sender": {"uin1": 1200, "uin2": 500},
-        "images_by_date": {"2026-03-17": 50, "2026-03-18": 40}
+        "total_text": 70,
+        "image_text_ratio": 0.2143,
+        "images_by_sender": {
+            "uin1": 10,
+            "uin2": 5
+        },
+        "images_by_date": {
+            "2026-03-17": 8,
+            "2026-03-18": 7
+        }
     },
     "keywords": {
-        "科技/AI": 201,
-        "娱乐": 207,
-        "学业/职场": 223,
-        "日常生活": 430,
-        "情绪": 214,
-        "社交/关系": 1457,
-        "二次元/游戏": 73,
-        "Bot 互动": 410
+        "科技/AI": 12,
+        "娱乐": 13,
+        "学业/职场": 8,
+        "日常生活": 20,
+        "情绪": 10,
+        "社交/关系": 15,
+        "二次元/游戏": 5,
+        "Bot 互动": 7
     },
     "keywords_by_sender": {
-        "uin1": {"科技/AI": 50, "Bot 互动": 100}
+        "uin1": {
+            "科技/AI": 8,
+            "娱乐": 6
+        },
+        "uin2": {
+            "科技/AI": 4,
+            "娱乐": 7
+        }
     },
     "user_stats": {
         "uin1": {
-            "name": "用户名",
-            "total_messages": 2638,
-            "text_messages": 1200,
-            "image_messages": 1400,
-            "active_dates": ["2026-03-17", "2026-03-18"],
-            "active_days": 70,
-            "peak_hours": {"22": 300, "23": 250},
-            "avg_message_length": 13.8,
-            "reply_targets": {"uin2": 100, "uin3": 50},
-            "keyword_profile": {"gaming": 100, "social": 200}
+            "name": "用户A",
+            "total_messages": 60,
+            "text_messages": 42,
+            "image_messages": 10,
+            "active_dates": [
+                "2026-03-17",
+                "2026-03-18"
+            ],
+            "active_days": 2,
+            "peak_hours": {
+                "9": 30,
+                "20": 24
+            },
+            "avg_message_length": 12.5,
+            "reply_targets": {
+                "uin2": 20
+            },
+            "keyword_profile": {
+                "科技/AI": 8,
+                "娱乐": 6
+            }
+        },
+        "uin2": {
+            "name": "用户B",
+            "total_messages": 40,
+            "text_messages": 28,
+            "image_messages": 5,
+            "active_dates": [
+                "2026-03-17",
+                "2026-03-18"
+            ],
+            "active_days": 2,
+            "peak_hours": {
+                "9": 20,
+                "20": 16
+            },
+            "avg_message_length": 18,
+            "reply_targets": {
+                "uin1": 15
+            },
+            "keyword_profile": {
+                "科技/AI": 4,
+                "娱乐": 7
+            }
         }
     },
-    "top_users": ["uin1", "uin2", "uin3", "..."],
+    "top_users": [
+        "uin1",
+        "uin2"
+    ],
     "meta": {
         "source_file": "chat.txt",
         "format": "text",
         "platform": "QQ",
         "mode": "group",
-        "focus_users": ["uin1"],
+        "focus_users": [
+            "uin1"
+        ],
         "parsed_at": "2026-05-30T22:00:00"
     }
 }
@@ -1159,7 +1307,7 @@ JSON 结构定义见 SKILL.md 第 1.4 节，本节提供实现示例。解析器
 
 ### 6.1 控制台摘要输出
 
-解析完成后打印摘要到控制台，方便 Agent 快速验证：
+解析完成后打印摘要到控制台,方便 Agent 快速验证：
 
 ```python
 b = stats["basic"]
@@ -1179,7 +1327,7 @@ print(f"{'='*50}")
 
 ### 6.2 元数据段落
 
-JSON 输出的 `meta` 字段记录解析上下文，供后续报告引用：
+JSON 输出的 `meta` 字段记录解析上下文,供后续报告引用：
 
 ```python
 stats["meta"] = {
@@ -1196,9 +1344,9 @@ stats["meta"] = {
 
 ## 7. 性能指南
 
-- 将所有消息加载到内存进行跨批分析（25K 消息 ≈ 50MB）
+- 将所有消息加载到内存进行跨批分析(25K 消息 ≈ 50MB)
 - 使用 `Counter` 和 `defaultdict` 进行高效聚合
-- 按时间戳排序一次，然后复用排序后的列表
-- 中文词提取时，n-gram 范围限制为 2-4 个字符
-- HTML 渲染时，顺序处理文件（不要一次性全部加载到内存）
+- 按时间戳排序一次,然后复用排序后的列表
+- 中文词提取时,n-gram 范围限制为 2-4 个字符
+- HTML 渲染时,顺序处理文件(不要一次性全部加载到内存)
 - 使用 `os.makedirs(..., exist_ok=True)` 避免目录创建错误

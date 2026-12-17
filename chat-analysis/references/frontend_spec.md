@@ -1,16 +1,16 @@
 # 前端设计规范
 
 > 本文档定义 HTML 输出的完整设计系统。Agent 在 Phase 3 渲染时参照本规范生成 CSS 和页面结构。
-> 与 `SKILL.md`（流程定义）、`script_writing_guide.md`（脚本模式）配合使用。
+> 与 `SKILL.md`(流程定义)、`script_writing_guide.md`(脚本模式)配合使用。
 
 ---
 
 ## 1. 技术约束
 
-- **技术栈：** 纯 HTML + CSS + JS，零外部依赖（无框架、无 CDN、无字体服务）
-- **独立部署：** 每个 `.xxx/` 形式目录完全自包含（`.assets/` + `resources/` + 页面），可单独部署到任意静态服务器
-- **相对路径：** 所有链接、引用使用相对路径，禁止绝对路径、`file://` 协议、硬编码域名
-- **浏览器存储：** 允许使用 `localStorage` 持久化用户偏好（主题切换）
+- **技术栈：** 纯 HTML + CSS + JS,零外部依赖(无框架、无 CDN、无字体服务)
+- **独立部署：** 每个 `.xxx/` 形式目录完全自包含(`.assets/` + `resources/` + 页面),可单独部署到任意静态服务器
+- **相对路径：** 所有链接、引用使用相对路径,禁止绝对路径、`file://` 协议、硬编码域名
+- **浏览器存储：** 允许使用 `localStorage` 持久化用户偏好(主题切换)
 
 ---
 
@@ -18,7 +18,7 @@
 
 ### 2.1 CSS 变量体系
 
-通过 CSS 变量实现主题切换。所有颜色、间距、圆角均通过变量引用，禁止硬编码色值。
+通过 CSS 变量实现主题切换。所有颜色、间距、圆角均通过变量引用,禁止硬编码色值。
 
 ```css
 :root {
@@ -68,9 +68,9 @@ code, pre {
 
 ### 2.3 主题色值
 
-5 种预设主题，每种含 light/dark 变体。用户在 Phase 0.3 选择主题，Agent 在运行时生成对应 CSS。
+5 种预设主题,每种含 light/dark 变体。用户在 Phase 0.3 选择主题,Agent 在运行时生成对应 CSS。
 
-#### Apple（默认）
+#### Apple(默认)
 
 ```python
 APPLE_LIGHT = {
@@ -240,25 +240,27 @@ SOLARIZED_DARK = {
 }
 ```
 
-**Python → CSS 注入：** Agent 在运行时根据用户选择的主题，调用 `build_css(theme_name)` 生成完整 CSS 字符串，写入 `.assets/style.css`。主题变量通过 `:root` 和 `[data-theme="dark"]` 选择器注入。
+**Python → CSS 注入：** Agent 在运行时根据用户选择的主题,调用 `build_css(theme_name)` 生成完整 CSS 字符串,写入 `.assets/style.css`。主题变量通过 `:root` 和 `[data-theme="dark"]` 选择器注入。
 
 ### 2.4 主题切换
 
 每个页面必须包含无闪烁的主题初始化和切换按钮。
 
-**Head 中（可见内容之前）：**
+**Head 中(可见内容之前)：**
 ```html
 <script>
 (function() {
-    var t = localStorage.getItem('theme') || 'light';
-    if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    var t;
+    try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
 })();
 </script>
 ```
 
-**切换按钮（固定右上角）：**
+**切换按钮(固定右上角)：**
 ```html
-<button class="theme-toggle" id="themeToggle" aria-label="切换主题">🌙 暗色</button>
+<button class="theme-toggle" id="themeToggle" type="button">暗色</button>
 ```
 
 ```css
@@ -273,24 +275,26 @@ SOLARIZED_DARK = {
 .theme-toggle:hover { background: var(--hover-bg); border-color: var(--border-strong); }
 ```
 
-**切换脚本（`</body>` 之前）：**
+**切换脚本(`</body>` 之前)：**
 ```javascript
 (function() {
     var btn = document.getElementById('themeToggle');
     if (!btn) return;
+    var root = document.documentElement;
     function apply(t) {
-        if (t === 'dark') {
-            document.documentElement.setAttribute('data-theme', 'dark');
-            btn.textContent = '☀️ 浅色';
-        } else {
-            document.documentElement.removeAttribute('data-theme');
-            btn.textContent = '🌙 暗色';
-        }
+        root.setAttribute('data-theme', t);
+        root.style.colorScheme = t;
+        btn.textContent = t === 'dark' ? '浅色' : '暗色';
+        btn.setAttribute('aria-label', t === 'dark' ? '切换为浅色主题' : '切换为暗色主题');
+        btn.setAttribute('aria-pressed', String(t === 'dark'));
     }
-    apply(localStorage.getItem('theme') || 'light');
+    function readTheme() {
+        try { return localStorage.getItem('theme'); } catch (e) { return null; }
+    }
+    apply(readTheme() || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
     btn.addEventListener('click', function() {
-        var next = localStorage.getItem('theme') === 'dark' ? 'light' : 'dark';
-        localStorage.setItem('theme', next);
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('theme', next); } catch (e) {}
         apply(next);
     });
 })();
@@ -304,12 +308,12 @@ SOLARIZED_DARK = {
 
 | 布局 | `--max-width` | 导航方式 | 适用场景 |
 |------|-------------|----------|----------|
-| **Standard**（默认） | 880px | 面包屑 | 大多数场景，单栏居中 |
-| **Wide** | 1200px | 右侧悬浮 TOC | 长文报告，宽屏浏览 |
-| **Magazine** | 880px | 面包屑 | 首页双栏卡片网格，内页标准单栏 |
-| **Compact** | 880px | 面包屑 | 大量内容快速浏览，更小间距 |
+| **Standard**(默认) | 880px | 面包屑 | 大多数场景,单栏居中 |
+| **Wide** | 1200px | 右侧悬浮 TOC | 长文报告,宽屏浏览 |
+| **Magazine** | 880px | 面包屑 | 首页双栏卡片网格,内页标准单栏 |
+| **Compact** | 880px | 面包屑 | 大量内容快速浏览,更小间距 |
 
-**布局选择机制：** 用户在 Phase 0.3 选择布局后，Agent 在 `:root` 中注入对应的 CSS 变量覆盖。Standard 为默认值无需额外覆盖；Wide/Magazine/Compact 通过 `data-layout` 属性选择：
+**布局选择机制：** 用户在 Phase 0.3 选择布局后,Agent 在 `:root` 中注入对应的 CSS 变量覆盖。Standard 为默认值无需额外覆盖;Wide/Magazine/Compact 通过 `data-layout` 属性选择：
 
 ```css
 body[data-layout="wide"] { --max-width: 1200px; }
@@ -408,7 +412,7 @@ body[data-layout="wide"] .content { flex: 1; min-width: 0; }
 .breadcrumb .sep { margin: 0 8px; opacity: 0.5; }
 ```
 
-### 4.2 排行榜（群聊首页）
+### 4.2 排行榜(群聊首页)
 
 ```html
 <a class="leaderboard-item" href="personality/用户名.html">
@@ -450,7 +454,7 @@ body[data-layout="wide"] .content { flex: 1; min-width: 0; }
 }
 ```
 
-### 4.3 危险/警告区块（高风险内容）
+### 4.3 危险/警告区块(高风险内容)
 
 ```html
 <div class="danger-block">
@@ -466,13 +470,13 @@ body[data-layout="wide"] .content { flex: 1; min-width: 0; }
     border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 .danger-block::before {
-    content: "⚠️ 高危提醒";
+    content: "高危提醒";
     display: block; font-weight: 700; color: var(--danger);
     margin-bottom: 8px; font-size: 0.9em;
 }
 ```
 
-### 4.4 引用块（一般敏感内容警告）
+### 4.4 引用块(一般敏感内容警告)
 
 ```html
 <blockquote>
@@ -490,9 +494,9 @@ blockquote {
 }
 ```
 
-### 4.5 折叠块（同类链接收起）
+### 4.5 折叠块(同类链接收起)
 
-当某个分类下链接超过 5 个时，使用 `<details>` 收起：
+当某个分类下链接超过 5 个时,使用 `<details>` 收起：
 
 ```html
 <details class="collapsed-links">
@@ -513,7 +517,7 @@ blockquote {
 .collapsed-links summary:hover { color: var(--link); }
 ```
 
-### 4.6 时间分组（聊天记录长页）
+### 4.6 时间分组(聊天记录长页)
 
 ```html
 <div class="time-group">
@@ -540,7 +544,7 @@ blockquote {
 ### 4.7 完整聊天记录入口按钮
 
 ```html
-<a class="btn-whole-page" href=".whole/chat.html">📄 查看完整聊天记录</a>
+<a class="btn-whole-page" href=".whole/chat.html">查看完整聊天记录</a>
 ```
 
 ```css
@@ -611,7 +615,7 @@ a:hover { color: var(--link-hover); text-decoration: underline; }
 
 ## 6. 媒体嵌入
 
-报告中引用媒体文件时，必须使用 HTML 标签（`<img>`、`<audio>`、`<video>`），不能用纯文本占位符。固定一个维度到 `min(360px, 50vw)`，另一维度 `auto` 保持比例。所有媒体引用使用相对路径。
+报告中引用媒体文件时,必须使用 HTML 标签(`<img>`、`<audio>`、`<video>`),不能用纯文本占位符。固定一个维度到 `min(360px, 50vw)`,另一维度 `auto` 保持比例。所有媒体引用使用相对路径。
 
 **图片：**
 ```html
@@ -633,11 +637,11 @@ a:hover { color: var(--link-hover); text-decoration: underline; }
 </video>
 ```
 
-**Markdown 中的写法：** 在 md 文件中直接写 HTML 标签，不用 `![alt](url)` 语法（无法控制尺寸）。
+**Markdown 中的写法：** 在 md 文件中直接写 HTML 标签,不用 `![alt](url)` 语法(无法控制尺寸)。
 
-**善用原始媒体：** 报告引用聊天原文时，如果原始消息包含图片/音频/视频，应主动将对应媒体嵌入报告。图文并茂的报告比纯文字更有质感。
+**善用原始媒体：** 报告引用聊天原文时,如果原始消息包含图片/音频/视频,应主动将对应媒体嵌入报告。图文并茂的报告比纯文字更有质感。
 
-**选择性迁移：** 只有实际被报告引用的媒体文件才从 `data/` 迁移到对应 `.xxx/` 形式目录的 `resources/` 下。各 `.xxx/` 各自独立迁移，不共享 `resources/`。
+**选择性迁移：** 只有实际被报告引用的媒体文件才从 `data/` 迁移到对应 `.xxx/` 形式目录的 `resources/` 下。各 `.xxx/` 各自独立迁移,不共享 `resources/`。
 
 ---
 
@@ -645,7 +649,7 @@ a:hover { color: var(--link-hover); text-decoration: underline; }
 
 ### 7.1 Markdown → HTML 转换
 
-使用 `markdown` Python 库，配合扩展：
+使用 `markdown` Python 库,配合扩展：
 
 ```python
 EXTENSIONS = ["tables", "fenced_code", "toc", "nl2br", "sane_lists", "smarty"]
@@ -654,7 +658,7 @@ EXTENSIONS = ["tables", "fenced_code", "toc", "nl2br", "sane_lists", "smarty"]
 将 Markdown 引用块转换为危险区块：
 ```python
 html = re.sub(
-    r'<blockquote>\s*<p>\s*⚠️\s*<strong>高危提醒</strong>\s*⚠️(.*?)</blockquote>',
+    r'<blockquote>\s*<p>\s*<strong>高危提醒</strong>(.*?)</blockquote>',
     r'<div class="danger-block">\1</div>',
     html, flags=re.DOTALL
 )
@@ -671,11 +675,11 @@ DEFAULT_CAT_NAMES = {
 }
 ```
 
-运行时扫描目录，未知分类名直接用目录名。
+运行时扫描目录,未知分类名直接用目录名。
 
 ### 7.3 页脚链接
 
-通过 CLI 参数 `--footer-link`（布尔标志，无额外值）控制。用户在 Phase 0.3 允许时注入页脚：
+通过 CLI 参数 `--footer-link`(布尔标志,无额外值)控制。用户在 Phase 0.3 允许时注入页脚：
 
 ```html
 <footer>
@@ -701,14 +705,14 @@ footer a:hover { color: var(--link); }
 
 ### 8.1 私聊首页
 
-大标题显示双方昵称（如"张三 & 李四 的聊天分析"），下方展示统计概览和报告分类链接。
+大标题显示双方昵称(如"张三 & 李四 的聊天分析"),下方展示统计概览和报告分类链接。
 
 ### 8.2 群聊首页
 
-大标题显示群聊名称，下方展示：
-- **TOP N 排行榜** — 柱状图可视化（纯 CSS），前三名高亮强调色，点击跳转人格画像
+大标题显示群聊名称,下方展示：
+- **TOP N 排行榜** — 柱状图可视化(纯 CSS),前三名高亮强调色,点击跳转人格画像
 - **报告分类链接** — analyse/、report/、topic/、personality/ 等入口
-- **more/ 链接（按需）** — 仅展示 Phase 0 用户选择的 more/ 页面
+- **more/ 链接(按需)** — 仅展示 Phase 0 用户选择的 more/ 页面
 
 ### 8.3 Magazine 布局首页
 
@@ -735,7 +739,7 @@ footer a:hover { color: var(--link); }
 
 ## 9. 样式文件组织
 
-每个 `.xxx/` 形式目录（`.full/`、`.pure/`、`.parts/`、`.whole/`、`.sensitive/`）下的 `.assets/` 包含：
+每个 `.xxx/` 形式目录(`.full/`、`.pure/`、`.parts/`、`.whole/`、`.sensitive/`)下的 `.assets/` 包含：
 
 ```
 .assets/
@@ -743,4 +747,22 @@ footer a:hover { color: var(--link); }
 └── theme.js     ← 主题切换脚本（可内联到各页面 <head>）
 ```
 
-**推荐做法：** 将主题切换脚本内联到每个页面的 `<head>` 中（避免额外 HTTP 请求），`style.css` 通过 `<link>` 引用。同级目录页面引用 `".assets/style.css"`，子目录页面引用 `"../.assets/style.css"`。
+**推荐做法：** 将主题初始化与切换脚本放入 `.assets/theme.js`,在 `<head>` 中引用,`style.css` 通过 `<link>` 引用。同级目录页面引用 `".assets/style.css"`,子目录页面引用 `"../.assets/style.css"`。若必须内联脚本,须在安全策略中说明限制。
+
+---
+
+## 10. 可访问性与稳健性基线
+
+- 每个页面以 `<!doctype html>` 开始,`<html lang="zh-CN">` 使用实际语言,包含 `<meta charset="utf-8">` 与 viewport。
+- 使用语义化地标 `<header>`、`<nav>`、`<main>`、`<footer>`;提供跳转到主内容的链接;标题层级连续,不要跳过级别。
+- 主题切换按钮使用 `<button type="button">`;可见文字为“暗色”或“浅色”,`aria-label` 包含对应可见文字(如“切换为浅色主题”),并用 `aria-pressed` 表示当前状态。
+- 主题初始化与切换脚本必须用 `try/catch` 包裹 `localStorage` 读写;无已保存偏好时读取 `prefers-color-scheme`。本地 `file://` 下各页面的 `localStorage` 可能彼此隔离,跨页持久化只能尽力而为,不得把它当作必然行为。
+- 为键盘焦点提供明显的 `:focus-visible` 样式;在 `prefers-reduced-motion: reduce` 下关闭过渡与位移动画。
+- 表格使用 `<caption>`、`<th scope="col">` 或 `scope="row"`;移动端横向滚动容器使用 `overflow-x:auto` 并提供可聚焦区域或替代展示,不要仅用 `display:block` 破坏表格语义。
+- 图片提供有意义的 `alt`(装饰图用空 `alt=""`),使用 `loading="lazy"` 与 `decoding="async"`;音视频提供控制条与文字说明。
+- 普通文本、链接、按钮与页脚文字的颜色对比度至少 4.5:1,大号文字至少 3:1。规范中的部分主题色值(例如 Apple light 链接、Solarized light 正文、Dracula dark text-muted)需按 WCAG 相对亮度公式复核,未达标时替换为更深或更浅的色值。
+- 内容警告应使用真实文本节点与可读的 `summary`,不要只依赖 CSS `::before` 的装饰文字。
+- 提供 `@media print` 规则：隐藏主题按钮与导航,展开重要链接,避免表格与代码块被截断。
+- 对长页可使用 `content-visibility:auto` 与懒加载减少初始渲染成本,但不得隐藏或跳过必要内容。
+
+更完整的不可信输入、转义、路径与隐私要求见 [security.md](security.md)。
