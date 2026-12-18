@@ -10,7 +10,9 @@ import argparse
 import json
 import math
 import re
+import shutil
 import sys
+import tempfile
 from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
@@ -30,6 +32,37 @@ THEME_PALETTE_SIGNATURES = {
     "solarized": ("#fdf6e3", "#002b36", "#1b6193", "#6fb4e5", "#32c0b5", "#eee8d5"),
 }
 DANGEROUS_URL_SCHEMES = {"javascript", "data", "vbscript", "file", "blob"}
+URL_ATTRIBUTES = {
+    "href", "src", "poster", "data", "action", "formaction", "cite", "background",
+    "longdesc", "usemap", "manifest", "profile", "codebase", "classid", "xlink:href",
+}
+SRCSET_ATTRIBUTES = {"srcset", "imagesrcset"}
+INTERNAL_ARTIFACT_RE = re.compile(
+    r"(?<![A-Za-z0-9_.-])(?:chat_stats(?:\.json)?|normalized\.jsonl|conversion_report\.json|"
+    r"deep_analysis\.json|README\.ai\.md|output_manifest\.json|validation\.json|"
+    r"scripts[/\\][A-Za-z0-9_.-]+\.py)(?![A-Za-z0-9_.-])",
+    re.IGNORECASE,
+)
+INTERNAL_PATH_RE = re.compile(r"(?<![A-Za-z0-9_.-])(?:\.output|\.cache|md|scripts|normalized|vitepress)[/\\]")
+PROVENANCE_MARKER_RE = re.compile(
+    r"(?:数据来源|统计来源|数据出处|来源说明|数据来自|数据源于|统计来自|统计源于|"
+    r"完整数据(?:详)?见|完整数据参?见|数据明细(?:详)?见|原始数据(?:详)?见|"
+    r"生成自|生成于|读取自|引用自|详见|参见|详情见|(?:数据)?来源\s*[:：]|source\s*[:：])",
+    re.IGNORECASE,
+)
+FILE_EXT_RE = re.compile(r"\.(json|jsonl|md|py|csv|txt|ts|js|html?)$", re.IGNORECASE)
+ESCAPE_PATH_RE = re.compile(r"(?<!\.)\.\.[/\\]")
+FILE_URI_RE = re.compile(r"file://[^\s<>\"']+", re.IGNORECASE)
+ABSOLUTE_DRIVE_RE = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z]:[/\\][^\s<>\"']*")
+PROVENANCE_QUOTE_CLASSES = {
+    "quote", "quote-text", "chat-quote", "message-text", "chat-text", "chat-message",
+    "message-body", "msg-body", "original-text", "transcript",
+}
+INLINE_LINK_START_RE = re.compile(r"(?<!\\)(!?)\[([^\]\n]*)\]\(")
+AUTOLINK_RE = re.compile(r"<([A-Za-z][A-Za-z0-9+.\-]{1,31}:[^<>\s]+)>")
+HTML_TAG_RE = re.compile(r"<(?:[A-Za-z][A-Za-z0-9:-]*)(?:\s[^<>]*)?/?>")
+CSS_URL_RE = re.compile(r"url\(\s*(?:\"([^\"]*)\"|'([^']*)'|([^)]*))\s*\)", re.IGNORECASE)
+CSS_IMPORT_RE = re.compile(r"@import\s+(?:\"([^\"]*)\"|'([^']*)')", re.IGNORECASE)
 
 
 class Report:
@@ -350,6 +383,369 @@ def content_text(collector: HtmlCollector) -> str:
     return "\n".join(node_text(node) for node in collector.nodes if node.parent is None)
 
 
+def _blank_match(match: re.Match[str]) -> str:
+    return re.sub(r"[^\n]", " ", match.group(0))
+
+
+def _blank_line(line: str) -> str:
+    return re.sub(r"[^\n]", " ", line)
+
+
+def _strip_blockquote_prefix(line: str) -> str:
+    while True:
+        match = re.match(r"^[ \t]{0,3}>[ \t]?", line)
+        if not match:
+            return line
+        line = line[match.end():]
+
+
+def _mask_markdown(text: str) -> str:
+    masked_lines: list[str] = []
+    fence: str | None = None
+    for line in text.splitlines(keepends=True):
+        view = _strip_blockquote_prefix(line.rstrip("\r\n"))
+        stripped = view.strip()
+        if fence is not None:
+            masked_lines.append(_blank_line(line))
+            if re.fullmatch(re.escape(fence[0]) + "{" + str(len(fence)) + ",}", stripped):
+                fence = None
+            continue
+        opening = re.match(r"^[ \t]*(`{3,}|~{3,})", view)
+        if opening:
+            fence = opening.group(1)
+            masked_lines.append(_blank_line(line))
+            continue
+        masked_lines.append(line)
+    masked = "".join(masked_lines)
+    masked = re.sub(r"<!--.*?-->", _blank_match, masked, flags=re.DOTALL)
+    masked = re.sub(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", _blank_match, masked, flags=re.DOTALL)
+    return masked
+
+
+def markdown_provenance_text(masked: str) -> str:
+    lines: list[str] = []
+    for line in masked.splitlines(keepends=True):
+        if re.match(r"^[ \t]{0,3}>", line) or re.match(r"^ {0,3}\[[^\]]+\]:", line):
+            lines.append(_blank_line(line))
+        else:
+            lines.append(line)
+    text = "".join(lines)
+    text = re.sub(
+        r"<(pre|blockquote|script|style|template)\b[^>]*>.*?</\1\s*>",
+        _blank_match,
+        text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    text = re.sub(r"(?<!\\)!?\[([^\]\n]*)\]\([^)\n]*\)", r"\1", text)
+    text = re.sub(r"<[^<>]+>", " ", text)
+    return text
+
+
+def _text_snippet(text: str, start: int, end: int, pad: int = 40) -> str:
+    segment = text[max(0, start - pad):min(len(text), end + pad)]
+    return re.sub(r"\s+", " ", segment).strip()
+
+
+def _looks_like_disallowed_source_path(token: str) -> bool:
+    lowered = token.lower()
+    if re.match(r"^(?:https?://|file://)", lowered):
+        return True
+    if re.match(r"^(?:\.{1,2}[/\\]|[/\\]|[A-Za-z]:[/\\])", token):
+        return True
+    if re.match(r"^(?:\.output|md|scripts|normalized|html|vitepress)[/\\]", token):
+        return True
+    if FILE_EXT_RE.search(token):
+        if "/" in token or "\\" in token:
+            return True
+        return token.rsplit(".", 1)[-1].lower() != "md"
+    return False
+
+
+def inspect_visible_provenance(text: str, label: str, report: Report) -> None:
+    for match in INTERNAL_ARTIFACT_RE.finditer(text):
+        window = text[max(0, match.start() - 80):min(len(text), match.end() + 80)]
+        if PROVENANCE_MARKER_RE.search(window):
+            report.error(
+                f"{label}: visible text cites internal artifact {match.group(0)} beside a data-source marker: "
+                f"{_text_snippet(text, match.start(), match.end())!r}"
+            )
+        else:
+            report.warn(
+                f"{label}: visible text mentions internal artifact {match.group(0)}; "
+                "delivered reports must not reference internal files"
+            )
+    for match in INTERNAL_PATH_RE.finditer(text):
+        report.error(
+            f"{label}: visible text references internal output path {match.group(0)!r}: "
+            f"{_text_snippet(text, match.start(), match.end())!r}"
+        )
+    for match in ESCAPE_PATH_RE.finditer(text):
+        report.error(
+            f"{label}: visible text contains a parent-directory path: "
+            f"{_text_snippet(text, match.start(), match.end())!r}"
+        )
+    for match in FILE_URI_RE.finditer(text):
+        report.error(f"{label}: visible text contains a file URL: {match.group(0)!r}")
+    for match in ABSOLUTE_DRIVE_RE.finditer(text):
+        report.error(f"{label}: visible text contains an absolute file path: {match.group(0)!r}")
+    for match in PROVENANCE_MARKER_RE.finditer(text):
+        tail = text[match.end():match.end() + 120]
+        if re.match(r"[\s*_`]*[:：]?[\s*_`]*https?://", tail, re.IGNORECASE):
+            report.error(
+                f"{label}: external data-source annotation near {match.group(0)!r}: "
+                f"{_text_snippet(text, match.start(), match.end() + 80)!r}"
+            )
+            continue
+        token_match = re.match(r"[\s*_`]*[:：]?[\s*_`]*(<[^>\n]+>|`[^`\n]+`|[^\s,;，；。:：)\]]+)", tail)
+        if not token_match:
+            continue
+        token = token_match.group(1).strip("<>`*_\"'")
+        token = token.rstrip(".,;:!?）】)")
+        if not token or INTERNAL_ARTIFACT_RE.search(token) or INTERNAL_PATH_RE.search(token):
+            continue
+        if _looks_like_disallowed_source_path(token):
+            report.error(
+                f"{label}: data-source marker {match.group(0)!r} points to a file path {token!r}; "
+                "delivered reports must not cite internal or external files"
+            )
+
+
+def inspect_markdown_external_text(text: str, label: str, report: Report) -> None:
+    for match in re.finditer(r"https?://[^\s<>\"'`]+", text, re.IGNORECASE):
+        url = match.group(0).rstrip(".,;:!?)]}")
+        report.error(f"{label}: external URL {url} appears in delivered Markdown text; remove it or keep it inside code")
+
+
+def parse_srcset(value: str) -> list[str]:
+    urls: list[str] = []
+    for part in value.split(","):
+        candidate = part.strip().split()
+        if candidate:
+            urls.append(candidate[0])
+    return urls
+
+
+def parse_meta_refresh(content: str) -> str | None:
+    match = re.search(r"url\s*=\s*(.+)", content, re.IGNORECASE | re.DOTALL)
+    if not match:
+        return None
+    value = match.group(1).strip()
+    if value[:1] in {"'", '"'}:
+        quote = value[0]
+        end = value.find(quote, 1)
+        value = value[1:end] if end != -1 else value[1:]
+    else:
+        value = value.split(";", 1)[0].strip()
+    return value or None
+
+
+def iter_url_attribute_values(tag: str, attrs: dict[str, str | None]) -> list[tuple[str, str]]:
+    values: list[tuple[str, str]] = []
+    lower_attrs = {str(name).lower(): value for name, value in attrs.items()}
+    for raw_name, raw_value in attrs.items():
+        if raw_value is None:
+            continue
+        name = str(raw_name).lower()
+        value = raw_value.strip()
+        if not value:
+            continue
+        if name in SRCSET_ATTRIBUTES:
+            for candidate in parse_srcset(value):
+                values.append((name, candidate))
+        elif name in URL_ATTRIBUTES:
+            values.append((name, value))
+        elif name == "content" and tag.lower() == "meta" and str(lower_attrs.get("http-equiv") or "").strip().lower() == "refresh":
+            refresh_url = parse_meta_refresh(value)
+            if refresh_url:
+                values.append(("content(refresh)", refresh_url))
+    return values
+
+
+def extract_css_urls(css: str) -> list[str]:
+    cleaned = re.sub(r"/\*.*?\*/", " ", css, flags=re.DOTALL)
+    urls: list[str] = []
+    for match in CSS_URL_RE.finditer(cleaned):
+        value = (match.group(1) or match.group(2) or match.group(3) or "").strip()
+        if value:
+            urls.append(value)
+    for match in CSS_IMPORT_RE.finditer(cleaned):
+        value = (match.group(1) or match.group(2) or "").strip()
+        if value:
+            urls.append(value)
+    return urls
+
+
+def iter_page_css_urls(collector: HtmlCollector) -> list[str]:
+    urls: list[str] = []
+    for node in collector.nodes:
+        style = node.attrs.get("style")
+        if isinstance(style, str):
+            urls.extend(extract_css_urls(style))
+        if node.tag == "style":
+            urls.extend(extract_css_urls("".join(node.text_parts)))
+    return urls
+
+
+def html_provenance_text(collector: HtmlCollector) -> str:
+    parts: list[str] = []
+
+    def walk(node: HtmlNode) -> None:
+        if node.tag in {"head", "script", "style", "template", "blockquote", "pre"}:
+            return
+        if "hidden" in node.attrs:
+            return
+        classes = set(str(node.attrs.get("class") or "").split())
+        if classes & PROVENANCE_QUOTE_CLASSES:
+            return
+        if node.text_parts:
+            parts.append("".join(node.text_parts))
+        for child in node.children:
+            walk(child)
+
+    for node in collector.nodes:
+        if node.parent is None:
+            walk(node)
+    return "\n".join(parts)
+
+
+def markdown_reference_entries(text: str) -> list[tuple[int, str, str]]:
+    entries: list[tuple[int, str, str]] = []
+    for match in INLINE_LINK_START_RE.finditer(text):
+        line = text.count("\n", 0, match.start()) + 1
+        kind = "image" if match.group(1) else "link"
+        index = match.end()
+        while index < len(text) and text[index] in " \t\r\n":
+            index += 1
+        if index < len(text) and text[index] == "<":
+            end = text.find(">", index + 1)
+            if end != -1:
+                dest = text[index + 1:end].strip()
+                if dest:
+                    entries.append((line, kind, dest))
+            continue
+        start = index
+        depth = 0
+        while index < len(text):
+            char = text[index]
+            if char == "\\":
+                index += 2
+                continue
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif char.isspace() and depth == 0:
+                break
+            index += 1
+        dest = text[start:index]
+        if dest:
+            entries.append((line, kind, dest))
+    for line_number, line_text in enumerate(text.splitlines(), 1):
+        match = re.match(r"^ {0,3}\[([^\]]+)\]:[ \t]*(?:<([^>\n]+)>|(\S+))", line_text)
+        if match:
+            dest = match.group(2) or match.group(3)
+            if dest:
+                entries.append((line_number, "reference definition", dest))
+    for match in AUTOLINK_RE.finditer(text):
+        line = text.count("\n", 0, match.start()) + 1
+        entries.append((line, "autolink", match.group(1)))
+    for match in HTML_TAG_RE.finditer(text):
+        parser = HtmlCollector()
+        try:
+            parser.feed(match.group(0))
+        except Exception:
+            continue
+        line = text.count("\n", 0, match.start()) + 1
+        for tag, attrs in parser.tags:
+            for attr_name, value in iter_url_attribute_values(tag, attrs):
+                entries.append((line, f"HTML <{tag} {attr_name}>", value))
+            style = attrs.get("style")
+            if isinstance(style, str):
+                for css_url in extract_css_urls(style):
+                    entries.append((line, f"HTML <{tag} style url()>", css_url))
+    entries.sort(key=lambda item: item[0])
+    return entries
+
+
+def _is_within(path: Path, root: Path) -> bool:
+    try:
+        path.relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def has_internal_artifact_reference(value: str) -> bool:
+    return bool(INTERNAL_ARTIFACT_RE.search(value)) or bool(INTERNAL_PATH_RE.search(value))
+
+
+def validate_markdown_reference(dest: str, base_dir: Path, md_root: Path, prefix: str, report: Report) -> bool:
+    kind, detail, path_part = classify_reference(dest)
+    if kind in {"anchor", "empty"}:
+        return True
+    if kind == "dangerous":
+        report.error(f"{prefix}: unsafe URL scheme {detail} in delivered Markdown")
+        return False
+    if kind == "external":
+        report.error(f"{prefix}: external URL {detail} is not allowed; delivered Markdown must stay inside md/")
+        return False
+    if kind == "absolute":
+        report.error(f"{prefix}: absolute path {detail} is not allowed in delivered Markdown")
+        return False
+    candidate = (base_dir / path_part.replace("\\", "/")).resolve()
+    if not _is_within(candidate, md_root):
+        report.error(f"{prefix}: link target escapes md/ root: {detail}")
+        return False
+    if has_internal_artifact_reference(path_part):
+        report.error(f"{prefix}: link references an internal artifact path: {detail}")
+        return False
+    if not candidate.exists():
+        report.error(f"{prefix}: broken link target: {detail}")
+        return False
+    return True
+
+
+def verify_isolated_markdown_copy(md_dir: Path) -> bool:
+    try:
+        with tempfile.TemporaryDirectory(prefix="chat-analysis-md-isolation-") as temporary:
+            destination = Path(temporary) / "nested" / "deploy" / "md"
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(md_dir, destination)
+            root = destination.resolve()
+            for md in sorted(root.rglob("*.md")):
+                text = md.read_text(encoding="utf-8", errors="replace")
+                masked = _mask_markdown(text)
+                for _, _, dest in markdown_reference_entries(masked):
+                    kind, _, path_part = classify_reference(dest)
+                    if kind in {"anchor", "empty"}:
+                        continue
+                    if kind != "local":
+                        return False
+                    candidate = (md.parent / path_part.replace("\\", "/")).resolve()
+                    if not _is_within(candidate, root) or not candidate.exists():
+                        return False
+            return True
+    except OSError:
+        return False
+
+
+def record_isolation(report: Report, system: str, ok: bool) -> None:
+    summary = report.info.get("delivery_isolation")
+    if not isinstance(summary, dict):
+        summary = {"systems_checked": [], "isolated_copy_ok": True, "failed_systems": []}
+        report.info["delivery_isolation"] = summary
+    systems = summary["systems_checked"]
+    if isinstance(systems, list) and system not in systems:
+        systems.append(system)
+    if not ok:
+        summary["isolated_copy_ok"] = False
+        failed = summary["failed_systems"]
+        if isinstance(failed, list) and system not in failed:
+            failed.append(system)
+
+
 def validate_markdown(output: Path, report: Report) -> None:
     md_dir = output / "md"
     if not md_dir.is_dir():
@@ -359,13 +755,28 @@ def validate_markdown(output: Path, report: Report) -> None:
     if not files:
         report.error("no Markdown reports found under .output/md")
         return
+    md_root = md_dir.resolve()
+    links_ok = True
     for md in files:
         text = md.read_text(encoding="utf-8", errors="replace")
         starts = len(re.findall(r"<!--\s*sensitive-start\b", text))
         ends = len(re.findall(r"<!--\s*sensitive-end\b", text))
         if starts != ends:
             report.error(f"{md.relative_to(output)}: sensitive markers are not balanced ({starts} start, {ends} end)")
+        label = md.relative_to(output).as_posix()
+        masked = _mask_markdown(text)
+        for line, kind, dest in markdown_reference_entries(masked):
+            prefix = f"{label}:{line} ({kind})"
+            if not validate_markdown_reference(dest, md.parent, md_root, prefix, report):
+                links_ok = False
+        prose = markdown_provenance_text(masked)
+        inspect_visible_provenance(prose, label, report)
+        inspect_markdown_external_text(prose, label, report)
     report.info["markdown_files"] = len(files)
+    copy_ok = verify_isolated_markdown_copy(md_dir) if links_ok else False
+    if links_ok and not copy_ok:
+        report.error("md: isolated-copy validation failed; a relative target is missing or escapes the copied md/ directory")
+    record_isolation(report, "md", links_ok and copy_ok)
 
 
 def is_safe_relative(value: object) -> bool:
@@ -1196,6 +1607,59 @@ def has_vitepress_generator(raw: str) -> bool:
     return False
 
 
+def verify_isolated_form_copy(
+    form_root: Path,
+    entries: list[tuple[Path, str, HtmlCollector]],
+    route: str,
+    clean_urls: bool,
+) -> bool:
+    def target_ok(value: str, base_dir: Path, root: Path, allow_data: bool = False) -> bool:
+        kind, detail, path_part = classify_reference(value)
+        if kind in {"anchor", "empty"}:
+            return True
+        if kind == "dangerous":
+            return allow_data and detail == "data"
+        if kind != "local":
+            return False
+        candidate = (base_dir / path_part.replace("\\", "/")).resolve()
+        if not _is_within(candidate, root):
+            return False
+        if candidate.is_dir():
+            candidate = candidate / "index.html"
+        if not candidate.exists() and route == "vitepress" and clean_urls and candidate.suffix == "":
+            alt = candidate.with_suffix(".html")
+            if alt.exists():
+                candidate = alt
+        return candidate.exists()
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="chat-analysis-html-isolation-") as temporary:
+            destination = Path(temporary) / "nested" / "deploy" / form_root.name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(form_root, destination)
+            root = destination.resolve()
+            for _, rel, collector in entries:
+                copied_page = root / rel
+                for node in collector.nodes:
+                    for _, value in iter_url_attribute_values(node.tag, node.attrs):
+                        if not target_ok(value, copied_page.parent, root):
+                            return False
+                for css_url in iter_page_css_urls(collector):
+                    if not target_ok(css_url, copied_page.parent, root, allow_data=True):
+                        return False
+            for css_path in sorted(root.rglob("*.css")):
+                try:
+                    css_text = css_path.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    return False
+                for css_url in extract_css_urls(css_text):
+                    if not target_ok(css_url, css_path.parent, root, allow_data=True):
+                        return False
+            return True
+    except OSError:
+        return False
+
+
 def validate_html(output: Path, report: Report, manifest: dict[str, object] | None) -> None:
     html_dir = output / "html"
     mode = manifest.get("output_mode") if manifest else None
@@ -1240,6 +1704,57 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
     strict_static = manifest is not None and route == "static"
     nginx_subpath_ok = True
     pages_by_form: dict[str, list[tuple[Path, str, HtmlCollector]]] = {}
+    form_links_ok: dict[str, bool] = {}
+
+    def check_reference(
+        value: str,
+        base_dir: Path,
+        form_root: Path,
+        page_label: str,
+        name: str,
+        context: str,
+        allow_data: bool = False,
+    ) -> bool:
+        nonlocal nginx_subpath_ok
+        kind, detail, path_part = classify_reference(value)
+        if kind in {"anchor", "empty"}:
+            return True
+        if kind == "dangerous":
+            if allow_data and detail == "data":
+                return True
+            report.error(f"{page_label}: unsafe URL scheme {detail} in {context}")
+            return False
+        if kind == "external":
+            descriptor = "external resource" if name == "src" and not allow_data else "external link"
+            report.error(f"{page_label}: {descriptor} {detail} in {context}; delivered forms may not reference external URLs")
+            return False
+        if kind == "absolute":
+            report.error(
+                f"{page_label}: root-absolute path {detail} is not allowed; "
+                "nginx subpath deployment requires relative href/src"
+            )
+            nginx_subpath_ok = False
+            return False
+        candidate = (base_dir / path_part.replace("\\", "/")).resolve()
+        if not _is_within(candidate, form_root):
+            report.error(f"{page_label}: path escapes its form directory: {detail}")
+            nginx_subpath_ok = False
+            return False
+        if has_internal_artifact_reference(path_part):
+            report.error(f"{page_label}: {context} references an internal artifact path: {detail}")
+            return False
+        if candidate.is_dir():
+            candidate = candidate / "index.html"
+        if not candidate.exists() and route == "vitepress" and clean_urls and candidate.suffix == "":
+            alt = candidate.with_suffix(".html")
+            if alt.exists():
+                candidate = alt
+        if not candidate.exists():
+            report.error(f"{page_label}: broken {name} target {detail}")
+            nginx_subpath_ok = False
+            return False
+        return True
+
     for page in html_files:
         rel_page = page.relative_to(html_dir)
         form_root = None
@@ -1263,72 +1778,43 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
         if not html_tags or not html_tags[0].get("lang"):
             report.error(f"{page.relative_to(output)}: html lang attribute missing")
         pages_by_form.setdefault(form_root.name, []).append((page, page.relative_to(form_root).as_posix(), collector))
-        for tag, attrs in collector.tags:
-            for name, value in attrs.items():
-                if name.lower().startswith("on"):
-                    report.error(f"{page.relative_to(output)}: event handler attribute {name} on <{tag}>")
-                if name.lower() not in {"href", "src"} or not value:
-                    continue
-                kind, detail, path_part = classify_reference(value)
-                if kind == "dangerous":
-                    report.error(f"{page.relative_to(output)}: unsafe URL scheme {detail} in <{tag} {name}>")
-                    continue
-                if kind == "external":
-                    if name.lower() == "src":
-                        report.error(f"{page.relative_to(output)}: external resource {detail} in <{tag} src>")
-                    else:
-                        report.warn(f"{page.relative_to(output)}: external link {detail}")
-                    continue
-                if kind in {"anchor", "empty"}:
-                    continue
-                if kind == "absolute":
-                    report.error(
-                        f"{page.relative_to(output)}: root-absolute path {detail} is not allowed; "
-                        "nginx subpath deployment requires relative href/src"
-                    )
-                    nginx_subpath_ok = False
-                    continue
-                target = detail
-                candidate = (page.parent / path_part).resolve()
-                in_form = True
-                try:
-                    candidate.relative_to(form_root.resolve())
-                except ValueError:
-                    in_form = False
-                whole_entry = html_dir.resolve() / ".whole" / "chat.html"
-                whole_nav = (
-                    not in_form
-                    and form_root.name in {".full", ".pure"}
-                    and tag == "a"
-                    and name.lower() == "href"
-                    and not detail.startswith("/")
-                    and "download" not in attrs
-                    and candidate == whole_entry
-                )
-                if not in_form and not whole_nav:
-                    report.error(f"{page.relative_to(output)}: path escapes its form directory: {target}")
-                    nginx_subpath_ok = False
-                    continue
-                if candidate.is_dir():
-                    candidate = candidate / "index.html"
-                if not candidate.exists():
-                    if route == "vitepress" and clean_urls and candidate.suffix == "":
-                        alt = candidate.with_suffix(".html")
-                        if alt.exists():
-                            candidate = alt
-                if not candidate.exists():
-                    report.error(f"{page.relative_to(output)}: broken {name} target {target}")
-                    nginx_subpath_ok = False
+        form_links_ok.setdefault(form_root.name, True)
+        page_label = page.relative_to(output).as_posix()
+        for node in collector.nodes:
+            for name in node.attrs:
+                if str(name).lower().startswith("on"):
+                    report.error(f"{page_label}: event handler attribute {name} on <{node.tag}>")
+            for attr_name, url_value in iter_url_attribute_values(node.tag, node.attrs):
+                if not check_reference(url_value, page.parent, form_root, page_label, attr_name, f"<{node.tag} {attr_name}>"):
+                    form_links_ok[form_root.name] = False
+        for css_url in iter_page_css_urls(collector):
+            if not check_reference(css_url, page.parent, form_root, page_label, "url()", "CSS url()", allow_data=True):
+                form_links_ok[form_root.name] = False
+        inspect_visible_provenance(html_provenance_text(collector), page_label, report)
     report.info["nginx_subpath_equivalence"] = (
-        "passed: all local href/src are relative and resolve within their form"
+        "passed: all local URL references are relative and resolve within their form"
         if nginx_subpath_ok
-        else "failed: see root-absolute, escaping or broken local href/src errors"
+        else "failed: see root-absolute, escaping or broken local URL reference errors"
     )
     for form_name, entries in pages_by_form.items():
         form_root = html_dir / form_name
+        for css_path in sorted(form_root.rglob("*.css")):
+            try:
+                css_text = css_path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            css_label = css_path.relative_to(output).as_posix()
+            for css_url in extract_css_urls(css_text):
+                if not check_reference(css_url, css_path.parent, form_root, css_label, "url()", "CSS url()", allow_data=True):
+                    form_links_ok[form_name] = False
         validate_form_assets(report, form_name, form_root, entries, route, strict_static)
         for page, _, collector in entries:
             validate_page_ui(page, page.relative_to(output).as_posix(), form_root, collector, route, strict_static, report)
+        links_ok = form_links_ok.get(form_name, True)
+        copy_ok = verify_isolated_form_copy(form_root, entries, route, clean_urls) if links_ok else False
+        if links_ok and not copy_ok:
+            report.error(f"html/{form_name}: isolated-copy validation failed; a relative URL target is missing or escapes the copied form directory")
+        record_isolation(report, f"html/{form_name}", links_ok and copy_ok)
     validate_content_invariants(output, report, manifest, pages_by_form, route)
     validate_optional_html(output, report, manifest, pages_by_form, route)
     if route == "vitepress":

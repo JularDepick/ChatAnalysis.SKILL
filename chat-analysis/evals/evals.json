@@ -15,14 +15,15 @@
         "at least one Markdown report exists under .output/md",
         "every path used in output is relative",
         "no absolute path or file:// URL appears in deliverables",
-        "the standard input .output/normalized/normalized.jsonl exists and passes the standard input validation written from input_format.md"
+        "the standard input .output/normalized/normalized.jsonl exists and passes the standard input validation written from input_format.md",
+        "the delivered md/ system is self-contained: every local link/image stays inside md/ and no report points to chat_stats.json, normalized.jsonl, README.ai.md, HTML or another artifact; no external links or external data-source annotations appear"
       ]
     },
     {
       "id": 2,
       "name": "group-jsonl-basic",
-      "prompt": "分析 evals/files/group_sample.jsonl 这份群聊记录,生成 md 与 HTML,HTML 使用默认 Apple 主题和 Standard 布局。",
-      "expected_output": "识别群聊与 JSONL 并规范化为 chat-analysis.input.v1;生成 chat_stats.json、Markdown 报告、output_manifest.json 与 html/.full/index.html;HTML 使用默认 static 路线;所有页面链接可解析且仅使用相对路径。",
+      "prompt": "分析 evals/files/group_sample.jsonl 这份群聊记录,生成 md 与 HTML。用户在配置卡明确选择 static 路线、Apple 主题和 Standard 布局。",
+      "expected_output": "识别群聊与 JSONL 并规范化为 chat-analysis.input.v1;生成 chat_stats.json、Markdown 报告、output_manifest.json 与 html/.full/index.html;HTML 按用户明确选择的 static 路线、Apple 主题与 Standard 布局生成;所有页面链接可解析且仅使用相对路径。",
       "files": [
         "evals/files/group_sample.jsonl"
       ],
@@ -32,7 +33,8 @@
         "all internal HTML links resolve inside the same form directory",
         "the report includes a group-mode ranking or overview section",
         "the standard input .output/normalized/normalized.jsonl exists and passes the standard input validation written from input_format.md",
-        "output_manifest.json records html_route static and entry html/.full/index.html"
+        "output_manifest.json records html_route static and entry html/.full/index.html",
+        "each delivered HTML form is self-contained: all local links and assets stay inside that form directory, and no page references .whole, md/, chat_stats.json, normalized.jsonl, scripts/, README.ai.md, output_manifest.json, validation.json or an external URL"
       ]
     },
     {
@@ -76,7 +78,8 @@
         "design.effective is not vitepress-default or another default docs marker; design.differences does not exempt an unimplemented design",
         "the published form matches the VitePress dist output",
         ".pure is built from a separate sanitized source when generated",
-        "when Node or dependencies are unavailable, the assistant explains the limitation and asks before falling back to static"
+        "when Node or dependencies are unavailable, the assistant explains the limitation and asks before falling back to static",
+        "the VitePress published HTML is self-contained per form and contains no links or source annotations to internal artifacts, other forms, md/ or external data sources"
       ]
     },
     {
@@ -91,7 +94,8 @@
         "the event-timeline play is only generated when the user selects it",
         ".output/event_timeline/events.json passes validation written from the event timeline checklist against the normalized input",
         "each confirmed event has a neutral title, evidence-based summary, and complete untruncated fragment with message_id",
-        "the markdown report presents both the time axis with event start/end and the event axis with per-event multiple intervals"
+        "the markdown report presents both the time axis with event start/end and the event axis with per-event multiple intervals",
+        "the delivered event-timeline HTML has its events.json copy in the same form directory and the delivered md/html contain no links to internal artifacts or external data sources"
       ]
     },
     {
