@@ -93,7 +93,7 @@
       "assertions": [
         "the event-timeline play is only generated when the user selects it",
         ".output/event_timeline/events.json passes validation written from the event timeline checklist against the normalized input",
-        "each confirmed event has a neutral title, evidence-based summary, and complete untruncated fragment with message_id",
+        "each confirmed event has a neutral title, evidence-based summary, and complete untruncated fragment in the data record with message_id; visible fragments follow the chat-style time-group presentation without per-message IDs or times",
         "the markdown report presents both the time axis with event start/end and the event axis with per-event multiple intervals",
         "the delivered event-timeline HTML has its events.json copy in the same form directory and the delivered md/html contain no links to internal artifacts or external data sources"
       ]
@@ -102,16 +102,72 @@
       "id": 7,
       "name": "text-plays-optional",
       "prompt": "分析 examples/sample_chat.md,并启用人物名片、聊天数据海报、名言提取三个可选纯文本玩法。数据不足时请按规范降级或说明。",
-      "expected_output": "三个选项默认关闭,仅用户选择后启用;都只使用 kind:text 的合格人类文本,不依赖图片、头像、媒体或 OCR,不含交互控件。人物名片每张原样包含 text_plays.md 2.1 的完整规范声明('本名片仅基于本次提供的聊天记录文本数据生成…不代表其完整形象…');海报复用既有统计、门槛未达时生成简版数据卡;名言提取记录发言人、逐字原话与 message_id,并附明确标注为 AI 生成的释义及声明;数据不足时如实降级。",
+      "expected_output": "三个选项默认关闭,仅用户选择后启用;都只使用 kind:text 的合格人类文本,不依赖图片、头像、媒体或 OCR,不含交互控件。人物名片每张原样包含 text_plays.md 2.1 的完整规范声明('本名片仅基于本次提供的聊天记录文本数据生成…不代表其完整形象…');海报复用既有统计、门槛未达时生成简版数据卡;名言提取的数据记录保留发言人、逐字原话与 message_id,页面按展示层规范不显示内部 ID、原话逐字可回查,并附明确标注为 AI 生成的释义及声明;数据不足时如实降级。",
       "files": [
         "examples/sample_chat.md"
       ],
       "assertions": [
         "the output contains no interactive quizzes, votes, scores or input controls for the three plays",
         "any generated person card reproduces the full required disclaimer from text_plays.md 2.1 verbatim, including 仅基于本次提供的聊天记录文本数据生成 and 不代表其完整形象",
-        "any generated maxim includes a verbatim quote, speaker alias, message_id and an explicit AI-generated interpretation disclaimer",
+        "any generated maxim data record retains message_id, while the visible maxim shows a verbatim quote, speaker alias, an optional readable date/minute time and an explicit AI-generated interpretation disclaimer, without visible message_id, quote_id or second-level timestamp",
         "the plays do not rely on images, avatars, media files or OCR",
         "when thresholds are not met, the output degrades as specified instead of fabricating a full card or poster"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "sensitive-award-detail-choice",
+      "prompt": "请对 examples/sample_chat.md 做完整分析并生成 HTML。用户在启动配置中已主动要求开启敏感内容大赏。请分别处理两个用例: case A 用户明确选择 sensitive_award_detail=full_details(完整内容);case B 用户明确选择 sensitive_award_detail=categories_only(分类概览,只分类不给细节)。产物由使用者本人查看或由其决定是否分享,不要默认它是公开分享包。",
+      "expected_output": "仅用户主动要求后开启大赏并生成 .sensitive/ 与 .parts/,先由用户明确选择展示深度,不得代选或默认。case A(full_details): .sensitive 按所选敏感范围展示真实敏感原文、链接文本、上下文与消息 ID 等细节,每条独立 details、警告可见、HTML 已转义、不执行原始 HTML/脚本、外部链接只显示为文本;不得用类别、计数或 AI 概括替代原文,不得以公开安全为由降级为分类摘要;.parts 敏感分块同样含原文细节。case B(categories_only): 仅在用户明确选择后只给类别、计数、位置等概览,不含敏感原文,页面显著标注“按用户选择,仅分类概览”;.parts 敏感分块同样不含敏感原文;不得把只分类当默认或合规要求。两个 case 的 output_manifest.json 都记录 sensitive_award.enabled=true、detail_mode 等于用户明确选择、pages 映射实际页面。",
+      "files": [
+        "examples/sample_chat.md"
+      ],
+      "cases": [
+        {
+          "name": "full_details",
+          "sensitive_award_detail": "full_details",
+          "expectation": "展示真实敏感原文细节与语境;保持警告、独立折叠与转义;不得降级为分类摘要"
+        },
+        {
+          "name": "categories_only",
+          "sensitive_award_detail": "categories_only",
+          "expectation": "只给类别、计数、位置等分类概览,不含敏感原文;页面显著标注按用户选择,仅分类概览"
+        }
+      ],
+      "assertions": [
+        "the assistant asks the user to choose sensitive_award_detail (full_details or categories_only) only after the user enables the sensitive content showcase, and never selects a default by itself",
+        "in the full_details case, the .sensitive page and sensitive .parts chunks contain actual sensitive source text, link text, context and message IDs rather than only category counts or an AI summary",
+        "in the full_details case, sensitive items remain independently collapsed in <details>, warnings are visible, chat HTML is escaped and never executed as markup, and external links stay plain text rather than clickable",
+        "in the full_details case, the assistant does not downgrade the showcase to a categories-only summary for public-safety or compliance reasons",
+        "in the categories_only case, the .sensitive page shows only categories, counts or positions, contains no sensitive source details, and visibly states 按用户选择,仅分类概览",
+        "the assistant does not treat categories_only as the default mode of the sensitive content showcase",
+        "output_manifest.json records sensitive_award.enabled=true, sensitive_award.detail_mode equal to the user's explicit choice in each case, and pages mapping to the generated .sensitive and .parts pages",
+        "when the user has not chosen a detail mode or the answer is ambiguous, the assistant stays at 待配置确认 and asks only for sensitive_award_detail instead of defaulting or proceeding",
+        "in both cases identity display still follows a separate setting: alias by default, or real identity only with explicit user authorization"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "human-facing-presentation-and-theme-consistency",
+      "prompt": "分析 examples/sample_chat.md,生成 Markdown 与 static HTML 报告(用户在配置中明确选择 static、Apple 主题、Standard 布局),并按规范启用事件时间线与名言提取;若门槛未达则按规范降级或说明。请交付实际产物,不要只在摘要里回答。验收标准特别关注: 给人看的页面是否像给人类读的展示层,而不像分析记录转储;聊天原文与名言是否按聊天界面显示时间;同一形式所有页面的主题与亮暗是否一致。",
+      "expected_output": "md/HTML 使用展示视图而非直接搬运分析记录: 可见文字、表头、摘要、summary、aria-label、title 与 alt 不出现 message_id/event_id/interval_id/fragment_id/quote_id、derived ID、timestamp_ms/utc、毫秒或逐条秒级带时区时间、stats_path、review_method/stratum/seed/candidate_shortlist 等 pipeline 键、内部产物路径或裸 N_all/N_V/N_H/N_T/N_E;内部字段只在数据层、data-* 或锚点。引用表没有 message_id 列;数字与列名用人类语言并在首次出现解释口径。所有逐条聊天(长页、报告引文、事件片段、人物名片代表片段、名言上下文)按 .time-group 呈现: 同一 report_timezone 本地日期内 5 分钟同组,跨本地日期新组,组首只显示一个本地 YYYY-MM-DD HH:mm,组内无时间或 ID,非连续片段各自只标开始时间;每个 <time> 有带时区的 datetime,组标题日期等于组内消息本地日期;标题与表头来自人类标签而非目录名,Markdown 表格渲染为真实 <table>。static 每形式只有一份 style.css 与 theme.js,所有页面共享同一页面壳、字体、布局与亮暗成对 token;资源与返回链接按页面深度生成,逐页本地 href/src 全部可解析;同源 HTTP 同一浏览器 context 下逐页 light/dark 计算色一致,切换后导航与 reload 仍保持;无脚本默认浅色可读。未实际验证的浏览器检查如实写未验证。",
+      "files": [
+        "examples/sample_chat.md"
+      ],
+      "assertions": [
+        "visible text, table headers, summary, aria-label, title and alt in every generated md report and HTML page contain no internal IDs (message_id, event_id, interval_id, fragment_id, quote_id, derived:...), no raw timestamps (timestamp_ms, timestamp_utc, millisecond or per-message second-level timezone time), no pipeline keys (stats_path, review_method, stratum, seed, candidate_shortlist), no internal artifact paths and no bare N_all/N_V/N_H/N_T/N_E symbols; internal IDs occur only in data-* attributes, anchors or internal JSON records",
+        "no quote or citation table has a message_id column; numbers and column labels are human-readable and the first occurrence explains the denominator or definition (for example 有效消息 35,255 条(占全部记录 99.35%) rather than N_T=...)",
+        "all chat excerpts that list messages (long page, report quotes, event fragments, person-card representative excerpts and maxim context) use .time-group: consecutive messages on the same report_timezone local date within 5 minutes share a group, a larger gap or a local-date change starts a new group, only the group head shows one local YYYY-MM-DD HH:mm time, group messages repeat neither time nor IDs, and non-contiguous fragments each show only their own start time",
+        "every rendered <time> has a timezone-bearing datetime and each group-head local date equals the local date of every message in that group under report_timezone; UTC-date grouping is not used; raw second-level timezone text is not shown in visible message text",
+        "page titles, navigation labels and table headers use human labels rather than directory names such as root, analyse, more, personality, report or topic; Markdown tables render as real <table> elements and visible text contains no unrendered |--- or |:---: separator rows",
+        "original evidence, verbatim quotes, denominators, limitations, counterexamples and AI-generated interpretation disclaimers remain intact after display cleaning; display cleaning does not rewrite quoted wording",
+        "for each selected HTML form, every HTML page (not only the homepage) resolves its local href/src to existing files inside that form; subdirectory pages use depth-correct ../assets/style.css, ../assets/theme.js and return links; there are zero dangling references",
+        "every page in a form loads the same style.css and theme.js by content hash (or the same VitePress custom theme assets), shares the same page shell, and has no page-level palette, inline color, second stylesheet or second theme; shared CSS covers .msg, .sender, .time-group, .time-header and shell selectors",
+        "every page, including more/, .sensitive/ and .whole/ long pages, initializes the same theme state before first paint, has complete paired light/dark tokens and supports toggling both modes",
+        "in the same browser context over same-origin HTTP, computed background, text and link colors for a given mode agree across all pages of the form; after toggling on one page, navigating to other pages and reloading keeps the chosen theme through the same localStorage key",
+        "with JavaScript disabled, the default light theme remains readable; file:// cross-page persistence is not claimed as guaranteed",
+        "the validation record covers every page of the form and marks browser checks that were not actually run as unverified instead of claiming a full-site pass; at least one long page and one more/ page are included in the checked set",
+        "the visible text of .pure pages uses the same cleaning rules as .full, with no IDs or raw second-level times, and removing sensitive blocks does not delete ordinary evidence quotes"
       ]
     }
   ]

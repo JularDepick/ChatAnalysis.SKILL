@@ -515,6 +515,8 @@ def cluster_bootstrap_ci(rows, stat_fn, unit_key, B=2000, seed=20261217):
 - 把同一份 `style.css` 与 `theme.js` 写入每个选中的 `.xxx/.assets/`;每个形式目录自包含,不跨目录引用。
 - 页面结构统一取 `frontend_spec.md` 3.2 的页面外壳;`theme.js` 在 `<head>` 中同步加载(不要 `defer`/`async`),由它处理主题初始化、按钮绑定与打印前后的 `details` 展开。
 - 不在脚本中另造主题色、字族、字号、圆角、断点或 aria 文案;数值与规则从规范引用。
+- **全页同源(硬约束):** 同一形式的所有页面,包括首页、分类页、正文、`more/` 的每个玩法、敏感内容大赏、长页与任何分块页,必须引用同一份 `style.css` 与 `theme.js`,使用同一页面壳、组件样式、字体栈与布局。`build_css` 对该形式只调用一次;不得逐页生成或覆写样式,不得出现页面级配色、内联颜色、硬编码色或第二套主题。完整规则见 [presentation_guide.md](presentation_guide.md) 第 3 节与 [frontend_spec.md](frontend_spec.md) 2.5。
+- **同一入口生成:** 所有页面都经同一个 `make_page`/共享页面壳创建,不要在某个玩法页手写另一份 `<head>` 或另挂主题脚本;每页在首绘前设置同一主题状态。生成结束后按 3.18 遍历该形式全部页面自检,不得只查首页。
 
 `.assets/` 资源必须在各形式目录内自包含;任何形式之间不得互链、互引或共享资源,不得放置指向 `.whole` 或其他形式的按钮、导航、占位链接或 iframe。页面、数据与文字等价表只能依赖本形式目录内的静态文件;不得引用 `.output` 内部产物或外部数据来源。
 
@@ -563,6 +565,7 @@ html = re.sub(
 - `.pure` 只能移除完整敏感块;普通证据引文、范围声明、方法限制、名言逐字原话与事件正文必须保留。不得用 `^>` 正则或任何全局删除引用块的规则生成 `.pure`。
 - 可检查不变量: 对两种形式都生成的对应页面,`.pure` 的敏感 details 与敏感原文为 0;普通引用块的数量与规范化文本序列、标题序列、普通表格数均与 `.full` 一致。负例包括普通引用数从 `Q` 变成 0、名言只剩释义、事件只剩标题、`.full` 把 marker 留成普通引用,以及 VitePress 在 `.full` 构建产物上删节点得到 `.pure`。
 - 参考实现 `md_to_html` 使用下一节的 `split_sensitive_blocks` 先切分受控标记,再只渲染非敏感段或为每个敏感段独立包 `<details>`;`.full` 调用 `include_sensitive=True`, `.pure` 调用 `include_sensitive=False`。详细定义见 [sensitive_content.md](sensitive_content.md)。
+- 敏感内容大赏的 `.sensitive` 页面与 `.parts` 敏感分块按用户选择的 `sensitive_award_detail` 生成:`full_details` 按 [sensitive_content.md](sensitive_content.md) 展示真实敏感原文、链接文本与上下文等细节,不得只给类别计数;页面不显示 message_id 等内部 ID(可存 data-* 等非可视属性),其他呈现规则同 [presentation_guide.md](presentation_guide.md);`categories_only` 仅在用户明确选择后只给类别、计数与位置索引,不含敏感原文,并显著标注“按用户选择,仅分类概览”。两模式均须转义、禁用原始 HTML/脚本、details 独立折叠且警告可见。
 
 **表格源约定:** Markdown 表格前必须紧邻一行受控指令 `<!-- table-caption: 成员消息量统计(前 10 名;分母 N_H=...) -->`。`md_to_html` 在 Python-Markdown 渲染后按该指令给每张表加 `caption`、给 `thead` 的 `th` 加 `scope="col"`、给 `tbody` 的 `th` 加 `scope="row"`,并用可聚焦且有可读名称的 `.table-scroll` 包裹整张表。缺少 caption 指令或残留未处理的 `<table>` 时直接报错,不得生成无 caption 的表。
 
@@ -641,6 +644,10 @@ for d in os.listdir(md_dir):
 ### 3.10 公共渲染函数与页面生成模式
 
 每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。所有动态文本必须以 `html.escape(str(value), quote=True)` 转义后进入 HTML 文本节点与带引号的属性值,不得直接拼接未转义的标题、别名或链接。`make_page(title, nav, body, footer="", *, asset_prefix=".")` 接收纯文本 `title` 并自行转义后写入 `<title>`;`nav`、`body` 与 `footer` 必须是已经安全组装/转义的 HTML。文件名与目录名须来自受控的安全别名,不得直接使用原始聊天标题或原始文件名。
+
+**标题、表头与渲染结果用人类标签。** 页面标题、导航、二级标题和表头来自人类向标签表或标题注册表,不得把 `analyse`、`more`、`personality`、`report`、`root`、`topic` 等目录名或文件名直接作 h1 至 h4。Markdown 表格必须经渲染器变为真正的 `<table>`(含 `thead`/`tbody`);若可见文字仍含 `|---`、`|:---:` 分隔行、整行竖线或用 `<br>` 拼的假表,判为渲染失败。交付前检查渲染后的日期、数字、标题与表头,不要只检查 Markdown 源。
+
+**资源与返回链接按页深计算。** `asset_prefix` 从页面到形式根的相对前缀得出(根页 `"."`,一级子目录 `".."`,再深一层 `"../.."`);`make_page` 已用它生成样式与主题脚本的地址,面包屑、返回首页和分类索引的 href 也必须用同一前缀,不能照抄根页字面的 `index.html` 或 `.assets/style.css`。生成后用 3.18 逐页解析全部 `href`/`src`,0 条悬空。
 
 **体系内链接约束:** 所有由 `make_page`、索引页与各组件模板生成的链接只能指向当前形式目录内的相对目标;不得生成指向 `chat_stats`、`normalized`、`README.ai.md`、`output_manifest`、`validation`、另一形式或 `md/` 的链接,也不得在页脚或说明块写外部数据来源标注。`footer` 只可包含体系内文本或体系内相对链接;不得有外部链接、跨形式链接或数据来源标注。
 
@@ -938,12 +945,14 @@ def main():
 
 ### 3.15 时间合并显示
 
-前端展示聊天记录时,合并连续消息的时间显示：5 分钟内无中断的消息归入同一个起始时间戳下。原始数据保留每条消息的完整时间,仅在渲染层合并。
+所有逐条展示聊天原文的界面都用本节规则,不只长页: 报告里的连续引文、人物名片代表片段、名言上下文与事件时间线片段同样适用。按时间升序,同一本地日期内相邻消息间隔不超过 5 分钟(默认 300 秒)归入同一 `.time-group`;间隔超过阈值或跨本地日期就开新组。每组只在组首显示一个本地 `YYYY-MM-DD HH:mm`,组内不再显示时间、`message_id` 或派生 ID;非连续片段各自独立调用,只标开始时间。原始数据与 JSON 仍保留每条消息的完整时间与 `message_id`,只在渲染层分组。详见 [presentation_guide.md](presentation_guide.md) 第 2 节。
 
 ```python
 def merge_time_display(messages, gap_seconds=300):
-    """将连续消息按时间窗口分组，返回 [(datetime_str, [msgs]), ...]。
-    gap_seconds: 超过此秒数则开始新分组（默认 5 分钟）。
+    """返回 [(本地时间标签, [msgs]), ...];只对一个连续片段调用。
+    同一 report 时区本地日期内,相邻间隔 <= gap_seconds 才同组;
+    跨本地日期或超过阈值都开新组。gap_seconds 默认 300(5 分钟),
+    可按数据调整并在方法中说明。
     """
     if not messages:
         return []
@@ -952,9 +961,12 @@ def merge_time_display(messages, gap_seconds=300):
     for i in range(1, len(messages)):
         prev_ts = parse_timestamp(messages[i - 1])
         curr_ts = parse_timestamp(messages[i])
-        if prev_ts and curr_ts and (curr_ts - prev_ts).total_seconds() > gap_seconds:
-            groups.append(current_group)
-            current_group = []
+        if prev_ts and curr_ts:
+            new_day = curr_ts.date() != prev_ts.date()
+            too_long = (curr_ts - prev_ts).total_seconds() > gap_seconds
+            if new_day or too_long:
+                groups.append(current_group)
+                current_group = []
         current_group.append(messages[i])
     if current_group:
         groups.append(current_group)
@@ -985,13 +997,40 @@ def merge_time_display(messages, gap_seconds=300):
 ```
 
 **要点：**
-- 原始数据不修改,仅渲染层合并
-- 分组阈值可调(默认 5 分钟)
-- Markdown 报告中同样适用此分组逻辑
+- 原始数据不修改,仅渲染层合并;JSON 保留完整时间与 message_id
+- 同本地日期且间隔 <= 5 分钟(默认 300 秒)才同组;跨本地日期必开新组;阈值可调并在方法中说明
+- 每组只显示一个本地 `YYYY-MM-DD HH:mm`(通常无秒与时区);组内不重复时间或 ID
+- Markdown 报告、长页、名言、事件片段与名片代表片段同规则;非连续片段各自独立,只标开始时间
+
+**所有片段的统一渲染。** 对每个连续片段单独调用 `merge_time_display`,再用同一个 `.time-group` 渲染;不要在 `.msg` 内输出时间、`message_id` 或 `[derived:...]`。以下模板可供报告引文、人物名片代表片段、名言上下文与事件时间线片段共用(动态文本先按既有约定转义):
+
+```python
+def render_time_groups(groups, render_body):
+    """groups 来自 merge_time_display; render_body(m) 返回已转义的发言人+正文 HTML。"""
+    parts = ['<div class="quote-fragment">']
+    for time_str, msgs in groups:
+        parts.append('<div class="time-group">')
+        if time_str == "时间未知":
+            parts.append('<span class="time-header">时间未知</span>')
+        else:
+            first_ts = next((parse_timestamp(m) for m in msgs if parse_timestamp(m)), None)
+            dt = first_ts.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            parts.append(f'<time class="time-header" datetime="{dt}">{html.escape(time_str)}</time>')
+        for m in msgs:
+            parts.append(render_body(m))   # 形如 <div class="msg" data-message-id="...">...</div>
+        parts.append('</div>')
+    parts.append('</div>')
+    return "\n".join(parts)
+
+def render_quote_fragment(messages, gap_seconds=300):
+    return render_time_groups(merge_time_display(messages, gap_seconds), render_msg_body)
+```
+
+`render_msg_body` 只输出发言人别名与转义后的正文;`data-message-id` 只能是不显示的回查属性,`aria-label`/`title` 也不得写 ID。名言页的单条原话用 `blockquote` 加发言人别名,时间只在需要时给日期或到分钟,仍不显示 `message_id`、`quote_id` 或秒级时间;若附连续语境片段,同样调用 `merge_time_display` 与 `.time-group`。每个 `<time>`(包括 `.time-header`)都必须带含时区的 `datetime`;可见时间用 `report_timezone` 的本地值,组标题日期必须等于组内每条消息按同一时区换算后的本地日期;不得按 UTC 日期分组,也不得只输出无 `datetime` 的裸时间。
 
 ### 3.16 完整聊天记录长页
 
-生成完整聊天记录的单页 HTML(`html/.whole/chat.html`),用于浏览全部原始消息。
+生成完整聊天记录的单页 HTML(`html/.whole/chat.html`),用于浏览全部原始消息。3.15 的 `merge_time_display` 与 `render_time_groups` 在本页先落地,但同样用于报告引文、事件时间线片段、人物名片代表片段、名言上下文与敏感上下文;本节的 `generate_whole_page` 只处理长页特有的媒体链接与敏感 details,不要在这些玩法页另写逐条带时间或 `message_id` 的模板。
 
 **结构：**
 
@@ -1009,8 +1048,12 @@ def generate_whole_page(messages, footer="", asset_prefix="."):
     body_parts = []
     for time_str, msgs in groups:
         body_parts.append(f'<div class="time-group">')
-        header_tag = 'span' if time_str == '时间未知' else 'time'
-        body_parts.append(f'  <{header_tag} class="time-header">{html.escape(time_str)}</{header_tag}>')
+        if time_str == "时间未知":
+            body_parts.append('  <span class="time-header">时间未知</span>')
+        else:
+            first_ts = next((parse_timestamp(m) for m in msgs if parse_timestamp(m)), None)
+            dt = first_ts.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            body_parts.append(f'  <time class="time-header" datetime="{dt}">{html.escape(time_str)}</time>')
         for m in msgs:
             sender = sender_of(m)
             content = m["text"]
@@ -1052,7 +1095,7 @@ def format_msg(sender, content, kind, media):
 **要点：**
 - 媒体用 `<a>` 链接而非 `<img>` 内嵌,避免页面过大
 - 敏感内容用 `<details>` 折叠,与 `.full/` 同逻辑
-- 使用时间合并显示(3.15 节),减少时间戳噪音
+- 使用时间合并显示(3.15 节),减少时间戳噪音;所有片段组内不显示时间与 `message_id`
 - 页脚仅使用体系内文本或相对链接,不注入外部链接
 
 **放置位置与入口：**
@@ -1141,6 +1184,51 @@ for root in ("md", "html/.full", "html/.pure"):
 ```
 
 不设任何外部链接白名单;所有 http(s)、`mailto:` 等协议链接均为错误。此样例覆盖常见静态引用,不替代浏览器网络面板与 JS 源码审查: 由脚本拼接的 URL、`<meta http-equiv="refresh">`、SVG `<use>` 与 CSS 变体仍须人工检查。任何内部产物文件名、数据来源标注、跨形式链接、按钮或占位链接均判失败。
+
+### 3.18 全页主题一致性自检
+
+3.17 查的是体系隔离;这里查同一形式内全页是否共用同一个设计源。生成后遍历该形式(包括 `more/`、`.sensitive/`、`.whole/`)全部 `.html`,不要只查入口:
+
+```python
+from hashlib import sha256
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+def digest(asset_path, page_path, form_root):
+    rel = unquote(urlsplit(asset_path).path)
+    target = (page_path.parent / rel).resolve()
+    assert form_root in target.parents and target.is_file(), (page_path, asset_path)
+    return sha256(target.read_bytes()).hexdigest()
+# 用 HTML 解析器取每页 link[rel=stylesheet] 与 script[src] 的实际路径;断言:
+# 1) 每页有且只有本形式的一份主题样式与一份主题脚本,解析后都在该形式根内;
+# 2) 这两个文件的内容哈希在该形式全部页面唯一且一致(相对前缀可不同);
+# 3) 主题脚本在 <head> 且无 defer/async;再逐页扫描 <style>、style 属性与 CSS,
+#    除共享 token 定义外无裸颜色值;页面级规则只允许布局尺寸。
+# 4) 逐页解析全部 href/src(含导航、返回与分类链接),目标都在形式内且存在,0 悬空;
+#    子目录页必须按页深使用 ../.assets/style.css 与 ../index.html 等,不能照抄根页字面路径;
+# 5) 每个 <time> 都有带时区的 datetime;用 report_timezone 的本地日历日核对组标题日期与
+#    组内消息本地日期一致(不得按 UTC 日期);每组首时间只出现一次,组内无逐条时间或 ID;
+# 6) 共享 CSS 覆盖 .msg/.sender/.time-group/.time-header 与页面壳、表格,花括号配平、
+#    无未闭合 @media;完整长页复用同一页面壳;
+# 7) 渲染后的可见文本不含 |--- 或 |:---: 等未渲染 Markdown,h1-h4 与表头不含目录名。
+```
+
+浏览器检查必须用同一浏览器 context 与同源 HTTP 预览(不是 `file://`),可用 Playwright 一类工具;没有浏览器能力时标 unverified。思路如下:
+
+```python
+# 逐页切换该路线真实的主题控件;static 查 data-theme,vitepress 查其等价状态
+for mode in ("light", "dark"):
+    set_theme_via_control(page, mode)
+    sig[path][mode] = page.evaluate("""() => ({
+      theme: document.documentElement.dataset.theme,
+      bg: getComputedStyle(document.body).backgroundColor,
+      fg: getComputedStyle(document.body).color,
+      link: getComputedStyle(document.querySelector('a')).color }""")
+# 断言同模式下的 bg/fg/link 与该形式第一页对应角色一致,两种模式都能切换;
+# 在一页切到暗色后导航到另一页并 reload,主题状态与颜色仍保持暗色。
+```
+
+实际断言应覆盖背景、正文、链接与次要文字的颜色以及根主题状态,并逐页记录结果。`file://` 下跨页保持只作尽力,不作为硬判据;未逐页执行的检查写“未验证”。
 
 ---
 

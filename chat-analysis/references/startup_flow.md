@@ -87,7 +87,7 @@
 - 必答字段未选、超时、中止、无应答方或部分回答: 停在待配置确认,逐项列出待确认字段并等待。
 - 不得以默认、推荐、保守假设、`md` 模式不涉及路线等理由补齐字段。`md` 不询问路线,但仍须完成启动确认、配置字段确认和 Phase 1 授权。
 - 先按预检结果和已确定的用户意图展开分支。用户改选模式或路线而出现新的必答条件字段时,只补问新增字段,继续停在待配置确认;已经明确回答的字段不重问。
-- 可选玩法逐项给出“启用/不启用”的明确选项,不得把空白答复读成不启用。敏感内容大赏不列入默认卡,仅用户主动要求时按其要求记录或追加字段。
+- 可选玩法逐项给出“启用/不启用”的明确选项,不得把空白答复读成不启用。敏感内容大赏不列入默认卡,仅用户主动要求时启用并追加字段;开启后必须追问展示深度 `sensitive_award_detail`(完整内容/分类概览),未选或含糊停在待配置确认并只补问该字段,不得代选;未启用者不问。
 - 配置卡最后一题必须是独立的 Phase 1 授权字段。即使所有配置字段都已回答,没有该授权仍停在待 Phase 1 授权;该授权也不能代替未答的配置字段。
 - 配置、路线、主题、布局或形式发生变更时,须重新取得对应确认;不要在旧确认上继续。
 - 输出模式和路线只决定实现分支,不改变设计、玩法与验收标准。
@@ -111,7 +111,8 @@
 | `person_cards` | 全部 | `启用` 或 `不启用`,独立字段;只用合格人类文本,不依赖图片、头像或 OCR |
 | `chat_poster` | 全部 | `启用` 或 `不启用`,独立字段;同上 |
 | `maxims` | 全部 | `启用` 或 `不启用`,独立字段;同上 |
-| `sensitive_award` | 仅用户主动要求时 | 不在默认卡中主动询问;用户已明确提出时按其要求记录或追加独立字段 |
+| `sensitive_award` | 仅用户主动要求时 | 不列入默认卡,不主动引导;用户已明确提出时记录为已开启并立即追加 `sensitive_award_detail` 字段 |
+| `sensitive_award_detail` | 仅用户主动开启敏感内容大赏时 | `full_details`(完整内容) 或 `categories_only`(分类概览,只分类不给细节);必须由用户明确选择,不得代选、不得默认;未选或含糊时停在待配置确认并只补问此项;未启用大赏者不问 |
 | `html_route` | 仅 html/all | `static` 或 `vitepress`,必须明确选择,不得代选;两条路线等价,详见 [html_output_routes.md](html_output_routes.md) |
 | `theme` | 仅 html/all | `Apple`、`Nord`、`Dracula`、`Gruvbox`、`Solarized`;可建议 `Apple`,须用户选择 |
 | `layout` | 仅 html/all | `Standard`、`Wide`、`Magazine`、`Compact`;可建议 `Standard`,须用户选择 |
@@ -327,6 +328,22 @@ route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_r
 ]
 ```
 
+仅当用户主动要求开启敏感内容大赏时,才追加 `sensitive_award_detail` 字段(用 `ask_user_question` 的 `id` 固定为 `sensitive_award_detail`),询问展示深度;未启用大赏者不得询问。该字段只在用户已主动开启大赏后出现,不得列入默认卡或主动引导;用户未选择或回答含糊时停在待配置确认,只补问该字段,不得代选,也不得把 `categories_only` 当默认。若用户在 Phase 1 完成确认的输出形式中才选择“含敏感内容大赏”,同样只补问该字段并停在待配置确认,未确认前不得默认。可直接套用的提问卡(`questions` 数组):
+
+```json
+[
+  {
+    "id": "sensitive_award_detail",
+    "header": "敏感内容大赏展示深度",
+    "question": "你已主动开启敏感内容大赏。展示深度由你选择: 完整内容(full_details)按所选敏感范围展示敏感原文、链接文本、上下文等真实细节;分类概览(categories_only)只列类别、计数与位置,不展示敏感原文。两者都是合法选择,以你的选择为准。",
+    "options": [
+      {"label": "完整内容(full_details,推荐)", "description": "展示被折叠的敏感原文与真实细节,逐条独立折叠并转义;这是该玩法的默认价值"},
+      {"label": "分类概览(categories_only)", "description": "按你的选择仅展示类别、计数与位置,页面显著标注按用户选择,仅分类概览"}
+    ]
+  }
+]
+```
+
 选择 `使用用户指定昵称` 却未给出昵称,或选择 `真实身份(需明确授权)` 却未给出授权范围时,只补问该字段并继续停在待配置确认。媒体使用范围在预检已确认存在媒体时并入本卡;否则在 Phase 1 规范化后单独补问并记录待确认,不得默认使用。
 
 若原始数据位于根目录,须在配置卡中追加 `data_migration` 独立字段,题干写明具体迁移方案(源路径 → `data/`)。未同意前不得移动或复制数据:
@@ -381,11 +398,13 @@ Phase 1 完成后必须报告数据扫描结果与校验结论,再请求 Phase 1
       {"label": "完整版 + 纯净版(推荐)", "description": ".full/ + .pure/"},
       {"label": "仅纯净版", "description": "只生成 .pure/"},
       {"label": "仅完整版", "description": "只生成 .full/"},
-      {"label": "含敏感内容大赏(仅用户已主动要求时可选)", "description": "完整版 + .sensitive/ + .parts/"}
+      {"label": "含敏感内容大赏(仅用户已主动要求时可选)", "description": "完整版 + .sensitive/ + .parts/;展示深度由用户选择的 sensitive_award_detail 决定"}
     ]
   }
 ]
 ```
+
+若输出形式选择“含敏感内容大赏”而此前未确认 `sensitive_award_detail`,不得按默认继续;停在待配置确认,只补问该字段并等待用户明确选择 `full_details` 或 `categories_only`,未确认前不得进入 Phase 2 或生成 HTML。
 
 若输出模式为 `html`/`all` 而路线仍未明确选定,不得进入 Phase 2 或生成 HTML;停在待配置确认,仅补问路线。路线专属前置约束按 [html_output_routes.md](html_output_routes.md) 确认,不得代选。
 

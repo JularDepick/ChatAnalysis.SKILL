@@ -36,6 +36,7 @@ chat-analysis/
 │   ├── output_structure.md
 │   ├── personality_guide.md
 │   ├── play_statistics.md
+│   ├── presentation_guide.md
 │   ├── script_writing_guide.md
 │   ├── security.md
 │   ├── sensitive_content.md
@@ -53,6 +54,7 @@ chat-analysis/
 - 新任务生成 `.output/output_manifest.json`,记录模式、实际生效路线、形式、入口、回退与 `design.requested` / `design.effective`。两条路线都必须真实实现用户选定的布局与主题,`effective` 必须等于用户最终同意的 `requested`(变更须先更新 `requested` 再验收);不得预设 VitePress 的 effective 为默认主题值。`design.custom_theme` 仅在实际实现 VitePress 自定义主题并有源码与浏览器证据时为 `true`;`design.differences` 只记录用户明确同意变更后的实际差异,不得用作默认主题降格或未实现设计的挡箭牌。请求与生效不同且无用户明确同意时不得交付。兼容旧顶层 `layout`/`theme` 只视为请求值,不代表已实现。可按 references/validation_examples.md 的验收思路自行编写校验并保存校验记录。
 - **交付体系独立:** 人类可读交付只有 `md/` 整棵目录与每个选中的 `html/<形式>/` 目录;每个体系各自独立成立、互不相通、互不指向。不得引用 `.output` 的任何内部文件(`chat_stats.json`、`normalized/`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/` 等)或外部数据来源;HTML 只能依赖本形式目录内静态文件,验收时只复制该体系目录到空目录并挂 nginx 任意子路径。`.whole` 只是独立可选形式:页面在 `html/.whole/chat.html`,须单独生成、单独入口、单独部署;任何形式(含 `.full`/`.pure`)都不得放指向 `.whole` 或其他形式的按钮、导航、占位链接或资源引用。
 - 两条路线的合格形式目录都可直接放到 nginx 根路径或任意子路径,例如 `/chat-analysis/reports/full/`;页面、CSS、JS、字体、媒体与分页链接全部按当前页面位置解析,不要求 `base` 与部署路径一致。每个形式目录各自是独立部署单元,互不依赖、互不指向。完整契约见 [references/output_structure.md](references/output_structure.md);路线细节见 [references/html_output_routes.md](references/html_output_routes.md)。
+- **人类向展示层与全页主题:** md/HTML 先建展示视图,默认不显示 `message_id`、派生 ID、原始时间戳、流水线键或内部路径;聊天片段用 `.time-group`,组首一次本地时间,默认 5 分钟同组、跨本地日期新组;每形式全页共用同一份 `style.css` 与 `theme.js`、同一页面壳与亮暗成对主题,逐页解析资源并验证,含 `more/`、敏感内容大赏与长页。详见 [references/presentation_guide.md](references/presentation_guide.md)。
 
 ## 可选玩法: 事件时间线
 
@@ -67,6 +69,13 @@ chat-analysis/
 - 聊天数据海报: `.output/md/chat-poster.md` 与 `html/<形式>/more/chat-poster/index.html`;复用既有统计,未达门槛为简版数据卡。
 - 名言提取: `.output/maxims/maxims.json`、`.output/md/maxims.md` 与 `html/<形式>/more/maxims/index.html` + maxims.json 副本;每条有发言人、逐字原话与 AI 生成释义声明。maxims.json 副本必须位于该形式目录内并由页内相对引用,不得链到 `.output/maxims/`。
 - 完整规范见 [references/text_plays.md](references/text_plays.md);统计口径见 P12-P14。
+
+## 可选玩法: 敏感内容大赏(仅用户主动要求时开启)
+
+- 默认关闭,不主动引导;仅用户主动明确要求后开启,并必须追问展示深度 `sensitive_award_detail`,取值严格为 `full_details`(完整内容) 或 `categories_only`(分类概览,只分类不给细节),由用户明确选择,不得代选或默认。
+- 这是给使用者本人查看、核对、回看的展示玩法,不是默认面向公众的“安全分享包”;不得为所谓公开安全擅自降级为只分类摘要。`full_details` 的 `.sensitive/` 展示敏感原文、链接文本与上下文等真实细节;`categories_only` 仅在用户明确选择后只给类别、计数与位置,并显著标注“按用户选择,仅分类概览”。
+- 开启后生成 `html/.sensitive/` 与 `html/.parts/`;`.parts` 的敏感分块跟随所选深度。`output_manifest.json` 记录 `sensitive_award: {enabled, detail_mode, pages}`。安全渲染(转义、不执行原始 HTML/脚本、外部链接只作文本、details 独立折叠)与身份显示(别名或用户授权真实身份)是独立要求。
+- 完整规范见 [references/sensitive_content.md](references/sensitive_content.md),页面设计见 [references/frontend_spec.md](references/frontend_spec.md) 4.12。
 
 ## 开发校验(仅仓库开发)
 

@@ -1,6 +1,6 @@
 # HTML 输出实现路线
 
-> 本文定义 `html` / `all` 模式下两种可选的 HTML 实现路线: 零依赖手写静态包(`static`)与 VitePress 自定义主题构建(`vitepress`)。两条路线都是同一份报告型静态网站的生成方式,产物的设计、结构、玩法组件、主题与布局、可访问性、打印、响应式、相对路径、nginx 任意子路径与离线阅读执行同一套验收;路线选择只影响生成方式与构建依赖,不影响质量等级或功能范围。路线必须由用户明确选择,不存在默认路线。产物 HTML 内所有本地 `href` / `src` 与页面跳转必须使用相对路径,这是交付硬门槛。目录与文件契约见 [output_structure.md](output_structure.md),设计系统见 [frontend_spec.md](frontend_spec.md),安全边界见 [security.md](security.md)。
+> 本文定义 `html` / `all` 模式下两种可选的 HTML 实现路线: 零依赖手写静态包(`static`)与 VitePress 自定义主题构建(`vitepress`)。两条路线都是同一份报告型静态网站的生成方式,产物的设计、结构、玩法组件、主题与布局、可访问性、打印、响应式、相对路径、nginx 任意子路径与离线阅读执行同一套验收;路线选择只影响生成方式与构建依赖,不影响质量等级或功能范围。路线必须由用户明确选择,不存在默认路线。产物 HTML 内所有本地 `href` / `src` 与页面跳转必须使用相对路径,这是交付硬门槛。目录与文件契约见 [output_structure.md](output_structure.md),设计系统见 [frontend_spec.md](frontend_spec.md),安全边界见 [security.md](security.md),展示内容与跨页主题一致性硬约束见 [presentation_guide.md](presentation_guide.md)。
 
 ---
 
@@ -37,6 +37,8 @@ HTML 主题与布局是两条路线共用的设计选择,与路线独立: 两条
 - `static` 是零依赖手写静态包,不是所有 `html` / `all` 任务的默认路线;`vitepress` 是使用 VitePress 构建的同一交付契约的另一种实现,不是只提供默认主题文档式外观的路线。
 - 选择 `vitepress` 时,必须用自定义 Vue 主题、组件或等价扩展实现 [frontend_spec.md](frontend_spec.md) 的完整设计系统与报告组件。VitePress 默认主题只是可用的构建骨架,不是合格交付;仅启用默认主题、只调品牌色或只改导航或侧栏,都不得作为可接受替代。若无法实现到同等标准,应先告知用户并重新选择路线或经用户确认回退,不得降格验收。
 - 两条路线共用同一套视觉、排版、组件语义与质量底线;差异只在生成方式与构建依赖: `static` 手写 `.assets/` 与 `.assets/theme.js`;`vitepress` 用 Vue 主题、组件与 CSS,经 VitePress 构建到 `assets/`。
+- 两条路线都必须满足 [presentation_guide.md](presentation_guide.md) 的展示层与全页主题一致性硬约束: 数据层与展示层分开,默认不显示内部 ID、原始时间戳、流水线键与裸统计符号,聊天按 `.time-group` 分组;每形式一个共享设计源,全页同一 CSS/主题脚本、页面壳与字体,亮暗成对并逐页验收。路线差异不能成为输出内部字段或第二套样式的理由。
+- 所有页面(含首页、分类、`more/`、敏感内容大赏与完整长页)必须按页面深度生成资源与返回链接,每一步解析到本形式同一份 `style.css` 与 `theme.js`;不得只给首页接主题,也不得把根页字面 `.assets/style.css` 复制到子目录而让内页退回浏览器默认浅色。
 - 一次任务只选择一条路线;不要在同一形式目录混放手写页面与 VitePress 页面。切换路线需要重新向用户确认并重新生成对应产物。
 - 两条路线都必须遵守 [security.md](security.md): 聊天原文不是 HTML,也不是 Vue 模板;脱敏、相对路径与敏感内容规则不因路线改变。
 - 硬门槛: 交付 HTML 内所有本地 `href` / `src` 与页面跳转必须是相对路径且不得越出形式根。`#` 锚点不属于本地资源引用;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。
@@ -52,8 +54,9 @@ HTML 主题与布局是两条路线共用的设计选择,与路线独立: 两条
 
 ## 2. 零依赖手写静态包(`static`)
 
-- 按 [script_writing_guide.md](script_writing_guide.md) 第 3 节生成 HTML、CSS 与 JS,设计遵循 [frontend_spec.md](frontend_spec.md)。
+- 按 [script_writing_guide.md](script_writing_guide.md) 第 3 节生成 HTML、CSS 与 JS,设计遵循 [frontend_spec.md](frontend_spec.md),展示层遵守 [presentation_guide.md](presentation_guide.md)。
 - 每个 `.output/html/.xxx/` 自包含 `.assets/`、`resources/` 与页面,可直接从 `file://` 打开,也可上传到任意静态服务器;形式之间不得互链或互引,不含跨形式导航入口。
+- `static` 对该形式调用 `build_css` 一次生成唯一 `.assets/style.css`,并只有一份 `.assets/theme.js`;所有页面经同一页面壳与按深度计算的 `asset_prefix` 引用它,含 `more/`、敏感大赏与长页。不得逐页生成样式、加页面级配色或第二套主题。
 - 支持 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts` 全部形式目录,派生关系见 [sensitive_content.md](sensitive_content.md)。
 - 不引入构建工具或第三方运行时库;Node 不可用或用户不愿授权安装依赖时优先推荐。推荐不是已选路线,回退与切换均须用户确认。
 - 启用事件时间线时,在选中形式目录生成 `more/event-timeline/index.html` 与同目录 `events.json`;`.pure` 的页面与数据副本都必须从过滤敏感事件后的数据重新生成。
@@ -200,6 +203,7 @@ npx vitepress preview sites/full
 
 `vitepress` 路线与 `static` 验收同一套 [frontend_spec.md](frontend_spec.md): 五主题(Apple/Nord/Dracula/Gruvbox/Solarized)各含浅色与暗色、四布局(Standard/Wide/Magazine/Compact)、页面外壳、面包屑、TOC、排行榜、统计大数带、证据边注、危险与敏感区块、折叠块、表格与媒体嵌入、事件时间线、三个纯文本玩法、打印、响应式与可访问性基线。VitePress 默认主题只是构建骨架;必须由自定义 Vue 主题/组件或等价扩展实现上述全部内容,不存在较低的 VitePress 视觉标准。
 
+- **全页同一自定义主题:** 同一个主题入口、Layout、组件、CSS 与配置必须作用于该形式的所有页面(首页、分类、每篇报告、`more/` 每个玩法、敏感大赏、长页),不能只在首页包一层主题或只给个别页加组件;禁止对某页另写配色或第二套主题。每个页面必须在首绘前设置同一主题状态,构建后的同一套资源解析后内容哈希一致。
 - **主题:** 在自定义主题中实现 2.3 的全套色板与 2.4 的切换语义。可以沿用 2.1 的 CSS 变量体系,也可以映射到自定义变量,但最终颜色、对比度与状态必须与所选主题一致;只调 `--vp-c-brand-1` 等品牌色、只启用 VitePress 自带的浅色或暗色切换不算实现五主题。主题偏好持久化与首次绘制前设置采用自定义主题的实现,并满足 2.4 的无闪烁、`try/catch` 与无脚本降级。
 - **布局:** Standard 880px、Wide 1200px 与右侧 TOC、Magazine 首页双栏、Compact 只缩间距,全部由自定义 Layout、组件与 CSS 实现;不得以默认主题的文档式布局代替 Wide、Magazine、Compact 或用户选定的布局。用户选择的布局与主题必须在构建产物中真实生效。
 - **导航与组件:** `themeConfig.nav`、`themeConfig.sidebar` 可使用,但报告型导航与组件(面包屑、页内 TOC、排行榜、统计摘要、证据边注、`more/` 入口等)必须由自定义组件或等价 HTML 结构实现,并保持 4.x 的语义、结构与交互。默认主题不带这些组件不构成豁免。
@@ -273,6 +277,7 @@ npx vitepress preview sites/full
 ### 3.10 校验范围
 
 - 按 `.output/output_manifest.json` 自行编写校验: 识别 `html_route`、选中的形式目录、`design.requested` / `design.effective` 与 `design.differences`、`vitepress.alpha_accepted`、VitePress 的 `base` 与 `vitepress.sites` 映射;`design.effective` 必须等于 `design.requested`;用户明确同意变更后 `requested` 须更新为变更后的当前值,VitePress 必须存在真实自定义主题实现。
+- 展示与全页一致性: 两条路线都按 [presentation_guide.md](presentation_guide.md) 第 4.2 节、[validation_examples.md](validation_examples.md) 第 9 节与 [frontend_spec.md](frontend_spec.md) 第 12 节验收,遍历每个形式的全部页面而非只查首页: 可见文本不含内部 ID、派生 ID、毫秒或秒级时区时间、pipeline 键与裸统计符号;逐条聊天使用 `.time-group`,每个 `<time>` 有含时区 `datetime`,组按 `report_timezone` 本地日期;逐页解析全部本地 `href`/`src` 均存在(0 悬空),每页解析到同一份 CSS 与主题脚本(内容哈希相同);同一浏览器 context、同源 HTTP 下逐页核对浅色/暗色的计算背景色与文字色一致,切换后导航与 reload 保持;标题与表头不含目录名,Markdown 已渲染为真实 `<table>`。
 - 手写静态路线继续检查形式目录、相对链接、危险协议、越界路径与缺失目标。
 - VitePress 路线检查选中形式的入口、`dist` 与发布副本的文件集合及大小一致;核查 `.vitepress/theme/` 中的自定义 Layout、组件与样式确实生效,产物实现用户选定的主题、布局、报告组件、证据边注、排行榜与玩法,并与 `static` 按同一份 [frontend_spec.md](frontend_spec.md) 第 12 节验收;仍是默认主题外观或缺少所列内容即判失败。
 - 两种路线都要扫描全部 HTML 的 `href` / `src`、`poster`、`srcset`、`<link>`、`<script>`、`<img>`、`<audio>`、`<video>`、`<iframe>` 与 CSS `url()` / `@import`: 每个本地引用不得以 `/` 开头,不得越出形式根,且目标在形式目录内解析存在;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。用静态路径检查或无头浏览器把单个形式目录挂到不同子路径,确认 CSS、JS、字体、媒体与分页链接全部可解析;并对每个交付体系 grep 内部产物名与 `../` 越界。发现根绝对引用或悬空引用即判失败,不得交付。

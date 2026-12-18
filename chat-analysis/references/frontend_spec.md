@@ -2,7 +2,7 @@
 
 > 本文档定义 HTML 输出的完整设计系统。Agent 在 Phase 3 渲染时参照本规范生成 CSS 和页面结构。
 > 与 `SKILL.md`(流程定义)、`script_writing_guide.md`(脚本模式)配合使用。
-> 本文是视觉、排版与可访问性要求的唯一事实源;`script_writing_guide.md` 第 3 节只保留脚本流程与模板,不重复视觉数值。本文设计系统同时适用于 `static` 与 `vitepress`: 两条路线交付同一套报告型静态网站,写作与验收处处等价;两者的源文件与构建方式见 [html_output_routes.md](html_output_routes.md)。
+> 本文是视觉、排版与可访问性要求的唯一事实源;`script_writing_guide.md` 第 3 节只保留脚本流程与模板,不重复视觉数值。本文设计系统同时适用于 `static` 与 `vitepress`: 两条路线交付同一套报告型静态网站,写作与验收处处等价;两者的源文件与构建方式见 [html_output_routes.md](html_output_routes.md)。人类向展示内容、聊天式时间分组与跨页亮暗一致性硬约束见 [presentation_guide.md](presentation_guide.md),本文只补充其视觉与组件要求。
 
 ---
 
@@ -37,7 +37,7 @@
 本节设计系统同时适用于 **`static` 与 `vitepress` 两条路线**,是同一份报告型静态网站的同一套验收标准: 五套主题色板、四套布局、排行榜、统计大数带、证据边注、全部玩法组件、可访问性、打印、响应式、离线阅读与相对路径对两条路线同样成立。`vitepress` 必须用自定义 Vue 主题、组件或等价扩展实现本节全部内容;VitePress 默认主题只是可用的构建骨架,仅启用它、只调品牌色或只改导航与侧栏都不是合格交付。若无法实现到同等标准,应告知用户并重新选择路线或经用户确认回退,不得降格验收。两条路线的源布局、构建、`base` 与实现映射见 [html_output_routes.md](html_output_routes.md);安全、可访问性与脱敏要求为两条路线共用。
 
 - **技术栈：** `static` 为纯 HTML + CSS + JS,运行时零外部依赖(无框架、无 CDN、无字体服务);`vitepress` 在构建期使用 Node.js、VitePress 与自定义 Vue 主题/组件,产物同样是预渲染静态文件,不得引入外部运行时服务。
-- **交付体系独立：** 本设计系统产出的是独立静态体系: 每个选中的 `.xxx/` 形式目录各自是一个可单独部署的站点,页面、CSS、JS、字体、图片、音频、视频、数据文件与下载项都在该形式目录内;所有数据、数字、引文与文字等价表都必须在同一体系内取得或渲染。不同形式之间不得互链、互引或共享资源;`.whole` 同样是独立体系,不设跨形式入口或反向链接。不得在页面、数据文件或页脚标注外部数据来源或内部产物路径(如 `.output/chat_stats.json`、`normalized.jsonl`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`);指标需写清定义、分子、分母、样本量与门槛,证据用 `message_id`、时间、别名与逐字引文。
+- **交付体系独立：** 本设计系统产出的是独立静态体系: 每个选中的 `.xxx/` 形式目录各自是一个可单独部署的站点,页面、CSS、JS、字体、图片、音频、视频、数据文件与下载项都在该形式目录内;所有数据、数字、引文与文字等价表都必须在同一体系内取得或渲染。不同形式之间不得互链、互引或共享资源;`.whole` 同样是独立体系,不设跨形式入口或反向链接。不得在页面、数据文件或页脚标注外部数据来源或内部产物路径(如 `.output/chat_stats.json`、`normalized.jsonl`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`);指标需写清定义、分子、分母、样本量与门槛,证据用发言人别名、时间与逐字引文;`message_id` 等内部 ID 只可作非可视回查属性,不得进入可见文字,按 [presentation_guide.md](presentation_guide.md) 展示。
 - **无外部资源：** 仅使用本形式目录内的相对资源。无 CDN、无在线字体、无 `@import`、无第三方脚本、无外部数据请求;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接也不得作为数据来源。`href`、`src`、`srcset`、`poster`、`<link>`、`<script>`、`<img>`、`<audio>`、`<video>`、`<iframe>` 与 CSS `url()` 等均不得以外部 URL 或体系外路径为运行依赖。
 - **相对路径硬门槛:** 两条路线产出的 HTML 内所有本地 `href` / `src` 与页面链接必须使用相对路径,目标是脱离构建路径与部署路径后仍可解析,且不得以 `../` 越出形式根。禁止根绝对路径、`file://` 协议、盘符、UNC 与硬编码域名;VitePress 优先用 `base: './'`,根绝对产物必须重建或后处理,不得交付。`#` 锚点不属于本地资源引用。
 - **浏览器存储：** 允许使用 `localStorage` 持久化用户偏好(主题切换)。`static` 使用 `theme` 键;`vitepress` 自定义主题使用自身状态与存储键(可为 `vitepress-theme-appearance` 或自定义键),但两者都须实现同一主题切换语义、首次绘制前避免明暗闪烁,并对存储读写做 `try/catch`。
@@ -416,9 +416,20 @@ SOLARIZED_DARK = {
 **语义与降级：**
 
 - 本规范采用**动作名**方案:按钮的可见文字与 `aria-label` 一起描述“点下去会发生什么”(“暗色”/“浅色”与“切换为暗色主题”/“切换为浅色主题”),不设置 `aria-pressed`。若改用固定名称的开关,则不要改可见文字,并用 `aria-pressed` 表示暗色是否启用;两种方案不能混用。
-- `localStorage` 读写必须用 `try/catch`;无已保存偏好时读取 `prefers-color-scheme`。同一站点源下尽量保持选择;以 `file://` 打开时各页面的 `localStorage` 可能彼此隔离,跨页持久化只能尽力而为,不得写成必然。存储不可用时页面仍应可读。
+- `localStorage` 读写必须用 `try/catch`;无已保存偏好时读取 `prefers-color-scheme`。同一形式所有页面读写同一存储键;同源 HTTP 的同一浏览器上下文下切换后必须跨页与刷新保持;以 `file://` 打开时各页面的 `localStorage` 可能彼此隔离,跨页持久化只能尽力而为,不得写成必然。全页一致性硬约束见 2.5。存储不可用时页面仍应可读。
 - 每页主题初始化都要在首次绘制前设置主题状态与 `color-scheme`(`static` 用 `data-theme`,`vitepress` 用等价状态属性),避免明暗闪烁。没有 JavaScript 时保持默认浅色可读。
 - 脚本在主题切换之外,负责 `beforeprint` 时展开关闭的 `<details>` 并在 `afterprint` 后恢复(见 10 节);`vitepress` 自定义主题须实现同样的打印展开与恢复。
+
+### 2.5 全站主题与亮暗一致性(硬约束)
+
+本节是全形式、全页面的硬约束,不只要求单个页面能切换;与 [presentation_guide.md](presentation_guide.md) 第 3 节同时成立。首页、分类索引、全部报告、`more/` 的每个玩法、`.sensitive/`、`.whole/` 长页与任何分块页都不得例外。
+
+- **每形式一个共享设计源。** `static` 由同一 token 源调用 `build_css` 一次,生成唯一 `.assets/style.css` 与唯一 `.assets/theme.js`;该形式所有页面共用同一页面壳、组件样式、字体栈与布局,不得逐页生成不同样式。禁止页面级额外配色、内联 style 颜色、第二份 CSS、逐页 token 覆写或第二套主题。`vitepress` 只有一个自定义 Vue 主题源(主题入口、Layout、组件与 CSS),所有页面共用同一配置与组件;不能只给首页或个别报告页实现,不得退回默认主题。硬编码颜色只允许出现在共享主题 token 字典内。
+- **首绘前统一初始化。** 每页在 `<head>` 中同步加载同一主题脚本(不写 `defer`/`async`),首次绘制前设置同一主题状态与 `color-scheme`;`static` 用根元素 `data-theme`,`vitepress` 用自定义主题的等价状态。每页所选主题的亮暗 token 必须完整成对,不得只有 `:root` 浅色而漏掉暗色;`more/` 玩法页、敏感内容大赏与长页也不能例外。
+- **同一键、跨页保持。** 同一形式所有页面读写同一 `localStorage` 键(`static` 为 `theme`)。同源 HTTP 的同一浏览器上下文中,任一页切换后导航到同形式其他页与刷新都必须保持;`file://` 下的跨页保持只能尽力,不得声称必然。无脚本时默认浅色且正文、表格、导航可读。
+- **逐页路径按深度计算。** 资源与返回链接必须从当前页面位置解析: 形式根页用 `.assets/style.css`、`.assets/theme.js` 与 `index.html`,一级子目录用 `../.assets/style.css`、`../.assets/theme.js` 与 `../index.html`,其余按深度类推;用统一 helper 生成,不得把根页字面路径照抄到子目录。逐页解析全部本地 `href`/`src`,目标都必须在形式内存在,0 条悬空;子页加载不到共享 CSS 会退回浏览器默认浅色,这是跨页风格漂移的常见原因。
+- **共享 CSS 覆盖全部壳与消息组件。** `.time-group`、`.time-header`、`.msg`、`.sender`、`header`、面包屑、表格与页脚都有可见选择器;完整长页也走同一页面壳和共享样式,不得只剩裸 `.msg` 流。共享 CSS 花括号配平、无未闭合 `@media`,打印用完整 token 覆盖。
+- **全页验收。** 对每个形式遍历全部 HTML 页面: 每页的样式与主题脚本解析到同一份文件(内容哈希相同;相对路径前缀可随深度不同),无页面级硬编码色;同一浏览器上下文、同源 HTTP 下逐页以实际加载后的计算样式核对浅色与暗色的背景色、正文色、链接色一致(根页暗色而内页浏览器默认浅色即失败);任一页切换后导航与 reload 仍保持。不得只检查首页或抽样页就写全站通过,未测项写“未验证”;清单见第 12 节与 [validation_examples.md](validation_examples.md) 第 9 节。
 
 ---
 
@@ -734,7 +745,9 @@ summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 
 上面的通用 `summary` 规则适用于全站所有 `<details>`(含 `.toc-mobile`、事件时间线片段与敏感内容 details),不只此类折叠块;不要在其他规则中把 `min-height` 或上下 padding 清掉。
 
-### 4.6 时间分组(聊天记录长页)
+### 4.6 时间分组(所有聊天片段)
+
+**所有逐条聊天统一使用 `.time-group`。** 不只长页: 报告中的连续引文、事件时间线片段、人物名片代表片段、名言上下文、敏感原文上下文都用同一结构。按时间升序,同一本地日期内相邻消息间隔不超过 5 分钟(默认 300 秒,可按数据调整并说明)归入同一组;超过阈值或跨本地日期开新组。每组只在组首显示一个本地 `YYYY-MM-DD HH:mm`,组内每条只显示发送者别名与正文,不再显示时间、`message_id` 或派生 ID。非连续片段各自独立,只标开始时间;时间分布、事件起止等分析所需时间保留合理粒度。详见 [presentation_guide.md](presentation_guide.md) 第 2 节。
 
 ```html
 <div class="time-group">
@@ -758,6 +771,8 @@ summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 .msg .card { color: var(--text-muted); font-style: italic; }
 ```
 
+渲染时不要给每条 `.msg` 再包裹 `<time>` 或加可见 ID;需要回查时只在容器上放非可视 `data-message-id`。每个 `<time>`(含 `.time-header`)都必须带含时区的 `datetime`(UTC ISO 或带偏移 ISO),可见文字只写本地 `YYYY-MM-DD HH:mm`。分组按 `report_timezone` 的本地日历日计算,不得按 UTC 日期;组标题日期必须等于组内每条消息的本地日期,全页共用同一时间格式化器。引用表不加 `message_id` 列,组内不重复时间。
+
 ### 4.7 不跨体系提供入口
 
 每个形式目录各自是独立静态体系,互不相通、互不指向。任何形式页面(包括 `.full`/`.pure`)都不得放置指向 `.whole` 或其他形式的按钮、导航、占位链接、iframe 或资源引用,也不得输出“查看完整聊天记录”入口;`.whole` 也不得反向链接其他形式。用户要完整长页时按需生成 `.whole/` 作为独立可选形式,单独部署、使用它自身的入口;不得为提供跨形式入口自行生成 `.whole`。
@@ -770,9 +785,9 @@ summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 
 **事件轴(多段区间)**: 每个事件一个 `<article>`,内部 `<ol class="event-intervals">` 列出各 interval 的起止、与上一段间隔、消息数与片段链接;多段条必须有文字列表等价物,不得只用颜色区分。
 
-**完整片段**: 放在 `<details>` 或可见 `<pre>` 中,保留原始换行与全部文本,不得截断;每条消息显示 message_id、本地时间与发送者别名。片段必须 HTML 转义,不得作为原始 HTML 注入。
+**完整片段**: 放在 `<details>` 或可见 `<pre>` 中,保留原始换行与全部文本,不得截断;按 4.6 的 `.time-group` 聊天式分组,组首只显示一个本地时间,组内每条只显示发送者别名与原文,不显示 `message_id` 或派生 ID。数据契约中的 `message_id`、`timestamp_*` 字段仍保留在 `events.json` 与内部记录;页面回查属性和锚点可保留但不可见。片段必须 HTML 转义,不得作为原始 HTML 注入。
 
-**可访问性**: 时间用 `<time datetime="UTC ISO">` 并附本地可读文本;折叠摘要说明条数与时间段;打印时展开 details;重叠/空档信息不得只靠图形。
+**可访问性**: 时间用 `<time datetime="UTC ISO">` 并附本地可读文本;事件起止保留到分钟或日期即可,不显示毫秒;逐条消息不重复时间或 ID。折叠摘要说明条数与时间段;打印时展开 details;重叠/空档信息不得只靠图形。
 
 **敏感内容**: 沿用 4.3 与 4.4 的警告块;`.pure` 不生成敏感事件节点或数据副本。
 
@@ -782,9 +797,9 @@ summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 
 仅当用户启用对应玩法时生成: `more/person-cards/index.html`、`more/chat-poster/index.html`、`more/maxims/index.html`。三个页面均为静态、非交互输出,沿用既有主题、面包屑与安全渲染规则;完整口径见 [text_plays.md](text_plays.md)。
 
-- **人物名片**: 每张名片对应一个被选中生成的发送者(默认全体合格人类发送者;用户指定焦点或范围时按指定范围生成),使用 `<article class="person-card">`,顶部首先原样显示 [text_plays.md](text_plays.md) 2.1 的完整规范声明,不得省略或改写。区块为参与概况、语言表达、口头禅候选、交流方式、话题参与、代表片段、边界与缺口。不得使用头像、照片、贴图或外部图片;文本与表格为主。
+- **人物名片**: 每张名片对应一个被选中生成的发送者(默认全体合格人类发送者;用户指定焦点或范围时按指定范围生成),使用 `<article class="person-card">`,顶部首先原样显示 [text_plays.md](text_plays.md) 2.1 的完整规范声明,不得省略或改写。区块为参与概况、语言表达、口头禅候选、交流方式、话题参与、代表片段、边界与缺口。代表片段按 4.6 的 `.time-group` 聊天式呈现,组内不显示时间或 ID;不得使用头像、照片、贴图或外部图片;文本与表格为主。
 - **聊天数据海报**: 一张可打印的静态信息页,采用总览数字卡、表格、CSS 柱状或 SVG 热力矩阵;每个图形必须有文字等价的表格或列表;颜色不是唯一区分;不新增玩法交互控件(按钮、输入框、滑块、投票等);既有主题切换按钮与 theme.js 除外;不依赖 JS 展示核心数据。
-- **名言提取**: 每条名言一个 `<article>`,依次呈现原话(逐字,`<blockquote>` 或 `<pre>`)、发言人别名、时间、message_id、语境、“AI 生成释义”独立块、确定性与边界。原话与释义必须视觉上明确分开;释义块要带可见的“AI 生成”标签与规范声明,不得伪装成原意。
+- **名言提取**: 每条名言一个 `<article>`,依次呈现原话(逐字,`<blockquote>` 或 `<pre>`)、发言人别名、按需的人类可读时间(日期或到分钟,不显示秒级时间与时区后缀)、语境、“AI 生成释义”独立块、确定性与边界。页面不显示 `message_id`、`quote_id` 等内部 ID;`message_id`、`quote_id`、`time_local` 等数据字段仍保留在 JSON 与内部记录以便回查。原话与释义必须视觉上明确分开;释义块要带可见的“AI 生成”标签与规范声明,不得伪装成原意。
 - 三个页面均只用文本字段,不嵌入媒体资源;禁用 `v-html` 与原始聊天 HTML;动态值必须转义。打印时保持可读。首页入口仅启用时出现,指向对应相对路径。
 - **数据副本**: 名言页的 `maxims.json` 副本必须位于同目录 `more/maxims/` 并由页内相对引用;三个页面不得引用内部产物或外部数据源。
 
@@ -831,6 +846,14 @@ summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 ```
 
 无法稳定产出 `.dossier-section` 包裹层时,宁可在 H2 前放普通小段说明或省略边注,不要用绝对定位或伪元素伪造。
+
+### 4.12 敏感内容大赏
+
+仅在用户主动要求开启敏感内容大赏时生成 `html/.sensitive/` 与 `html/.parts/`。展示深度由启动字段 `sensitive_award_detail` 决定,页面与 `output_manifest.json` 的 `sensitive_award.detail_mode` 必须等于用户明确选择;两模式不得混淆,也不得默认只分类。这是给使用者本人查看、核对、回看的展示玩法,不是默认公开的“安全分享包”。沿用既有主题、布局、面包屑、响应式与安全渲染规范,不增加外部依赖、CDN、在线字体或外链按钮。
+
+- **`full_details`(完整内容):** `.sensitive/` 按用户所选敏感范围逐条展示实际敏感原文、链接文本、上下文等真实细节(内部 ID 只可存 data-* 等非可视属性),不得用类别、数量或 AI 概括替代原文,也不做内容去细节式脱敏。每条敏感内容使用独立 `<details class="sensitive-block" data-sensitive="true">` 与可见 `summary` 警告(危险块样式见 4.3);原文必须 HTML 转义,不执行原始 HTML/脚本,外部链接只显示为文本、不渲染为可点击的 `<a>`。回链只用本形式目录内相对链接或裸 `#id`,不指向其他形式或 `.output` 内部文件。身份显示仍按 `display_identity`(默认别名或用户授权的真实身份),与内容深度是两个独立维度。`.parts/` 的敏感分块同样含原文细节。
+- **`categories_only`(分类概览):** 仅在用户明确选择后生成,只列类别、计数、位置等索引,不展示敏感原文细节;页面显著位置标注“按用户选择,仅分类概览”。`.parts/` 的敏感分块同样不含敏感原文。不得把只分类写成默认或“合规要求”。
+- **共同要求:** 敏感块逐条独立折叠,不联动;警告文字是真实文本节点,颜色不是唯一线索;不得把 `<details>` 当作保密机制。首页入口仅在启用时出现,指向本形式的相对路径。
 
 ---
 
@@ -1068,6 +1091,8 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 
 多个页面生成时,把 `style.css` 与 `theme.js` 复制到每个选中的形式目录各自的 `.assets/` 下;不要把资源跨形式目录硬链接或使用绝对路径。
 
+资源 URL 必须由页面深度计算(统一 helper 或 `asset_prefix`),不得把根页的字面路径复制到每个页面。子目录页照抄根页的 `.assets/style.css` 或 `index.html` 时,目标会解析到不存在的子目录资源,该页退回浏览器默认浅色并出现悬空引用;必须逐页解析全部 `href`/`src`,0 条悬空。返回首页与分类索引的相对链接同理。共享 `style.css` 还必须包含 `.msg`、`.sender`、`.time-group`、`.time-header` 及页面壳、表格等选择器,完整长页也复用同一页面壳;不得只给根页样式而长页缺选择器。
+
 `vitepress` 路线的组件与样式源码位于 `.output/vitepress/sites/<name>/.vitepress/theme/`,包含自定义主题入口、Layout、报告组件与 CSS;构建后发布到 `.output/html/<形式>/assets/`,可带哈希但引用必须相对。其主题变量、布局、组件样式、打印规则与降级行为必须与上述 `static` 的 `.assets/style.css` 加 `.assets/theme.js` 达成同一套视觉与交互验收,不要求同文件名或同实现方式。
 
 ---
@@ -1168,7 +1193,7 @@ VitePress 路线与 `static` 交付同一份报告型静态网站,完整共用�
 
 ## 12. 交付前 UI 验收清单
 
-逐项自查并记录能否通过;任一必须项不通过,不得把 HTML 标为合格。自动校验与浏览器人工检查分开记录,未检查项写明“未验证”及原因。本清单不替代 [security.md](security.md) 的安全与隐私检查。
+逐项自查并记录能否通过;任一必须项不通过,不得把 HTML 标为合格。自动校验与浏览器人工检查分开记录,未检查项写明“未验证”及原因。本清单不替代 [security.md](security.md) 的安全与隐私检查;人类向展示文本与跨页主题一致性的验收同时按 [presentation_guide.md](presentation_guide.md) 第 4.2 节与 [validation_examples.md](validation_examples.md) 第 9 节执行。
 
 ### 路线、文件与依赖
 
@@ -1210,6 +1235,22 @@ VitePress 路线与 `static` 交付同一份报告型静态网站,完整共用�
 - [ ] `prefers-reduced-motion: reduce` 下过渡与动画关闭,量值条与折叠状态仍以最终样式立即可见。
 - [ ] 浏览器打印预览: 隐藏主题按钮、skip link、面包屑、TOC;为白底深墨(暗色主题也一样);表格与代码不横向裁切,`thead` 跨页重复,行/引文/图表不裂开;页脚仅体系内文本或相对链接,无外部 URL。
 - [ ] 打印前 `details` 被展开,打印后恢复;不依赖 JS 的核心正文与数据在无脚本时仍可读。
+
+### 人类向展示与跨页主题一致性
+
+- [ ] 可见文本、表格列、图注、`summary`、`aria-label`、`title` 与 `alt` 中没有 `message_id`、`event_id`、`interval_id`、`fragment_id`、`quote_id`、`derived:xxxx`、`timestamp_ms`、`timestamp_utc`、`stats_path`、`review_method`、`stratum`、`seed`、`candidate_shortlist` 等内部字段或路径,也没有裸 `N_all`/`N_V`/`N_H`/`N_T`/`N_E`;内部 ID 只在 `data-*` 等非可视属性或锚点中。
+- [ ] 引用表没有 `message_id` 列;数字、列名与统计句为人类语言,首次出现解释口径与分母;统一使用“有效消息 35,255 条(占全部记录 99.35%)”这类写法,不是 `N_T=...` 或键值日志。
+- [ ] 所有逐条聊天(长页、报告引文、事件片段、人物名片代表片段、名言上下文、敏感上下文)按 4.6 的 `.time-group`: 默认 5 分钟阈值,跨本地日期新组;组首只显示一个本地 `YYYY-MM-DD HH:mm`,组内不重复时间或 ID;不连续片段各自只标开始时间;分析必需的时间保留合理粒度。
+- [ ] 逐字引文、原话、AI 生成声明、口径、限制与证据均保留;展示清洗没有改写原文;Markdown 与 HTML 均按 [presentation_guide.md](presentation_guide.md) 第 1、2 节执行。
+- [ ] 同一形式全部 HTML 页(含 `more/` 每个玩法、`.sensitive/`、`.whole/` 与长页)都解析到同一份 `style.css` 与 `theme.js`(内容哈希相同),页面壳、组件、字体与布局一致;无页面级额外配色、内联颜色、硬编码色或第二套主题。
+- [ ] 逐页按页面深度解析全部本地 `href`/`src`,每一条目标都在形式内存在(0 条悬空);子目录页使用 `../.assets/style.css`、`../.assets/theme.js` 与按深度计算的返回链接,未照抄根页字面路径。
+- [ ] 共享 CSS 覆盖 `.time-group`、`.time-header`、`.msg`、`.sender`、页面壳、表格等选择器,花括号配平、无未闭合 `@media`;完整长页也使用同一页面壳而不是裸消息流。
+- [ ] 每个 `<time>` 都有带时区的 `datetime`;日期组按 `report_timezone` 的本地日历日生成且与组内消息本地日期一致,不按 UTC 日期;全形式共用同一时间格式化器。
+- [ ] 页面标题、导航与表头来自人类标签而非目录名(如 `root`、`analyse`);Markdown 表格渲染为真实 `<table>`,渲染后的可见文字没有 `|---`、`|:---:`、管道假表或未展开的 Markdown;`.pure` 与 `.full` 用同一清理规则。
+- [ ] `vitepress` 全页使用同一个自定义 Vue 主题源与 Layout,不是只给首页或个别页实现,也没有逐页第二主题或默认主题外观。
+- [ ] 每页首绘前同步设置同一主题状态并含 `color-scheme`;每页亮暗 token 完整成对,`more/`、敏感大赏、事件时间线与长页都可切换。
+- [ ] 同一浏览器上下文、同源 HTTP 下逐页核对浅色与暗色: 背景色、正文色、链接色等计算值在各页一致;任一页切换后导航到其他页与 reload 仍保持同一主题;同一形式使用同一 `localStorage` 键;无脚本默认浅色可读。`file://` 下跨页保持只作尽力,不得写成必然。
+- [ ] 全页验收逐页记录,不可只检查首页或抽样页就写全站通过;未测项写“未验证”。
 
 ### 路线实现与交付说明
 

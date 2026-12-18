@@ -36,6 +36,7 @@ chat-analysis/
 │   ├── output_structure.md
 │   ├── personality_guide.md
 │   ├── play_statistics.md
+│   ├── presentation_guide.md
 │   ├── script_writing_guide.md
 │   ├── security.md
 │   ├── sensitive_content.md
@@ -53,6 +54,7 @@ chat-analysis/
 - New runs write `.output/output_manifest.json` (mode, effective route, forms, entry, fallback, `design.requested` / `design.effective`). Both routes must genuinely implement the user's selected layout and theme, and `effective` must equal `requested`; if the user explicitly agrees to a change, first update `requested` to the newly agreed value before validation. Do not preset the VitePress effective design to a default-theme value. `design.custom_theme` may be `true` only when a custom VitePress theme is actually implemented with source and browser evidence. `design.differences` records only the actual differences from a change the user explicitly agreed to; it is never a shield for downgrading to the default theme or for unimplemented design. Do not deliver when requested and effective differ without the user's explicit consent. Legacy top-level `layout`/`theme` values count only as requested values, not as implemented design. Write your own validation following the examples in references/validation_examples.md and save the validation record.
 - **Delivery system independence:** The only human-readable deliverables are the whole `md/` directory and each selected `html/<form>/` directory; each system stands alone and systems do not connect to or point at one another. Do not reference any internal file under `.output` (`chat_stats.json`, `normalized/`, `README.ai.md`, `output_manifest.json`, `validation.json`, `scripts/`, etc.) or any external data source; HTML must depend only on static files inside its own form directory. Acceptance copies only that system directory into an empty directory and serves it under any nginx subpath. `.whole` is only an optional standalone form: its page is `html/.whole/chat.html`, and it must be generated, entered, and deployed on its own. No form (including `.full`/`.pure`) may include buttons, navigation, placeholder links, or resource references to `.whole` or to another form.
 - A qualified form directory from either route can be served at the nginx root or any subpath such as `/chat-analysis/reports/full/`. Pages, CSS, JS, fonts, media, and pagination links resolve from the current page location and do not require `base` to match the deployment path. Each form directory is its own deployment unit and does not depend on or point to another form. See [references/output_structure.md](references/output_structure.md) for the contract and [references/html_output_routes.md](references/html_output_routes.md) for route details.
+- **Human-facing presentation and all-page themes:** Build a display view before md/HTML. Do not show `message_id`, derived IDs, raw timestamps, pipeline keys or internal paths by default. Group chat excerpts with `.time-group`: one local time at the group head, a 5-minute default gap and a new group across local dates. Every page in a form shares one `style.css`, one `theme.js`, the same page shell and paired light/dark themes; resolve assets per page depth and verify every page, including `more/`, the sensitive showcase and long pages. See [references/presentation_guide.md](references/presentation_guide.md).
 
 ## Optional Play: Event Timeline
 
@@ -68,6 +70,13 @@ chat-analysis/
 - Chat Data Poster: `.output/md/chat-poster.md` and `html/<form>/more/chat-poster/index.html`; reuses existing statistics and falls back to a short data card below thresholds.
 - Maxim Extraction: `.output/maxims/maxims.json`, `.output/md/maxims.md` and `html/<form>/more/maxims/index.html` with a maxims.json copy; each item includes speaker, verbatim quote and an AI-generated interpretation disclaimer. The maxims.json copy must stay inside that form directory and be referenced by a page-relative link; never link to `.output/maxims/`.
 - Full specification: [references/text_plays.md](references/text_plays.md); statistics: P12-P14.
+
+## Optional Play: Sensitive Content Showcase (explicit user request only)
+
+- Off by default and never prompted proactively. It is enabled only when the user explicitly requests it, and the assistant must then ask for the display depth `sensitive_award_detail`: `full_details` (complete content) or `categories_only` (category overview without details). The user must choose; never select or default for them.
+- It is a display play for the user to inspect, verify and revisit their own material, not a default public “safe sharing package”. Never downgrade it to a categories-only summary for supposed public safety. With `full_details`, `.sensitive/` shows real sensitive source text, link text and context (not visible message IDs; IDs may stay in non-visible data-* attributes); with `categories_only`, it shows only categories, counts and positions and visibly labels the page 按用户选择,仅分类概览.
+- When enabled it generates `html/.sensitive/` and `html/.parts/`; sensitive `.parts` chunks follow the selected depth. `output_manifest.json` records `sensitive_award: {enabled, detail_mode, pages}`. Safe rendering (escaping, no raw HTML/script execution, external links as text only, independent details) and identity display (alias or explicitly authorized real identity) are separate requirements.
+- Full contract: [references/sensitive_content.md](references/sensitive_content.md); page design: [references/frontend_spec.md](references/frontend_spec.md) 4.12.
 
 ## Development Checks (Repository Development Only)
 

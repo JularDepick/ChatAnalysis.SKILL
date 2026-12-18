@@ -10,6 +10,7 @@
 - Phase 2 完成后: 检查报告引用是否可回查、敏感标记是否成对。
 - Phase 3 交付前: 按第 8 节逐个交付体系复制到空目录验收,检查链接、自包含资源、相对路径、manifest、形式目录、隐私与验证记录。
 - 事件时间线、人物名片、聊天数据海报与名言提取启用时,按各自规范追加检查。
+- 启用敏感内容大赏时: 核对 `output_manifest.json` 的 `sensitive_award.detail_mode` 必须等于用户明确选择;`full_details` 检查 `.sensitive` 页面实际含敏感原文细节与语境,`categories_only` 检查不含敏感原文;用户未选或 mode 缺失不得按默认放行。
 
 ## 2. 标准输入校验样例(Python,仅作改写起点)
 
@@ -113,7 +114,7 @@ for q in maxims['quotes']:
 - `access`: `http`、`file` 或 `none`;未真实打开页面时写 `none` 并将状态标为 `unverified`。
 - `evidence`: 截图路径或计算样式、DOM 计数等测量值;没有证据不得写 `pass`。
 
-最小必检覆盖首页、一篇代表正文与一个已启用可选页,并至少各检查桌面与移动视口。静态可判项(唯一 `h1`、skip-link、`main#main-content`、表格 `caption`/`scope`、`.table-scroll`、敏感块独立 `<details>`、路线 `design.effective` 与请求一致)可写入机器校验;对比度、键盘焦点、打印、缩放、读屏与浏览器水合属于人工复核,无对应能力时写 `unverified`。
+最小必检覆盖首页、一篇代表正文与一个已启用可选页,并至少各检查桌面与移动视口;但人类向展示与跨页主题一致性必须遍历该形式的全部 HTML 页面(见第 9 节),不可用最小抽样替代,每页的 light/dark 与路径解析都需记录。静态可判项(唯一 `h1`、skip-link、`main#main-content`、表格 `caption`/`scope`、`.table-scroll`、敏感块独立 `<details>`、路线 `design.effective` 与请求一致)可写入机器校验;对比度、键盘焦点、打印、缩放、读屏与浏览器水合属于人工复核,无对应能力时写 `unverified`。
 
 ```json
 {
@@ -147,6 +148,10 @@ for q in maxims['quotes']:
 - [ ] 全部引用目标均位于该体系根内: 无根绝对路径、盘符、UNC、`file://`、`../` 越界。`../` 在子目录内回指体系根是合法的,逐个解析后越过体系根才判失败。
 - [ ] 无外部资源或外部数据请求: 无 CDN、在线字体、`@import`、第三方脚本或远程数据;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。
 - [ ] 事件时间线的 `events.json` 位于同形式 `more/event-timeline/events.json`,名言的 `maxims.json` 位于同形式 `more/maxims/maxims.json`,均由页内相对引用;不得指向 `.output/event_timeline/`、`.output/maxims/` 等内部原文件。
+- [ ] 启用敏感内容大赏时: `output_manifest.json` 的 `sensitive_award.enabled` 为 `true`,`detail_mode` 等于用户明确选择(`full_details` 或 `categories_only`),`pages` 指向实际生成页面;未选或缺失不得以默认补齐。
+- [ ] `full_details`: `.sensitive` 页面与 `.parts` 敏感分块实际包含敏感原文、链接文本、上下文等真实细节(可用源标注原文抽样逐字核对),不是只有类别计数或 AI 概括;敏感 details 独立、警告可见、原文已转义、外部链接仅为文本。
+- [ ] `categories_only`: 仅在用户明确选择后生成,`.sensitive` 与 `.parts` 敏感分块不含敏感原文细节,页面显著标注“按用户选择,仅分类概览”;不得把只分类当默认或合规要求。
+- [ ] 用户未选择展示深度或 `detail_mode` 缺失/含糊: 停在待配置确认并只补问 `sensitive_award_detail`,不得默认 `full_details` 或 `categories_only`。
 - [ ] 用无头浏览器或网络面板复核: 只保留该体系目录时无 404、无失败请求、无外部请求;静态检查不能证明视觉或 JS 动态引用正确。
 
 ### 8.2 引用解析与内部名扫描样例
@@ -210,3 +215,146 @@ for system in ("md", "html/.full", "html/.pure"):
 ```
 
 此样例是改写起点: 路径按实际选择的形式替换;不设任何外部链接白名单,所有 http(s)、`mailto:` 等协议链接按失败处理。它检查常见 `href`/`src`/`poster`/`srcset`、`object[data]`、Markdown 链接与 CSS `url()`/`@import`,但不覆盖 JS 动态拼接、`<meta http-equiv="refresh">`、SVG `<use>` 等,仍须查看浏览器网络面板并审查脚本。只复制单个体系目录后无论其他形式是否存在,结论都不应受影响。
+
+### 8.3 敏感内容大赏展示深度验收样例
+
+```python
+import json
+from pathlib import Path
+
+manifest = json.loads(Path(".output/output_manifest.json").read_text(encoding="utf-8"))
+award = manifest.get("sensitive_award")
+# user_choice: 从本次配置确认记录读取,不得来自 Agent 默认;未明确选择时不得继续生成或交付
+user_choice = user_choice_from_confirmed_config
+if award is not None:
+    assert award.get("enabled") is True
+    assert user_choice in {"full_details", "categories_only"}
+    assert award["detail_mode"] == user_choice, "detail_mode 必须等于用户明确选择"
+    assert award["pages"], "pages 必须映射实际生成的页面"
+    for form, page in award["pages"].items():
+        assert Path(".output", page).is_file()
+        html = Path(".output", page).read_text(encoding="utf-8")
+        if user_choice == "full_details":
+            # 以源标记原文、链接文本、上下文抽样逐字核对(内部可用 message_id 定位,页面不显示): 页面须含真实细节,不能只有类别/计数
+            ...
+        else:
+            # 确认 .sensitive 与 .parts 敏感分块不含敏感原文,且显著出现“按用户选择,仅分类概览”
+            ...
+# 用户未选择或 detail_mode 缺失/含糊: 不得默认补齐,停在待配置确认并只补问 sensitive_award_detail
+```
+
+---
+
+## 9. 人类向展示与主题一致性验收
+
+本节检查给人读的 md/HTML: 数据正确还不够,页面上的文字、时间、标题、渲染结果以及全页主题也必须一致。规则见 [presentation_guide.md](presentation_guide.md) 与 [frontend_spec.md](frontend_spec.md) 2.5、第 12 节。必须遍历每个选中形式的全部 HTML 页面(含首页、深层分类页、`more/` 各玩法、`.sensitive/`、`.whole/`),不得只查首页或抽样页。未真实执行的项在 ui_checks/交付说明中写 unverified 或“未验证”,不得写全站通过。
+
+### 9.1 可见文本与渲染结果
+
+先收集每页的可见文字(文本节点、`th`/`td`/`caption`、`summary`、`aria-label`、`title`、`alt`,以及折叠 `<details>` 内要展开给读者的文字),再检查以下内容;聊天原文本身偶然出现同一词不计模板缺陷,但列名、表头、前缀、标题、属性等模板位置出现即失败:
+
+- 内部 ID: 可见 `message_id`/`event_id`/`interval_id`/`fragment_id`/`quote_id`、`derived:[0-9a-f]{24}`、`[derived:...]` 前缀;`message_id` 等只允许在 `data-*` 或锚点属性。
+- 原始时间: `timestamp_ms`/`timestamp_utc`、毫秒时间戳、每条消息的秒级带时区时间(`YYYY-MM-DD HH:mm:ss+08:00` 或 `...T...Z`)。
+- 内部字段与路径: `stats_path`、`.output`、`.cache`、`normalized.jsonl`、`chat_stats.json`、`coverage=`、`stratum=`、`review_method`、`seed`、`timezone_status`、裸 `N_all`/`N_V`/`N_H`/`N_T`/`N_E` 或 `N_[A-Z]+=`。
+- 渲染失败: 可见文字中出现未渲染的 Markdown 表格分隔行(`|---`、`|:---:`)、整行竖线假表,或 h1 至 h4/表头等于 `root`、`analyse`、`more`、`personality`、`report`、`topic` 等目录名;Markdown 表格必须已变成真正的 `<table>`。
+
+```python
+from html.parser import HTMLParser
+import re
+
+# 用实际 HTML 解析器和/或浏览器 innerText 收集可见块;以下为示意入口。
+text = visible_text_of(page_html)   # 含文本、caption、summary、aria-label、title、alt
+banned = [
+    r"message_id", r"event_id", r"interval_id", r"fragment_id", r"quote_id",
+    r"derived:[0-9a-f]{24}", r"timestamp_ms", r"timestamp_utc", r"stats_path",
+    r"\bN_(?:all|V|H|T|E)\b", r"coverage\s*=", r"stratum\s*=",
+    r"review_method", r"seed", r"\.output", r"\.cache",
+]
+assert not any(re.search(p, text) for p in banned)
+assert "|---" not in text and "|:---:" not in text
+assert not re.search(r"\b\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:?\d{2}|Z)?\b", text)
+assert not ({"root", "analyse", "more", "personality", "report", "topic"} & heading_texts)
+```
+
+### 9.2 时间分组与语义时间
+
+- 所有逐条聊天(长页、报告引文、事件片段、名片代表片段、名言上下文、敏感上下文)用 `.time-group`: 同一本地日期且相邻间隔不超过 5 分钟(默认,可调整并说明)同组,跨本地日期或超过阈值开新组;组首只显示一个本地 `YYYY-MM-DD HH:mm`,组内每条仅显示发言人别名与正文,不重复时间或 ID;不连续片段各自只标开始时间。引用表没有 `message_id` 列。
+- 每个实际输出的 `<time>` 都有含时区的 `datetime`(UTC ISO 或带偏移 ISO);`datetime` 的本地日期必须等于它在页面上所属组标题的日期,组标题日期必须等于组内每条消息按 `report_timezone` 换算后的本地日期;不得按 UTC 日期分组。只有日期标题的组也要给对应的机器可读时间。
+- 校验可从 `data-message-id` 回到 normalized 的 `timestamp_ms`,按报告的 `report_timezone` 求本地日期,再与最近的前一个 `.time-header time[datetime]` 比对;没有回查属性时用生成分组记录核对。
+
+```python
+# page 为已加载 HTML;normalized 已读入(测试内部数据,不进入交付)
+for group in page.select(".time-group"):
+    headers = group.select(".time-header time[datetime]")
+    assert len(headers) == 1, "每组只在组首有一个可解析时间"
+    day = local_date(headers[0]["datetime"], report_timezone)
+    for msg in group.select(".msg"):
+        mid = msg.get("data-message-id")
+        if mid:
+            assert local_date_ms(normalized[mid]["timestamp_ms"], report_timezone) == day
+```
+
+另测一个刻意跨本地日期但间隔小于 5 分钟的样例,断言出现两个组;所有 `<time>` 的 datetime 带时区、可见文字无秒与时区后缀。未做浏览器/渲染检查时标 unverified。
+
+### 9.3 全页 CSS/主题静态检查
+
+- 对每个形式遍历全部页面: 逐个把 `link[rel=stylesheet]`、`script[src]` 以及导航/返回链接的 `href` 相对当前页面解析,目标必须在本形式根内存在(0 条悬空);子目录页应使用 `../.assets/style.css`、`../.assets/theme.js` 与按深度计算的返回链接。把根页的 `.assets/style.css` 或 `index.html` 照抄到子目录是失败。
+- 每页解析到的主题样式与主题脚本必须内容哈希一致且唯一;每页与同形式其他页使用同一页面壳(`page-header`、skip-link、breadcrumb、`main#main-content`、footer),完整长页也不例外。页面级 `<style>`、配色 `style` 属性、`<link>` 到第二份 CSS、第二套主题都失败。
+- 共享 CSS 必须包含 `.msg`、`.sender`、`.time-group`、`.time-header` 及页面壳、表格选择器;用浏览器 computed style 核验它确实生效。花括号配平、无未闭合 `@media`;打印用完整 token 覆盖。对 `style` 属性、`<style>`、共享 CSS 的裸颜色扫描除 token 定义外应为 0。
+
+```python
+from hashlib import sha256
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+def resolve(page, url):
+    return (page.parent / unquote(urlsplit(url).path)).resolve()
+
+hashes = {}
+for page in form_root.rglob("*.html"):
+    text = page.read_text(encoding="utf-8")
+    sheets, scripts = stylesheet_and_script_srcs(text)   # 用 HTML 解析器取
+    assert len(sheets) == 1 and len(scripts) == 1
+    for url in sheets + scripts:
+        target = resolve(page, url)
+        assert form_root in target.parents and target.is_file(), (page, url)
+        hashes.setdefault(target.name, set()).add(sha256(target.read_bytes()).hexdigest())
+    # 同时检查所有本地 href/src(参考 8.2),任何一条缺失即失败。
+assert all(len(v) == 1 for v in hashes.values()), hashes
+```
+
+### 9.4 同一浏览器 context 的亮暗与跨页保持
+
+必须在同一浏览器 context、同源 HTTP 预览(`http://...`,不是 `file://`)中做,不能用静态检查代替。逐页(不是只首页)打开页面并等待样式加载,通过该路线真实的主题控件分别切到浅色与暗色;记录根元素主题状态、`body`/主内容的背景色、正文色、链接色、弱文字色与边框色。对每个模式,断言同形式各页对应角色的 computed 颜色一致;根页暗色而内页默认浅色、某页样式未加载,都直接判失败。
+
+然后在一页切到暗色,导航到同形式其他页(含 `more/` 与长页)并 reload:主题状态与计算颜色必须保持。同一形式所有页读写同一 `localStorage` 键;`file://` 下跨页保持只作尽力。再在禁用 JavaScript 的 context 打开页面,确认默认浅色下正文、表格与导航可读。`ui_checks` 用 7.1 的结构逐页记录 status、viewport、theme、access、evidence;未执行写 unverified。
+
+```python
+# 伪代码;按候选环境选 Playwright 等已有浏览器能力,无浏览器时标 unverified
+context = browser.new_context()
+page = context.new_page()
+for path in all_pages:
+    page.goto(base_url + path)
+    for mode in ("light", "dark"):
+        set_theme_via_route_control(page, mode)   # static: data-theme;vitepress: 等价状态
+        sig[path][mode] = page.evaluate("""() => {
+          const b = getComputedStyle(document.body);
+          const m = document.querySelector('main');
+          return {theme: document.documentElement.dataset.theme || window.__theme,
+                  bg: b.backgroundColor, fg: b.color,
+                  mainBg: m ? getComputedStyle(m).backgroundColor : b.backgroundColor,
+                  link: getComputedStyle(document.querySelector('a')).color};
+        }""")
+    assert sig[path]["light"]["bg"] == sig[first]["light"]["bg"]
+    assert sig[path]["dark"]["fg"] == sig[first]["dark"]["fg"]
+# 从任一页切暗色后访问另一页与 reload,state 与颜色仍为暗色;切回同理。
+```
+
+### 9.5 验收记录
+
+- [ ] 逐页可见文本检查无内部 ID、派生 ID、毫秒或逐条秒级时间、流水线键、内部路径与裸统计符号;引用表无 `message_id` 列。
+- [ ] 每组首时间一次;组内无时间或 ID;跨本地日期新组;非连续片段各自只标开始时间;每个 `<time>` 有带时区 `datetime`;组标题日期等于消息本地日期。
+- [ ] 标题与表头无目录名;Markdown 表格已是真实 `<table>`;未渲染的 `|---` 或管道假表为 0。
+- [ ] 每个本地 href/src 逐页按页深解析存在;每页解析到同一份 CSS 与 theme.js(内容哈希一致);无页面级配色、硬编码色或第二套主题;共享 CSS 覆盖 `.msg`/`.time-group` 且花括号配平。
+- [ ] 同一浏览器 context、同源 HTTP 逐页测浅色与暗色 computed 颜色一致;切换后导航与 reload 保持;无脚本默认浅色可读。
+- [ ] 以上逐页结果写入 validation.json 的 ui_checks;失败/未验证项如实记录,不得写“全站通过”。

@@ -13,13 +13,15 @@
 
 每个体系必须单独成立,不得链接、引用或标注另一个体系的内容。任何形式之间不得互链或互引,`.whole` 也不得反向链接。用户要完整长页时生成 `.whole/` 作为独立可选体系,单独部署、单独入口;其他形式不得放“查看完整聊天记录”按钮、占位链接或类似入口。
 
+**数据层与展示层分开。** 内部清单、验证记录、`output_manifest.json`、`README.ai.md`、`validation.json` 与统计/分析记录可以含 ID、时间戳、路径与 pipeline 字段,但必须标为内部,不随交付;给人读的 md/HTML 是单独的展示层,模板只消费展示视图,不得把内部记录字段、路径或枚举值直接输出。完整规则(含禁止可见的字段、聊天式时间分组与跨页主题一致性)见 [presentation_guide.md](presentation_guide.md)。
+
 **内部产物(不属于任何交付体系)。** `.output/chat_stats.json`、`.output/normalized/`(含 `normalized.jsonl` 与 `conversion_report.json`)、`deep_analysis.json`、`.output/scripts/`、`.output/README.ai.md`、`.output/output_manifest.json`、`.output/validation.json`、`.output/.cache/`、`.output/vitepress/`(源、`dist`、`node_modules` 与缓存)、`data/` 都是内部产物;`.output/event_timeline/`、`.output/maxims/` 的原始账本同样只作内部数据源。它们不是交付体系的一部分,不得随任一体系部署,不得被任一体系正文、页面、数据文件或页脚引用、链接或标注为数据来源。`.output/README.ai.md` 明确是内部维护说明,不是交付体系,不得被 MD 或 HTML 引用。
 
 **单体系自足验收。** 只把该体系目录复制到一个全新空目录(不含 `.output` 其余文件、`data/`、依赖、网络或构建产物),再挂到 nginx 任意子路径。体系内所有页面、相对链接、CSS/JS/字体/图片/音频/视频、数据文件与下载项都必须解析成功;无悬空引用、无外部请求、无对体系外内容的依赖。HTML 既不得依赖 `.output` 的统计、源文档或脚本,也不得依赖构建环境;Markdown 体系内所有文档链接与媒体引用也必须落在 `md/` 内。
 
 **禁止指向体系外。** 页面与文档不得出现越出体系根的相对路径(`../` 越界)、根绝对路径、盘符、UNC 路径或 `file://`;不得用 `href`、`src`、`link`、`script`、`img`、`audio`、`video`、`iframe`、`poster`、`srcset`、CSS `url()`、`@import` 等指向体系外或外部 URL 作为运行依赖或数据来源。不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。`#` 锚点不属于外部链接。
 
-**不得标注外部数据来源。** 最终 Markdown 报告、HTML 页面、页面数据文件、页脚与说明块不得写“数据来源: chat_stats.json”“详见 ../chat_stats.json”“完整数据见 normalized.jsonl”“原始数据: data/xxx.xlsx”“统计脚本见 scripts/...”“参见 README.ai.md/output_manifest.json/validation.json”,也不得链接或指向另一篇 md 报告、另一个 html 页面或其他形式目录。内部复核记录保留 `stats_path`;交付正文不写 `stats_path`,也不写任何内部产物文件名或路径。需要支撑时必须写清指标定义、分子、分母、样本量、门槛与证据片段。`message_id`、时间、发言人别名、逐字引文属于内容内证据标识,可以出现在交付中。若需随页面携带结构化数据,副本必须放在同一 HTML 形式目录内(例如 `more/event-timeline/events.json`、`more/maxims/maxims.json`)并由页内相对引用;不得链到 `.output/event_timeline/` 等内部原文件。生成期读取与核对不受此限。
+**不得标注外部数据来源。** 最终 Markdown 报告、HTML 页面、页面数据文件、页脚与说明块不得写“数据来源: chat_stats.json”“详见 ../chat_stats.json”“完整数据见 normalized.jsonl”“原始数据: data/xxx.xlsx”“统计脚本见 scripts/...”“参见 README.ai.md/output_manifest.json/validation.json”,也不得链接或指向另一篇 md 报告、另一个 html 页面或其他形式目录。内部复核记录保留 `stats_path`;交付正文不写 `stats_path`,也不写任何内部产物文件名或路径。需要支撑时必须写清指标定义、分子、分母、样本量、门槛与证据片段。展示层按 [presentation_guide.md](presentation_guide.md): 可见页面默认不显示 `message_id`、`event_id`、`interval_id`、`fragment_id`、`quote_id`、`timestamp_ms`、`stats_path`、`review_method`/`stratum`/`seed` 等内部字段或裸 `N_*` 符号;证据用发言人别名、时间与逐字引文,连续聊天按第 2 节在组首只显示一个本地时间。内部 ID 只留在内部记录或非可视 `data-*` 属性;用户主动开启敏感内容大赏并明确选择 `full_details` 的例外按 [sensitive_content.md](sensitive_content.md)。若需随页面携带结构化数据,副本必须放在同一 HTML 形式目录内(例如 `more/event-timeline/events.json`、`more/maxims/maxims.json`)并由页内相对引用;副本可保留数据契约字段,但可见页面仍须经展示视图适配;不得链到 `.output/event_timeline/` 等内部原文件。生成期读取与核对不受此限。
 
 ---
 
@@ -141,7 +143,7 @@ workdir/                          — 工作目录
         │       └── maxims/           ← (可选)名言提取
         │           ├── index.html
         │           └── maxims.json
-        ├── .parts/               ← 分块输出(可选,敏感内容大赏模块)
+        ├── .parts/               ← 分块输出(可选,仅敏感内容大赏开启时;敏感分块随所选深度)
         │   ├── .assets/
         │   ├── resources/
         │   └── parts/            ← 分块页面
@@ -159,7 +161,7 @@ workdir/                          — 工作目录
         │   ├── personality/
         │   ├── adventures/
         │   └── more/
-        └── .sensitive/           ← 敏感内容大赏(可选)
+        └── .sensitive/           ← 敏感内容大赏(可选,按 sensitive_award_detail 展示)
             ├── .assets/
             └── resources/
 ```
@@ -214,9 +216,11 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 |:---:|:---:|:---:|
 | `.full/` | 完整版(默认),敏感内容用 `<details>` 隐藏 | 基准,直接从 `md/` 渲染 |
 | `.pure/` | 纯净版 | 只移除完整敏感块;可从同一 md 源过滤敏感块后渲染,或从 `.full/` 仅删除 `details.sensitive-block`;VitePress 路线须从独立源构建 |
-| `.parts/` | 分块输出 | 完整内容打碎为分块,属敏感内容大赏模块 |
+| `.parts/` | 分块输出(仅敏感内容大赏开启时) | 完整内容打碎为分块;纯净分块 + 敏感分块,敏感分块跟随所选 `sensitive_award_detail` 深度 |
 | `.whole/` | 完整聊天记录长页 | 可选,默认不生成;入口 `chat.html` |
-| `.sensitive/` | 敏感内容大赏 | 默认仅放置标记;用户开启后升级为完整内容 |
+| `.sensitive/` | 敏感内容大赏(仅用户主动要求时开启) | 按用户选择的 `sensitive_award_detail` 展示: `full_details` 展示敏感原文细节,`categories_only` 只给类别计数位置 |
+
+**敏感内容大赏的展示深度:** `.sensitive/` 与 `.parts/` 的敏感分块按用户明确选择的 `sensitive_award_detail` 生成。`full_details` 展示被折叠的敏感原文、链接文本与上下文等真实细节,不得用类别、数量或 AI 概括替代,也不得做内容去细节式脱敏;`categories_only` 仅在用户明确选择后只展示类别、计数、位置等索引,不展示敏感原文,页面显著标注“按用户选择,仅分类概览”。不得把只分类当默认或以“公开安全”为由擅自降级;`sensitive_award_detail` 由用户选择,未选或含糊时停在待配置确认并只补问。两种模式都须 HTML 转义、禁用原始 HTML/脚本、外部链接只显示为文本、details 独立折叠且警告可见;身份显示仍按 `display_identity` 独立处理。
 
 **集合关系(手写静态路线):**
 
@@ -234,7 +238,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 - 每个 `.xxx/` 各自包含资源、页面与数据副本;不跨形式目录引用或链接任何内容。任何形式(含 `.full`/`.pure`)都不得输出指向 `.whole` 或其他形式的导航、按钮或占位链接;`.whole` 也不得反向链接。
 - 迁移时以 `.xxx/` 为单位整体迁移,不丢失依赖文件。
-- 对外分享优先推荐 `.pure/`,并说明它只移除敏感块,不等于已匿名化。
+- 如用户打算对外分享,可提示 `.pure/` 优先,并说明它只移除敏感块,不等于已匿名化;不得假定产物要公开,更不得据此降低敏感内容大赏的展示深度。
 
 ### .output/scripts/ — 运行时脚本
 
@@ -258,7 +262,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 - 仅用户选择后生成,未启用时不得生成;只使用 `normalized.jsonl` 中合格人类 `kind: text` 文本,不依赖图片、头像、媒体或 OCR,无交互控件。详见 [text_plays.md](text_plays.md)。
 - 人物名片: `.output/md/person-cards.md` 与 `html/<形式>/more/person-cards/index.html`;每张名片顶部须原样出现 [text_plays.md](text_plays.md) 2.1 的完整规范声明,不得省略或改写。
 - 聊天数据海报: `.output/md/chat-poster.md` 与 `html/<形式>/more/chat-poster/index.html`;复用既有统计,未达门槛时为简版数据卡。
-- 名言提取: `.output/maxims/maxims.json`、`.output/md/maxims.md` 与 `html/<形式>/more/maxims/index.html` + 同目录 `maxims.json` 副本;每条含原话、发言人、message_id 与“AI 生成释义”声明。
+- 名言提取: `.output/maxims/maxims.json`、`.output/md/maxims.md` 与 `html/<形式>/more/maxims/index.html` + 同目录 `maxims.json` 副本;数据层每条含原话、发言人、message_id 与“AI 生成释义”声明,可见页面按 [presentation_guide.md](presentation_guide.md) 不显示 message_id 或秒级时间。
 - 上述 HTML 页面所附 `events.json` 与 `maxims.json` 副本必须位于对应形式目录内,并由页内相对引用;不得链到 `.output/event_timeline/`、`.output/maxims/` 等内部原文件。交付正文不写内部产物名或 `stats_path`。
 
 ### .output/output_manifest.json — 输出清单
@@ -312,6 +316,19 @@ VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记
 
 - `data`、`md`、`pages` 均为相对 `.output/` 的安全路径;`pages` 只列实际生成的形式目录。运行时校验应忽略未知键,不要求未启用任务提供该块;事件语义校验由 Agent 按 [event_timeline.md](event_timeline.md) 第 12 节与 [validation_examples.md](validation_examples.md) 自行编写。
 - 启用人物名片、聊天数据海报或名言提取时,可分别增加可选块 `person_cards`、`chat_poster`、`maxims`,记录 `enabled` 与对应的 `md` / `pages`(名言提取另有 `data`);未启用时省略。
+
+**可选玩法敏感内容大赏(仅用户主动开启时):** 顶层增加 `sensitive_award` 对象,不改变 schema_version 与既有字段;未启用时省略。`detail_mode` 必须等于用户明确选择的 `sensitive_award_detail`;`pages` 只列实际生成的形式目录。示例:
+
+```json
+"sensitive_award": {
+  "enabled": true,
+  "detail_mode": "full_details",
+  "pages": {".sensitive": "html/.sensitive/index.html", ".parts": "html/.parts/index.html"}
+}
+```
+
+- `detail_mode` 只能是 `full_details` 或 `categories_only`;`pages` 为相对 `.output/` 的安全路径。用户未选择、回答含糊或 `detail_mode` 缺失时,不得默认补齐,停在待配置确认并只补问 `sensitive_award_detail`;已生成产物也不得按默认放行。
+- `full_details`: `.sensitive` 的入口页须实际含敏感原文、链接文本、上下文等真实细节,不是只有类别计数或 AI 概括;`categories_only`: 仅类别、计数、位置等索引,不含敏感原文,页面显著标注“按用户选择,仅分类概览”。两种深度下 `.parts` 的敏感分块跟随同一 `detail_mode`。
 
 ### .output/validation.json — 校验记录
 
@@ -370,6 +387,7 @@ cp -r html/.pure/ /var/www/chat-analysis/
 - [ ] 两条路线在 `file://` 下都能离线阅读预渲染正文、样式、媒体与相对导航。VitePress 路线在 HTTP(S) 下测试水合、主题切换与交互;若要求 `file://` 下完整交互,核实自定义主题是否真实提供并验证,否则按路线文档重新选择或经确认调整约束,不得降格。
 - [ ] 无文件系统绝对路径、无 `file://` 引用、无越界路径、无未授权外部请求;两条路线的根绝对链接都视为交付失败。
 - [ ] 任一形式(含 `.full`/`.pure`/`.whole`/`.sensitive`/`.parts`)均不得出现指向另一形式的链接、按钮、占位或资源引用;`.whole` 独立、不反向链接。
+- [ ] 启用敏感内容大赏时: `output_manifest.json` 的 `sensitive_award.enabled` 为 `true`、`detail_mode` 与用户明确选择一致、`pages` 映射实际页面;`full_details` 的 `.sensitive` 含敏感原文细节与语境,`categories_only` 显著标注且不含敏感原文;不得默认代选或擅自只分类。
 - [ ] 扫描交付体系全部文件: 不得出现 `chat_stats.json`、`normalized.jsonl`、`conversion_report.json`、`deep_analysis.json`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`、`.cache/` 等内部产物名或外部数据来源标注;`stats_path` 只留在内部复核记录,交付正文不写。
 - [ ] 已按授权脱敏;交付物无原始标识与未清理的媒体元数据。
 - [ ] 未把 `node_modules/`、构建缓存、原始数据或整个 `.output/` 上传为公开报告。
@@ -418,7 +436,7 @@ html/
 └── .whole/         — 独立可选的完整聊天记录长页(单独入口与部署)
 ```
 
-默认打开 `html/.full/index.html`。若用户只选择 `.pure/`,入口为 `html/.pure/index.html`;实际入口以 `output_manifest.json` 的 `entry` 为准。每个形式目录独立访问:`.whole/` 的入口是它自身的 `chat.html`,不设从其他形式到它的入口,任何形式间不互链。
+默认打开 `html/.full/index.html`。若用户只选择 `.pure/`,入口为 `html/.pure/index.html`;实际入口以 `output_manifest.json` 的 `entry` 为准。每个形式目录独立访问:`.whole/` 的入口是它自身的 `chat.html`,不设从其他形式到它的入口,任何形式间不互链。`.sensitive/` 与 `.parts/` 仅在用户主动要求开启敏感内容大赏时生成,展示深度由用户选择的 `sensitive_award_detail` 决定;不存在默认只分类或默认仅标记的版本。
 
 ---
 
@@ -429,7 +447,11 @@ html/
 - [ ] `static` 的 `.assets/`、`resources/` 与相对链接完整;`vitepress` 的 `dist` 与 `html/<形式>/` 文件一致,自定义主题与 frontend_spec 设计系统验收通过,全部本地 HTML 引用为相对路径且目标存在。
 - [ ] 已逐体系做复制验收: `md/` 整棵目录与每个选中的 `html/<形式>/` 分别只复制到全新空目录,挂 nginx 任意子路径后全部页面、相对链接、CSS/JS/字体/图片/音频/视频、数据文件与下载项可解析;无悬空引用、无外部请求、无对 `.output` 其他文件或构建环境的依赖。
 - [ ] 已对每个交付体系 grep 并解析检查: 无 `chat_stats.json`、`normalized.jsonl`、`conversion_report.json`、`deep_analysis.json`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`、`.cache/` 等内部产物名或外部数据来源标注;无 `stats_path`;无 `../` 越界、根绝对路径、盘符、UNC、`file://`;无跨形式链接、按钮或占位链接;无任何外部链接(含 http(s) 与 `mailto:` 等)。
+- [ ] 可见文本、表头、摘要、`aria-label`/`title`/`alt` 无内部 ID、派生 ID、毫秒或秒级时区时间、pipeline 键、内部路径与裸 `N_*`;引用表没有 `message_id` 列;内部 ID 只在 `data-*` 或锚点。敏感内容大赏 `full_details` 同样不显示内部 ID。
+- [ ] 所有逐条聊天按 `.time-group`: 默认 5 分钟同组、跨本地日期新组、组首一次本地时间、组内无时间或 ID;每个 `<time>` 有带时区的 `datetime`;标题与表头来自人类标签而非目录名,Markdown 已渲染为真实 `<table>`。
+- [ ] 同一形式全部页面引用同一份 `style.css` 与 `theme.js`(内容哈希一致),逐页全部本地 `href`/`src` 按页面深度解析存在(0 条悬空);同一浏览器上下文、同源 HTTP 下逐页测亮暗计算色一致,切换后导航与 reload 保持;无页面级配色或第二套主题。
 - [ ] `.full` 的每个敏感标记独立转为 details;`.pure` 只移除敏感块,普通引用、范围声明、名言原话与事件正文未丢失;没有用 `^>` 删除全部引用块。
+- [ ] 启用敏感内容大赏时: `output_manifest.json` 的 `sensitive_award.detail_mode` 与用户明确选择一致;`full_details` 的 `.sensitive` 实际含敏感原文细节与语境,`categories_only` 显著标注且不含敏感原文;不存在默认展示深度或擅自只分类。
 - [ ] `validation.json` 的 `ui_checks` 覆盖首页、代表正文、已启用可选页与桌面/移动视口;存在 `fail`/`unverified` 时 `ok` 为 `false` 且交付说明未写“全部通过”。
 - [ ] `output_manifest.json` 与实际输出一致;`entry` 指向存在的文件。
 - [ ] `README.ai.md` 已生成且包含路线、入口与复用说明。

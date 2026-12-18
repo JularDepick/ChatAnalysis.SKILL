@@ -42,7 +42,7 @@
 
 - 规范化消息的 message_id 是唯一、稳定的引用键;不得用数组下标、行号、截图坐标或标题代替。
 - 内部回查方法(不进入交付正文): 按行读取 .output/normalized/normalized.jsonl,第一行是 header;在后续 message 记录中查找 message_id 相同的对象,其 text、timestamp_ms、timestamp_utc、sender_id、kind 等字段即原文。
-- 证据片段中的每条消息必须给出 message_id、timestamp_ms、timestamp_utc、timestamp_local、sender_alias、kind 与完整 text。sender_alias 通过本地别名映射得到,不交付映射本身。
+- 证据片段的数据层(events.json)中,每条消息必须保留 message_id、timestamp_ms、timestamp_utc、timestamp_local、sender_alias、kind 与完整 text。sender_alias 通过本地别名映射得到,不交付映射本身。数据字段不等于页面文案: 可见页面按第 8、9 节与 [presentation_guide.md](presentation_guide.md) 只显示发送者别名、正文与组首时间,不显示 message_id。
 - 报告中的引文必须能由 message_id 精确回到标准记录;source_ref 只供转换调试,不作为报告引用格式。
 
 ### 3.2 证据资格
@@ -198,6 +198,7 @@ events[] 可以包含 confirmed 与 candidate;views 只汇总 confirmed。candid
 - 文件: .output/event_timeline/events.json;UTF-8 无 BOM;单个 JSON 对象;建议两空格缩进并以换行结尾。
 - 正式 schema: [event-timeline.v1.schema.json](event-timeline.v1.schema.json)(形状);语义校验由 Agent 按第 12 节清单与 [validation_examples.md](validation_examples.md) 的样例自行编写。
 - 合成示例: [event_timeline.example.json](../examples/event_timeline.example.json) 与 [event_timeline.normalized.jsonl](../examples/event_timeline.normalized.jsonl)。
+- 本节字段是数据契约,不是页面文案。`message_id`、`timestamp_ms`、`interval_id`、`fragment_id`、`event_id` 等继续保留在 `events.json` 供回查、校验与引用;人的页面按 [presentation_guide.md](presentation_guide.md) 第 1、2 节构造展示视图,默认不显示这些内部 ID、毫秒时间戳、秒级时区时间、pipeline 键或裸统计符号。事件锚点 id 与 `data-*` 回查属性不算可见显示。
 
 ### 7.1 顶层字段
 
@@ -303,7 +304,7 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 ```
 
 - 表头可随报告语言调整,但必须含首尾、持续、空档与重叠信息。持续时长由脚本格式化为天/小时/分钟;不得手算。
-- 锚点 id 使用 event_id;跨页时使用相对路径。没有重叠时写“无”,不得省略该列。
+- 锚点 id 使用 event_id,只作不可见 id 或链接目标,不写进可见标题;跨页时使用相对路径。没有重叠时写“无”,不得省略该列。
 - 可选比例条: 用脚本计算的百分比设置 CSS 自定义属性(仅数值),例如 style="--offset: 0%; --length: 42%;",并附文字首尾;不得用布局暗示重要性。
 
 ### 8.2 HTML 模板(手写静态)
@@ -315,9 +316,9 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
     <li class="event-card" id="event-ev-ac26c48b92">
       <h3><a href="#event-ev-ac26c48b92">周末聚餐改期</a></h3>
       <p class="event-span">
-        <time datetime="2026-01-05T02:00:00Z">2026-01-05 10:00:00+08:00</time>
+        <time datetime="2026-01-05T02:00:00Z">2026-01-05 10:00</time>
         至
-        <time datetime="2026-01-07T01:35:00Z">2026-01-07 09:35:00+08:00</time>
+        <time datetime="2026-01-07T01:35:00Z">2026-01-07 09:35</time>
         <span class="event-duration">持续 2 天 23 小时 35 分</span>
       </p>
       <p class="event-meta">活跃 13 分 · 内部空档 2 天 23 小时 22 分 · 与上一事件无空档 · 无重叠</p>
@@ -327,7 +328,7 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 </section>
 ```
 
-- <time datetime> 用 UTC ISO 字符串;可见文本用 report_timezone 的本地格式。每个事件卡片有唯一 id,供事件轴与目录链接。
+- <time datetime> 用 UTC ISO 字符串;可见文本用 report_timezone 的本地时间,事件起止到分钟或日期即可,不显示秒与时区后缀,不显示毫秒。每个事件卡片有唯一 id,供事件轴与目录链接;id 本身不写进可见标题。
 - 数字与时间均由脚本生成;动态文本必须 HTML 转义;不得把聊天原文拼成属性或标签。
 - 比例条如需实现,使用数值型 CSS 自定义属性;若它只重复旁边的文字,加 `aria-hidden="true"`;若承载独立信息,用 `role="img"` 并以 `aria-label` 或 `aria-labelledby` 指向可见文字与数值。不依赖 JavaScript 定位。
 
@@ -336,23 +337,25 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 ### 9.1 Markdown 模板
 
 ```markdown
-### ev-ac26c48b92 周末聚餐改期
+<a id="ev-ac26c48b92"></a>
+### 周末聚餐改期
 
-- 记录跨度: 2026-01-05 10:00:00+08:00 至 2026-01-07 09:35:00+08:00
-- 置信度: high;状态: confirmed
-- 参与者: 用户A(actor)、用户B(participant)、用户C(participant)
+- 记录跨度: 2026-01-05 10:00 至 2026-01-07 09:35
+- 置信度: 高;状态: 已确认
+- 参与者: 用户A(发起人)、用户B、用户C
 - 简述: 群内讨论把原定周六的聚餐改到周日;1 月 7 日确认店家周日晚七点有位置并已订好。
 
-| 段 | 开始 | 结束 | 消息 ID | 片段 | 与上一段间隔 |
+| 段 | 开始 | 结束 | 证据条数 | 片段 | 与上一段间隔 |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| 1 | 2026-01-05 10:00 | 2026-01-05 10:08 | demo:1001 至 demo:1005 | f1 | - |
-| 2 | 2026-01-07 09:30 | 2026-01-07 09:35 | demo:1006 至 demo:1008 | f2 | 2 天 23 小时 22 分 |
+| 1 | 2026-01-05 10:00 | 2026-01-05 10:08 | 5 | f1 | - |
+| 2 | 2026-01-07 09:30 | 2026-01-07 09:35 | 3 | f2 | 2 天 23 小时 22 分 |
 
 #### 完整聊天记录片段 f1
 
 ```text
-[demo:1001] 2026-01-05 10:00:00+08:00 用户A: 周六的聚餐要不要改到周日?店家刚说周六满座了。
-[demo:1002] 2026-01-05 10:02:00+08:00 用户B: 周日可以,我这边没问题。
+2026-01-05 10:00
+用户A: 周六的聚餐要不要改到周日?店家刚说周六满座了。
+用户B: 周日可以,我这边没问题。
 ```
 
 #### 不确定性
@@ -360,7 +363,8 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 - 未说明聚餐的具体地点与人数,参与者名单仅来自本片段。
 ```
 
-- 片段代码块不得截断;每条消息必须带 message_id、本地时间与发送者别名。长片段可放在 <details> 中,但内容完整。
+- 数据层 `events.json` 中每条 fragment.messages 保留 message_id 与 timestamp_* 等原字段;可见文本只显示发言人别名与原文,组首一次本地时间,组内不重复时间或 message_id。片段代码块不得截断;长片段可放在 <details> 中,但内容完整。
+- 连续消息按 [presentation_guide.md](presentation_guide.md) 第 2 节: 同一本地日期内 5 分钟内同组、跨本地日期新组;非连续片段各自只标开始时间。标题与锚点 id 分离: event_id 只放 `<a id="..."></a>` 或标题 id 属性,不写进可见标题。
 - 没有多段的单点事件也保留一个 interval(duration 0),并在表中注明“单点”。
 
 ### 9.2 HTML 模板(手写静态)
@@ -368,7 +372,7 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 ```html
 <article class="event-detail" id="event-ev-ac26c48b92">
   <h3>周末聚餐改期</h3>
-  <p class="event-meta">记录跨度 2026-01-05 10:00 至 2026-01-07 09:35 · 置信度 high</p>
+  <p class="event-meta">记录跨度 2026-01-05 10:00 至 2026-01-07 09:35 · 置信度 高</p>
   <p class="event-summary">群内讨论把原定周六的聚餐改到周日;1 月 7 日确认店家周日晚七点有位置并已订好。</p>
   <ol class="event-intervals">
     <li class="interval">
@@ -388,12 +392,17 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
   </ol>
   <details class="fragment" id="fragment-ev-ac26c48b92-f1">
     <summary>完整聊天记录片段 f1(5 条)</summary>
-    <pre><span class="msg-id">[demo:1001]</span> 2026-01-05 10:00:00+08:00 用户A: 周六的聚餐要不要改到周日?店家刚说周六满座了。</pre>
+    <div class="time-group">
+      <time class="time-header" datetime="2026-01-05T02:00:00Z">2026-01-05 10:00</time>
+      <div class="msg"><span class="sender">用户A：</span>周六的聚餐要不要改到周日?店家刚说周六满座了。</div>
+      <div class="msg"><span class="sender">用户B：</span>周日可以,我这边没问题。</div>
+    </div>
   </details>
 </article>
 ```
 
-- 每段必须有可见的起止、与上一段的间隔、消息 ID 或片段链接;不能只画一根无标注的条。
+- 每段必须有可见的起止、与上一段的间隔、证据条数或片段链接;不能只画一根无标注的条。
+- 片段用 `.time-group` 聊天式呈现: 组首只显示一个本地时间,组内仅显示发送者别名与原文,不显示 message_id、毫秒或逐条秒级时间。多行正文用已转义文本配 `white-space: pre-wrap` 或转义后的 `<pre>` 保留换行;`data-message-id` 只可作非可视回查属性。每个 `<time>` 要有带时区的 `datetime`。
 - 多段可以用同一横轴上的分段条表示,但必须有文字表格或列表等价物;颜色不得成为唯一区分手段。
 - 长片段用 <details> 折叠,摘要显示条数与时间段;不得懒加载删内容。打印样式需展开 details。
 
@@ -445,7 +454,7 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 
 ### 11.1 手写静态路线
 
-- 从 event-timeline.md 与 events.json 渲染到每个选中形式目录的 more/event-timeline/index.html;样式放该形式目录的 .assets/,不新增外部依赖。
+- 从 event-timeline.md 与 events.json 渲染到每个选中形式目录的 more/event-timeline/index.html;样式放该形式目录的 .assets/,不新增外部依赖。事件时间线页必须与同形式其他页共用同一份 `.assets/style.css`、`.assets/theme.js`、页面壳与导航,不得自带第二套样式或页面级配色;它也纳入 [presentation_guide.md](presentation_guide.md) 第 3 节的全页主题一致性验收。
 - 首页增加“事件时间线”链接(仅启用时),路径相对当前页面;例如 .full/index.html 指向 more/event-timeline/index.html。
 - events.json 副本放在同目录 `more/event-timeline/events.json`,使该形式目录自包含,由页内相对引用;不得指向 `.output/event_timeline/` 等内部原文件、其他形式或外部来源。页面与数据文件不写内部产物名或外部数据来源标注;`stats_path` 只保留在内部复核记录,交付正文不写。
 - .full 保留全部 confirmed 与 candidate;.pure 从过滤后的数据重新生成页面与 events.json: sensitivity 非 normal 的整个事件移除,并显示“因敏感内容省略 N 个事件”的说明;.sensitive 与 .parts 沿用既有敏感模块规则,不新增形式目录。
@@ -454,7 +463,7 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 ### 11.2 VitePress 路线
 
 - 源: .output/vitepress/sites/<name>/more/event-timeline/index.md;数据: public/more/event-timeline/events.json(构建后位于同路径)。
-- 报告页用 VitePress 的 Markdown 表格与列表;时间标签使用 Markdown 内联 HTML 时必须保证动态内容已转义;更稳妥的是由构建脚本生成纯文本或固定组件。禁止 v-html,禁止把聊天原文写入 Vue 模板、{{ }} 插值、指令或组件名。
+- 报告页用 VitePress 的 Markdown 表格与列表;时间标签使用 Markdown 内联 HTML 时必须保证动态内容已转义;更稳妥的是由构建脚本生成纯文本或固定组件。禁止 v-html,禁止把聊天原文写入 Vue 模板、{{ }} 插值、指令或组件名。事件时间线页必须使用同一形式的自定义主题、Layout 与页面壳,不是单独一套主题;纳入全页主题一致性验收。
 - 页面可设 search: false 或排除敏感页面,避免敏感事件进入本地搜索索引;纯净化版 .pure 必须从过滤后的独立源构建,不得删 .full 的产物。
 - 导航由 themeConfig.sidebar / nav 增加“事件时间线”入口;入口语义与手写静态相同: html/<形式>/more/event-timeline/index.html。
 
@@ -469,6 +478,7 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 
 使用 SKILL 的 Agent 按本节验收清单自行编写并运行校验,可参考 [validation_examples.md](validation_examples.md) 的样例改写;不依赖内置校验脚本。检查: schema_version;event_id 唯一与格式;状态与置信度组合;证据角色与 message_id 存在;start_ms/end_ms 等于 anchor/supporting 证据时间极值;区间 partition 与间隔阈值;fragment 为 normalized 连续切片且消息字段逐字一致(redacted 例外);sender_alias 一致;participant 别名有据;views 重算一致;coverage 计数与 messages_in_event_fragments;non_events 与 omissions 的引用。
 
+- 展示验收(与 [presentation_guide.md](presentation_guide.md) 及 [frontend_spec.md](frontend_spec.md) 第 12 节同): 逐页解析全部本地 href/src,0 条悬空;事件时间线页与同形式其他页解析到同一份 style.css/theme.js,无页面级配色或硬编码色;可见文本无 message_id、derived ID、毫秒或逐条秒级时间;每个 `<time>` 都有带时区的 datetime;片段按 5 分钟同组、跨 report_timezone 本地日期新组,组首时间一次,组内无时间或 ID;标题与表头无目录名或未渲染 Markdown。
 - 如需别名对照,在本地维护 sender_id 到别名的映射,不写入交付物;校验同一 sender 的别名一致性。
 - 任一项失败时必须修正或如实降级,并记录未通过项。JSON 形状可另用 [event-timeline.v1.schema.json](event-timeline.v1.schema.json) 校验。
 - 交付体系隔离: 仅复制该 HTML 形式目录到全新空目录并挂 nginx 任意子路径,确认 `more/event-timeline/index.html` 与同目录 `events.json`、CSS、JS、媒体均可解析;grep 交付文件无 `chat_stats.json`、`normalized.jsonl`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/` 等内部产物名或外部数据来源标注,无 `../` 越界与跨形式链接、按钮或占位链接。
