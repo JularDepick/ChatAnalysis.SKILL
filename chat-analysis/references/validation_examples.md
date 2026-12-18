@@ -99,6 +99,6 @@ for q in maxims['quotes']:
 
 ## 7. 校验记录与人工复核
 
-- 将运行日期、规则版本、检查项与结果写入 `.output/validation.json`(新任务必需);可在 `README.ai.md` 中引用该记录。
+- 将运行日期、规则版本、检查项与结果写入 `.output/validation.json`(新任务必需);可在 `README.ai.md` 中引用该记录。`output_manifest.json` 的 `validation` 可先写 `null`,生成记录后回填为 `"validation.json"` 并复跑确认。
 - 机器校验不能证明语义结论正确;引文是否支持主张、语气与反例仍需抽样复核。
 - 未执行或未通过的检查项须如实披露,不得写成“已通过”。

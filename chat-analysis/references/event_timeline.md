@@ -329,7 +329,7 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 
 - <time datetime> 用 UTC ISO 字符串;可见文本用 report_timezone 的本地格式。每个事件卡片有唯一 id,供事件轴与目录链接。
 - 数字与时间均由脚本生成;动态文本必须 HTML 转义;不得把聊天原文拼成属性或标签。
-- 比例条如需实现,使用数值型 CSS 自定义属性与 aria-label 描述;不依赖 JavaScript 定位。
+- 比例条如需实现,使用数值型 CSS 自定义属性;若它只重复旁边的文字,加 `aria-hidden="true"`;若承载独立信息,用 `role="img"` 并以 `aria-label` 或 `aria-labelledby` 指向可见文字与数值。不依赖 JavaScript 定位。
 
 ## 9. 事件轴视图与展示模板
 

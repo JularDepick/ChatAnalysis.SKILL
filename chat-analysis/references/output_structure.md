@@ -41,7 +41,7 @@
 | `.output/maxims/maxims.json` 与 `.output/md/maxims.md` | 仅名言提取启用时 | 名言数据与报告;页面为 `html/<形式>/more/maxims/index.html` 并附同目录 maxims.json 副本 |
 | `.output/html/<形式>/` | `html` / `all` 必需 | 至少一个选中的形式目录;默认 `.full/` + `.pure/` |
 | `.output/README.ai.md` | 必需 | Phase 3 生成的 Agent 复用指南 |
-| `.output/output_manifest.json` | 新任务必需 | 机器可读的输出清单与路线记录;校验器缺省时按旧布局告警并继续 |
+| `.output/output_manifest.json` | 新任务必需 | 机器可读的输出清单与路线记录;校验器默认缺失即报错,仅 `--allow-legacy` 允许旧布局兼容检查 |
 | `.output/validation.json` | 新任务必需 | Agent 按 validation_examples.md 自行校验后保存的最终校验记录(格式可包含 ok、stage、errors、warnings、info) |
 | `.output/scripts/` | 正式保留 | 运行时生成的解析、统计、渲染脚本,供增量分析复用 |
 | `.output/.cache/` | 任务结束应清理 | 临时文件与中间产物 |
@@ -270,6 +270,8 @@ VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记
 ### .output/validation.json — 校验记录
 
 交付前由 Agent 按 [validation_examples.md](validation_examples.md) 的验收思路自行编写并运行校验,将结果保存为 `.output/validation.json`。记录可包含 `ok`、`stage`、`errors`、`warnings`、`info`;只记录路径与校验信息,不得包含原始聊天正文或原始身份。存在错误时不得交付为已完成;`ok: false` 的记录必须如实保留并说明未通过项。
+
+生成顺序: `output_manifest.json` 可先写 `validation: null`,运行校验并保存 `.output/validation.json`,再把 manifest 的 `validation` 回填为 `"validation.json"`,最后复跑一次确认。这样避免首次运行就因“引用的 validation.json 尚不存在”而自相矛盾。
 
 ### .output/README.ai.md — 复用指南
 

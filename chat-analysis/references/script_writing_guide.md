@@ -544,11 +544,11 @@ DOM 结构、真实标题节点 `.danger-title` 与样式见 [frontend_spec.md](
 EXTENSIONS = ["tables", "fenced_code", "toc", "nl2br", "sane_lists", "smarty"]
 ```
 
-将生成器自己产生的“高危提醒”引用块转换为危险区块,并保留真实标题节点:
+将生成器自己产生的“高危提醒”引用块转换为危险区块,并保留原有 `<p>` 与真实标题节点的配对:
 ```python
 html = re.sub(
-    r'<blockquote>\s*<p>\s*<strong>高危提醒</strong>(.*?)</blockquote>',
-    r'<div class="danger-block"><p class="danger-title">高危提醒</p>\1</div>',
+    r'<blockquote>\s*(<p>\s*)<strong>高危提醒</strong>(.*?)</blockquote>',
+    r'<div class="danger-block" role="note">\1<strong class="danger-title">高危提醒</strong>\2</div>',
     html, flags=re.DOTALL
 )
 ```
@@ -593,7 +593,7 @@ for d in os.listdir(md_dir):
 
 ### 3.10 页面生成模式
 
-每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。以下模板假定已 `import html`;所有动态文本必须以 `html.escape(..., quote=True)` 转义后进入 HTML,不得直接拼接未转义的标题、别名或链接。
+每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。以下模板假定已 `import html`;所有动态文本必须以 `html.escape(str(value), quote=True)` 转义后进入 HTML 文本节点与带引号的属性值,不得直接拼接未转义的标题、别名或链接。`make_page(title, ...)` 接收纯文本 `title` 并必须在写入 `<title>` 时自行转义;传入的 `nav` 与 `body` 必须是已经安全组装/转义的 HTML。文件名与目录名须来自受控的安全别名,不得直接使用原始聊天标题或原始文件名。
 
 ```python
 def convert_file(md_path, html_path, category, filename, css, cat_names, footer=""):
@@ -618,6 +618,7 @@ def convert_file(md_path, html_path, category, filename, css, cat_names, footer=
     os.makedirs(os.path.dirname(html_path), exist_ok=True)
     with open(html_path, "w", encoding="utf-8") as f:
         f.write(page)
+    return title
 ```
 
 **面包屑路径规律：** 子页面用 `../index.html`(返回首页),分类索引用 `index.html`(当前分类索引页)。
@@ -630,14 +631,15 @@ def convert_file(md_path, html_path, category, filename, css, cat_names, footer=
 def generate_index(category, files_info, css, cat_names, footer=""):
     """分类索引页：列出该分类下所有文章链接。"""
     cat_name = cat_names.get(category, category)
+    safe_cat = html.escape(str(cat_name), quote=True)
     items = "".join(
-        f'<li><a href="{fname}">{title}</a></li>\n'
+        f'<li><a href="{html.escape(str(fname), quote=True)}">{html.escape(str(title), quote=True)}</a></li>\n'
         for fname, title in sorted(files_info)
     )
     nav = (f'<nav class="breadcrumb" aria-label="面包屑">'
            f'<a href="../index.html">首页</a><span class="sep" aria-hidden="true">›</span>'
-           f'<span aria-current="page">{html.escape(cat_name, quote=True)}</span></nav>')
-    body = f"<h1>{cat_name}</h1>\n<ul>\n{items}\n</ul>"
+           f'<span aria-current="page">{safe_cat}</span></nav>')
+    body = f"<h1>{safe_cat}</h1>\n<ul>\n{items}\n</ul>"
     return make_page(cat_name, nav, body, css, footer)
 
 def generate_main_index(all_files, css, cat_names, footer=""):
@@ -646,9 +648,11 @@ def generate_main_index(all_files, css, cat_names, footer=""):
     for category in sorted(all_files.keys()):
         cat_name = cat_names.get(category, category)
         files = all_files[category]
-        items += f'<h2><a href="{category}/index.html">{cat_name}</a> ({len(files)}篇)</h2>\n<ul>\n'
+        safe_category = html.escape(str(category), quote=True)
+        safe_cat = html.escape(str(cat_name), quote=True)
+        items += f'<h2><a href="{safe_category}/index.html">{safe_cat}</a> ({len(files)}篇)</h2>\n<ul>\n'
         for fname, title in sorted(files):
-            items += f'<li><a href="{category}/{fname}">{title}</a></li>\n'
+            items += f'<li><a href="{safe_category}/{html.escape(str(fname), quote=True)}">{html.escape(str(title), quote=True)}</a></li>\n'
         items += '</ul>\n'
     body = f"<h1>聊天记录深度分析</h1>\n<hr>\n{items}"
     return make_page("聊天记录深度分析", "", body, css, footer)
@@ -731,11 +735,14 @@ def merge_time_display(messages, gap_seconds=300):
     if current_group:
         groups.append(current_group)
 
-    # 取每组第一条消息的时间作为显示时间
-    return [
-        (parse_timestamp(g[0]).strftime("%Y-%m-%d %H:%M"), g)
-        for g in groups
-    ]
+    # 取组内第一条有可解析时间的消息作为显示时间;全组无时间时给出固定标签
+    def group_time(group):
+        for m in group:
+            ts = parse_timestamp(m)
+            if ts:
+                return ts.strftime("%Y-%m-%d %H:%M")
+        return "时间未知"
+    return [(group_time(g), g) for g in groups]
 ```
 
 渲染时,时间戳作为分组标题显示一次,组内消息不再重复显示时间：
@@ -778,7 +785,8 @@ def generate_whole_page(messages, css, footer=""):
     body_parts = []
     for time_str, msgs in groups:
         body_parts.append(f'<div class="time-group">')
-        body_parts.append(f'  <div class="time-header">{time_str}</div>')
+        header_tag = 'span' if time_str == '时间未知' else 'time'
+        body_parts.append(f'  <{header_tag} class="time-header">{html.escape(time_str)}</{header_tag}>')
         for m in msgs:
             sender = sender_of(m)
             content = m["text"]

@@ -371,6 +371,7 @@ SOLARIZED_DARK = {
 (function () {
     var root = document.documentElement;
     var btn = null;
+    var opened = [];
 
     function readTheme() {
         try { return localStorage.getItem('theme'); } catch (e) { return null; }
@@ -397,6 +398,16 @@ SOLARIZED_DARK = {
             try { localStorage.setItem('theme', next); } catch (e) {}
             apply(next);
         });
+    });
+
+    window.addEventListener('beforeprint', function () {
+        opened = [];
+        var list = document.querySelectorAll('details:not([open])');
+        for (var i = 0; i < list.length; i++) { list[i].open = true; opened.push(list[i]); }
+    });
+    window.addEventListener('afterprint', function () {
+        for (var i = 0; i < opened.length; i++) opened[i].open = false;
+        opened = [];
     });
 })();
 ```
@@ -580,7 +591,8 @@ body[data-layout="wide"] .content { flex: 1; min-width: 0; }
     font-size: var(--font-small); color: var(--text-muted);
 }
 .breadcrumb a {
-    display: inline-flex; align-items: center; min-height: var(--tap-min);
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: var(--tap-min); min-height: var(--tap-min); padding-inline: var(--space-xs);
     color: var(--text-muted); text-decoration: underline; text-underline-offset: 0.18em;
 }
 .breadcrumb a:hover { color: var(--link); }
@@ -649,8 +661,8 @@ body[data-layout="wide"] .content { flex: 1; min-width: 0; }
 警告文字必须是 DOM 中的真实文本节点,不能由 CSS `::before` 的 `content` 生成。页面/片段没有其他可见标题时,危险块必须以真实标题开头。
 
 ```html
-<div class="danger-block">
-    <p class="danger-title">高危提醒</p>
+<div class="danger-block" role="note">
+    <p><strong class="danger-title">高危提醒</strong></p>
     <p>原始聊天内容在这里...</p>
 </div>
 ```
@@ -663,6 +675,7 @@ body[data-layout="wide"] .content { flex: 1; min-width: 0; }
     border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 .danger-title {
+    display: block;
     margin: 0 0 8px;
     font-size: 0.9em;
     font-weight: 700;
@@ -708,6 +721,7 @@ blockquote {
 ```
 
 ```css
+summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 .collapsed-links { margin: var(--space-sm) 0; }
 .collapsed-links summary {
     cursor: pointer; font-weight: 600; padding: 12px 0;
@@ -716,6 +730,8 @@ blockquote {
 }
 .collapsed-links summary:hover { color: var(--link); }
 ```
+
+上面的通用 `summary` 规则适用于全站所有 `<details>`(含 `.toc-mobile`、事件时间线片段与敏感内容 details),不只此类折叠块;不要在其他规则中把 `min-height` 或上下 padding 清掉。
 
 ### 4.6 时间分组(聊天记录长页)
 
@@ -786,7 +802,7 @@ blockquote {
 适用于排行条、统计图、事件与时间轴比例条、CSS 柱状、SVG 热力矩阵及一切用图形表达数据的部件;具体玩法的口径与模板以 [play_statistics.md](play_statistics.md)、[event_timeline.md](event_timeline.md)、[text_plays.md](text_plays.md) 为准。本节只规定视觉与可读性。
 
 - **图以载数。** 图只表达已有统计,不产生新结论;优先用表格,只有长度或位置比较确能帮助理解时才配图。排名与比较用同一基线和同一长度尺度;时间趋势标注粒度;份额类别不超过 5 类时才考虑环图,否则用条形。不得以条长、面积或颜色强度暗示重要性、情绪或人格判断。
-- **文字等价物必需。** 每张图配数据表或紧邻的文字列表,含指标名、单位、分母/口径与时间窗;没有表时用 `figure` 与 `figcaption` 给出一句话摘要。SVG 用 `title`/`desc`,或 `role="img"` 加 `aria-labelledby` 指向可见标题与摘要;纯装饰元素加 `aria-hidden="true"`。不得只给无角色的普通 `div` 加 `aria-label` 充当名称,更不得用 `aria-label` 代替可见数值。
+- **文字等价物必需。** 每张图配数据表或紧邻的文字列表,含指标名、单位、分母/口径与时间窗;`figcaption` 只作标题与摘要,不得代替数据表或数值列表;没有表时也要在紧邻的列表或 `<details>` 中逐项列出数值、单位与口径。SVG 用 `title`/`desc`,或 `role="img"` 加 `aria-labelledby` 指向可见标题与摘要;纯装饰元素加 `aria-hidden="true"`。不得只给无角色的普通 `div` 加 `aria-label` 充当名称,更不得用 `aria-label` 代替可见数值。
 - **静态可读,不依赖交互。** 数值直接标注或由文字表格给出;不得让 hover/focus 才出现的 tooltip、可切换图例或 JS 才能展开的图形承载唯一数据;不为图表引入图表库、CDN、在线字体或玩法控件;核心图表与数值不依赖 JS 生成。
 - **颜色不是唯一编码。** 系列除颜色外还要有直接标签、位置、线型或纹理;语义色(`success`、`warning`、`danger`)同时配文字。数据图形与背景至少 3:1,数据标签文字至少 4.5:1,明暗主题分别验证(2.3)。
 - **标注与刻度。** 轴、单位、刻度清楚且不拥挤;小数据集直接标值;数字、日期、百分比格式一致;柱形从零基线开始,不得截断尺度夸大差异;跨图比较使用同一尺度或明示差异。排行按 `N_H` 排序、并列与覆盖率属于内容契约,视觉不得隐藏。
@@ -834,7 +850,7 @@ blockquote {
 字号取自 2.1 的 token。每页只有一个 `h1`,标题级别按结构决定,不按视觉大小选级别;`h1`、`h2` 用显示衬线,`h3`、`h4` 用正文无衬线。
 
 ```css
-h1 { font-size: var(--text-h1); font-weight: var(--heading-weight); margin: 0 0 var(--space-lg); line-height: 1.25; }
+h1 { font-size: var(--text-h1); font-weight: 600; margin: 0 0 var(--space-lg); line-height: 1.25; }
 h2 { font-size: var(--text-h2); font-weight: 600; margin: var(--section-gap) 0 var(--space-md); padding-block-start: var(--space-md); border-block-start: 1px solid var(--border-strong); line-height: 1.3; }
 h3 { font-size: var(--text-h3); font-weight: 600; margin: var(--space-lg) 0 var(--space-sm); line-height: 1.4; }
 h4 { font-size: 1em; font-weight: 600; margin: var(--space-md) 0 var(--space-xs); }
@@ -970,12 +986,12 @@ a:hover { color: var(--link-hover); text-decoration-thickness: 0.12em; }
 EXTENSIONS = ["tables", "fenced_code", "toc", "nl2br", "sane_lists", "smarty"]
 ```
 
-将生成器自己产生的“高危提醒”引用块转换为危险区块;转换必须保留真实的标题文本节点,不能把它吞掉:
+在单次替换中保留原有 `<p>` 与 `<strong>` 的配对,只包住受控引用块的外层;不要用替换串新开 `<p>`:
 ```python
 html = re.sub(
-    r'<blockquote>\s*<p>\s*<strong>高危提醒</strong>(.*?)</blockquote>',
-    r'<div class="danger-block"><p class="danger-title">高危提醒</p>\1</div>',
-    html, flags=re.DOTALL
+    r'<blockquote>\s*(<p>\s*)<strong>高危提醒</strong>(.*?)</blockquote>',
+    r'<div class="danger-block" role="note">\1<strong class="danger-title">高危提醒</strong>\2</div>',
+    html, flags=re.DOTALL,
 )
 ```
 
@@ -1000,7 +1016,7 @@ DEFAULT_CAT_NAMES = {
 
 ```html
 <footer>
-    <a href="https://github.com/JularDepick/ChatAnalysis.SKILL" target="_blank" rel="noopener noreferrer">
+    <a href="https://github.com/JularDepick/ChatAnalysis.SKILL" target="_blank" rel="noopener noreferrer nofollow">
         SKILL技术支持·ChatAnalysis
     </a>
 </footer>
@@ -1012,7 +1028,11 @@ footer {
     border-top: 1px solid var(--border);
     text-align: center; font-size: var(--font-caption); color: var(--text-muted);
 }
-footer a { color: var(--text-muted); }
+footer a {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: var(--tap-min); min-height: var(--tap-min);
+    padding-inline: var(--space-sm); color: var(--text-muted);
+}
 footer a:hover { color: var(--link); }
 ```
 
@@ -1113,12 +1133,12 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 ```
 
 - 必须提供 `@media print` 规则: 打印是白底深墨的纸面校样,不是第六套主题;暗色主题打印时也要覆盖为浅色。隐藏主题按钮、skip link、面包屑、主题导航与 TOC;正文、表格与代码用可用宽度;表头跨页重复;避免 `tr`、`pre`、`blockquote`、`figure` 在关键位置被分页拆开。
-- 仅靠 CSS 不能保证关闭的 `<details>` 被打印展开;在 `theme.js` 中监听 `beforeprint` 临时设置 `open = true` 并记录,`afterprint` 后恢复,或在交付说明写明未展开项。
+- 仅靠 CSS 不能保证关闭的 `<details>` 被打印展开;2.4 的完整 `theme.js` 已包含 `beforeprint` 临时设置 `open = true` 并记录、`afterprint` 后恢复的代码,不要删去或另写成第二份。
 
 ```css
 @media print {
     :root, [data-theme="dark"] {
-        color-scheme: light;
+        color-scheme: light !important;
         --bg: #fff; --surface: #fff; --surface2: #f2f2f2;
         --text: #000; --text-muted: #333; --link: #000; --link-hover: #000;
         --accent: #000; --on-accent: #fff; --danger: #000; --success: #000; --warning: #000;
@@ -1141,22 +1161,6 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
     .margin-note { padding-inline-start: 0; border-inline-start: 0; }
 }
 @page { margin: 16mm; }
-```
-
-```javascript
-// 追加到 theme.js: 打印前展开 details,打印后恢复
-(function () {
-    var opened = [];
-    window.addEventListener('beforeprint', function () {
-        opened = [];
-        var list = document.querySelectorAll('details:not([open])');
-        for (var i = 0; i < list.length; i++) { list[i].open = true; opened.push(list[i]); }
-    });
-    window.addEventListener('afterprint', function () {
-        for (var i = 0; i < opened.length; i++) opened[i].open = false;
-        opened = [];
-    });
-})();
 ```
 
 - 不新增玩法交互控件;加载骨架、toast、模态框与多步流程不适用于静态报告。空数据、不适用或未达门槛时用可见文本说明原因与影响范围,不要只留空白图或 0。

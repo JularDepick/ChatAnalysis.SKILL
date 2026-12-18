@@ -358,7 +358,7 @@ This SKILL consumes significant TOKEN (often millions). Make sure you can afford
 
 Analysis output includes multiple form directories, each handling sensitive content differently:
 
-- **`.full/`** — Full version (default). Serious illegal/pornographic content is automatically collapsed with `<details>` (HTML) or wrapped in comment markers (Markdown); general sensitive content (controversial remarks, etc.) stays in the main text with visual warnings (md blockquotes / HTML red-bordered divs)
+- **`.full/`** — Full version (default). Serious illegal/pornographic content is automatically collapsed with `<details>` (HTML) or wrapped in comment markers (Markdown); general sensitive content (controversial remarks, etc.) stays in the main text with warning blockquotes containing visible warning text (Markdown / HTML)
 - **`.pure/`** — Clean version. Automatically removes serious sensitive blocks, derived from `.full/`
 - **`.sensitive/`** — Sensitive markers / sensitive content showcase (optional). Contains only markers by default; upgraded to full content excerpts when the "sensitive content showcase" is enabled
 - **`.parts/`** — Chunked output (optional). Full content split into chunks, part of the "sensitive content showcase" module
@@ -411,7 +411,7 @@ Use `python`, not `python3`.
 It depends on message volume and the number of parallel sub-agents, as well as the runtime environment and model speed. We recommend starting with a smaller dataset to evaluate.
 
 **Q: A Bot account generates too many messages — what do I do?**
-Consider excluding the Bot from the "active users" ranking and analyzing it separately.
+Confirmed Bot accounts are excluded from human rankings, profiles and `N_H`; high message volume alone is not evidence of a Bot. Suspected Bots stay in the main analysis, with a sensitivity check excluding them.
 
 **Q: Can I deploy the output to a web page?**
 Yes. The output is pure frontend HTML. The hand-written static route uses relative paths throughout and can be uploaded to any static host; VitePress 1.x must be deployed under the path matching `base`, and changing the deployment path requires a rebuild.
