@@ -22,8 +22,13 @@ ALLOWED_ROUTES = {"static", "vitepress"}
 ALLOWED_FORMS = (".full", ".pure", ".parts", ".whole", ".sensitive")
 STATIC_LAYOUTS = {"Standard", "Wide", "Magazine", "Compact"}
 STATIC_THEMES = {"Apple", "Nord", "Dracula", "Gruvbox", "Solarized"}
-VP_DEFAULT_LAYOUT = "vitepress-default-docs"
-VP_DEFAULT_THEME = "vitepress-default"
+THEME_PALETTE_SIGNATURES = {
+    "apple": ("#0065d3", "#0056b3", "#1d1d1f", "#f5f5f7", "#2b94ff", "#98989f"),
+    "nord": ("#eceff4", "#2e3440", "#466488", "#8fc4d3", "#8fbcbb", "#d8dee9"),
+    "dracula": ("#282a36", "#f8f8f2", "#8d4aa8", "#c29cf9", "#bd93f9", "#ff7575"),
+    "gruvbox": ("#fbf1c7", "#282828", "#86570f", "#e4b250", "#fabd2f", "#bdc027"),
+    "solarized": ("#fdf6e3", "#002b36", "#1b6193", "#6fb4e5", "#32c0b5", "#eee8d5"),
+}
 DANGEROUS_URL_SCHEMES = {"javascript", "data", "vbscript", "file", "blob"}
 
 
@@ -875,30 +880,63 @@ def _theme_source_texts(output: Path, sites: list[object]) -> list[tuple[Path, s
     return results
 
 
+def is_vitepress_default_marker(value: str) -> bool:
+    text = value.strip().lower()
+    compact = re.sub(r"[\s_]+", "-", text)
+    if any(token in compact for token in ("vitepress-default", "default-docs", "default-doc", "default-theme", "docs-default", "default-appearance")):
+        return True
+    if compact in {"default", "defaults", "default-layout", "default-site", "docs-site", "vitepress"}:
+        return True
+    return any(token in value for token in ("默认主题", "默认文档", "默认外观"))
+
+
 def vitepress_custom_theme_evidence(output: Path, sites: list[object]) -> bool:
-    for path, text in _theme_source_texts(output, sites):
+    sources = _theme_source_texts(output, sites)
+    if not sources:
+        return False
+    entry_wired = False
+    implementation = False
+    for path, text in sources:
         suffix = path.suffix.lower()
         name = path.name.lower()
+        if path.parent.name.lower() == "theme" and name.startswith("index.") and suffix in {".ts", ".js", ".mts", ".cts", ".tsx", ".jsx"}:
+            if re.search(r"(?:\bfrom\s+|import\s*\(\s*)['\"]\.\.?/", text):
+                entry_wired = True
+            if re.search(r"\bLayout\b\s*(?::|,|\})", text) or "defineComponent" in text or re.search(r"\bh\s*\(", text) or "createApp" in text:
+                entry_wired = True
         if suffix == ".vue":
-            return True
-        if suffix in {".ts", ".js", ".mts", ".cts", ".tsx", ".jsx"}:
-            if name.startswith("index."):
-                if re.search(r"\bLayout\s*[:=]", text) or re.search(r"from\s+['\"]\./", text) or "defineComponent" in text or "createApp" in text:
-                    return True
-            elif re.search(r"defineComponent|<template|\bh\(|\bLayout\b|data-layout|magazine-grid|wide-layout|person-card|stat-band|event-detail|margin-note", text, re.IGNORECASE):
-                return True
-        if suffix in {".css", ".scss", ".sass"}:
-            if re.search(r"data-layout|magazine-grid|wide-layout|\.stat-band|\.margin-note|\.event-detail|\.person-card|\.danger-title|\.table-scroll", text, re.IGNORECASE):
-                return True
-            if name != "custom.css" and len(text.strip()) > 200:
-                return True
-    return False
+            template = re.search(r"<template[^>]*>(.*?)</template>", text, re.DOTALL | re.IGNORECASE)
+            if template and re.search(r"<[A-Za-z][^>]*>", template.group(1)):
+                implementation = True
+            if re.search(r"<script[^>]*>[\s\S]{20,}?</script>", text, re.IGNORECASE):
+                implementation = True
+        elif suffix in {".ts", ".js", ".mts", ".cts", ".tsx", ".jsx"}:
+            if re.search(r"\bdefineComponent\s*\(|\bh\s*\(|render\s*:", text) or re.search(r"data-layout|magazine-grid|wide-layout|stat-band|person-card|event-detail|margin-note", text, re.IGNORECASE):
+                implementation = True
+    return entry_wired and implementation
+
+
+def vitepress_theme_evidence(output: Path, sites: list[object], theme: str) -> str | None:
+    combined = "\n".join(text for _, text in _theme_source_texts(output, sites)).lower()
+    if not combined.strip():
+        return None
+    signature = THEME_PALETTE_SIGNATURES.get(theme.strip().lower())
+    if signature:
+        hits = [color for color in signature if color in combined]
+        if len(hits) >= 2:
+            return f"palette colors {', '.join(hits[:3])}"
+    token = re.escape(theme.strip().lower())
+    for pattern in (rf"--[a-z0-9_-]*{token}", rf"['\"]{token}['\"]\s*:", rf"\b{token}\s*:\s*\{{"):
+        match = re.search(pattern, combined)
+        if match:
+            return f"theme token {match.group(0)!r}"
+    return None
 
 
 def vitepress_layout_evidence(output: Path, sites: list[object], layout: str) -> bool:
-    if layout == VP_DEFAULT_LAYOUT:
-        return True
     combined = "\n".join(text for _, text in _theme_source_texts(output, sites)).lower()
+    if not combined.strip():
+        return False
     tokens = {
         "magazine": ("magazine-grid", "magazine-card", "data-layout=\"magazine\"", "data-layout='magazine'", "magazine-layout"),
         "wide": ("wide-layout", "data-layout=\"wide\"", "data-layout='wide'", "toc-sidebar"),
@@ -911,13 +949,17 @@ def vitepress_layout_evidence(output: Path, sites: list[object], layout: str) ->
 
 def validate_design_manifest(output: Path, report: Report, manifest: dict[str, object]) -> None:
     route = manifest.get("html_route")
+    mode = manifest.get("output_mode")
+    html_task = mode in {"html", "all"} or route in ALLOWED_ROUTES
     design = manifest.get("design")
     if design is None:
-        if route == "vitepress":
-            if manifest.get("layout") is not None or manifest.get("theme") is not None:
-                report.warn("output_manifest.json: legacy top-level layout/theme are not effective declarations; add design.requested, design.effective and design.differences to verify the VitePress design")
-            else:
-                report.warn("output_manifest.json: design is missing; VitePress effective layout/theme was not verified")
+        if html_task:
+            report.error("output_manifest.json: design is required for html/all; design.requested must record the selected layout and theme and design.effective must equal it")
+            if route == "vitepress":
+                if manifest.get("layout") is not None or manifest.get("theme") is not None:
+                    report.warn("output_manifest.json: legacy top-level layout/theme are not effective declarations; add design.requested, design.effective and design.custom_theme=true with a custom theme")
+                else:
+                    report.warn("output_manifest.json: design is missing; VitePress effective layout/theme was not verified")
         return
     if not isinstance(design, dict):
         report.error("output_manifest.json: design must be an object")
@@ -932,17 +974,30 @@ def validate_design_manifest(output: Path, report: Report, manifest: dict[str, o
         effective = {}
     req_layout = requested.get("layout")
     req_theme = requested.get("theme")
-    if req_layout is not None and not isinstance(req_layout, str):
-        report.error("output_manifest.json: design.requested.layout must be a string or null")
+    req_layout_ok = False
+    if isinstance(req_layout, str) and req_layout.strip():
+        req_layout_ok = True
+    elif req_layout is None:
+        if html_task:
+            report.error("output_manifest.json: design.requested.layout must be a non-empty string for html/all; null is not allowed")
+    else:
+        report.error("output_manifest.json: design.requested.layout must be a non-empty string")
         req_layout = None
-    if req_theme is not None:
-        if isinstance(req_theme, list):
-            if not req_theme or not all(isinstance(item, str) and item.strip() for item in req_theme):
-                report.error("output_manifest.json: design.requested.theme must be a non-empty string, a non-empty string array, or null")
-                req_theme = None
-        elif not isinstance(req_theme, str):
-            report.error("output_manifest.json: design.requested.theme must be a string, a string array, or null")
+    req_theme_ok = False
+    if isinstance(req_theme, list):
+        if req_theme and all(isinstance(item, str) and item.strip() for item in req_theme):
+            req_theme_ok = True
+        else:
+            report.error("output_manifest.json: design.requested.theme must be a non-empty string or a non-empty array of non-empty strings")
             req_theme = None
+    elif isinstance(req_theme, str) and req_theme.strip():
+        req_theme_ok = True
+    elif req_theme is None:
+        if html_task:
+            report.error("output_manifest.json: design.requested.theme must be a non-empty string or non-empty string array for html/all; null is not allowed")
+    else:
+        report.error("output_manifest.json: design.requested.theme must be a non-empty string or a non-empty string array")
+        req_theme = None
     eff_layout = effective.get("layout")
     eff_theme = effective.get("theme")
     if not isinstance(eff_layout, str) or not eff_layout.strip():
@@ -959,38 +1014,38 @@ def validate_design_manifest(output: Path, report: Report, manifest: dict[str, o
     custom = custom_claim is True
     vp = manifest.get("vitepress")
     sites = vp.get("sites") if isinstance(vp, dict) and isinstance(vp.get("sites"), list) else []
-    if route == "vitepress" and eff_layout is not None and eff_theme is not None:
+    if route == "vitepress":
+        for field_name, value in (("layout", eff_layout), ("theme", eff_theme)):
+            if value is not None and is_vitepress_default_marker(value):
+                report.error(f"output_manifest.json: design.effective.{field_name} {value!r} is a VitePress default docs marker; VitePress must implement the selected design system through a custom Vue theme, not the default theme")
         if not custom:
-            if eff_layout != VP_DEFAULT_LAYOUT or eff_theme != VP_DEFAULT_THEME:
-                report.error(f"output_manifest.json: without design.custom_theme=true, VitePress design.effective must be layout={VP_DEFAULT_LAYOUT!r} and theme={VP_DEFAULT_THEME!r}; got layout={eff_layout!r}, theme={eff_theme!r}")
+            report.error("output_manifest.json: VitePress route requires design.custom_theme=true with a real custom Vue theme implementing the selected design system; the default VitePress theme is only a build skeleton and is not a valid delivery")
         else:
             if not vitepress_custom_theme_evidence(output, sites):
                 report.error("output_manifest.json: design.custom_theme is true but no custom VitePress theme implementation was found; the default theme entry or variable-only CSS is not a custom theme")
-            if eff_layout != VP_DEFAULT_LAYOUT and not vitepress_layout_evidence(output, sites, eff_layout):
+            if eff_layout is not None and not is_vitepress_default_marker(eff_layout) and not vitepress_layout_evidence(output, sites, eff_layout):
                 report.error(f"output_manifest.json: design.effective.layout {eff_layout!r} has no matching custom theme layout evidence")
-            if eff_theme != VP_DEFAULT_THEME:
-                combined = "\n".join(text for _, text in _theme_source_texts(output, sites)).lower()
-                if eff_theme.lower() not in combined:
-                    report.warn(f"output_manifest.json: design.effective.theme {eff_theme!r} is not named in custom theme sources; verify the palette is actually implemented")
-    if route != "vitepress" and custom:
+            if eff_theme is not None and not is_vitepress_default_marker(eff_theme):
+                evidence = vitepress_theme_evidence(output, sites, eff_theme)
+                if evidence is None:
+                    if eff_theme.strip().lower() in THEME_PALETTE_SIGNATURES:
+                        reason = "expected at least two palette colors from frontend_spec 2.3 or a theme-named token such as --apple-accent"
+                    else:
+                        reason = "the value is not one of the five frontend_spec themes, so no palette signature was checked"
+                    report.warn(f"output_manifest.json: design.effective.theme {eff_theme!r} has no palette or theme-variable evidence in the custom VitePress theme sources; {reason}; verify that the selected theme is actually implemented")
+                else:
+                    report.info["design_theme_evidence"] = evidence
+    elif custom:
         report.warn("output_manifest.json: design.custom_theme only applies to the VitePress route")
-    different = False
-    if isinstance(req_layout, str) and eff_layout is not None and req_layout != eff_layout:
-        different = True
-    if isinstance(req_theme, str) and eff_theme is not None and req_theme != eff_theme:
-        different = True
-    if isinstance(req_theme, list) and eff_theme is not None and (len(req_theme) != 1 or req_theme[0] != eff_theme):
-        different = True
+    if req_layout_ok and eff_layout is not None and req_layout != eff_layout:
+        report.error(f"output_manifest.json: design.effective.layout {eff_layout!r} does not equal design.requested.layout {req_layout!r}; both routes must implement the selected layout, and design.differences cannot exempt an unimplemented design; after explicit user agreement rewrite design.requested to the agreed value")
+    if req_theme_ok and eff_theme is not None:
+        theme_matches = (isinstance(req_theme, str) and req_theme == eff_theme) or (isinstance(req_theme, list) and len(req_theme) == 1 and req_theme[0] == eff_theme)
+        if not theme_matches:
+            report.error(f"output_manifest.json: design.effective.theme {eff_theme!r} does not equal design.requested.theme {req_theme!r}; both routes must implement the selected theme, and design.differences cannot exempt an unimplemented design; after explicit user agreement rewrite design.requested to the agreed value")
     differences = design.get("differences")
-    if differences is not None:
-        if not isinstance(differences, list) or not all(isinstance(item, str) and item.strip() for item in differences):
-            report.error("output_manifest.json: design.differences must be an array of non-empty strings")
-        elif different and not differences:
-            report.error("output_manifest.json: design.requested differs from design.effective; design.differences must be non-empty")
-    elif different:
-        report.error("output_manifest.json: design.requested differs from design.effective; design.differences is required and must be non-empty")
-    if different:
-        report.warn("output_manifest.json: requested design differs from the effective design; disclose each difference in README.ai.md and the delivery notes")
+    if differences is not None and (not isinstance(differences, list) or not all(isinstance(item, str) and item.strip() for item in differences)):
+        report.error("output_manifest.json: design.differences must be an array of non-empty strings")
 
 
 def validate_manifest(output: Path, report: Report, allow_legacy: bool = False) -> dict[str, object] | None:
@@ -1072,7 +1127,7 @@ def validate_manifest(output: Path, report: Report, allow_legacy: bool = False) 
     md_layout = data.get("md_layout")
     if md_layout not in (None, "flat", "grouped"):
         report.warn(f"output_manifest.json: unknown md_layout: {md_layout!r}")
-    if "design" in data or route == "vitepress":
+    if mode in {"html", "all"} or "design" in data or route == "vitepress":
         validate_design_manifest(output, report, data)
     report.info["manifest"] = {"output_mode": mode, "html_route": route, "forms": forms_list}
     return data

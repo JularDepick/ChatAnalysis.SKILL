@@ -109,7 +109,7 @@ for q in maxims['quotes']:
 
 - `status`: `pass`、`fail` 或 `unverified`。任一必检项为 `fail` 或 `unverified` 时,顶层 `ok` 不得为 `true`,交付说明不得写“全部通过”。
 - `viewport`: 视口尺寸,例如 `1440x1000`、`768x1024`、`375x812`。
-- `theme`: 浅色或暗色;VitePress 默认外观只记为 `vitepress-default`。
+- `theme`: 浅色或暗色(`light` 或 `dark`)。两条路线都按用户选定主题验收;VitePress 也使用用户选定主题的自定义主题实现,不再有 `vitepress-default` 记录;主题名与明暗状态可写在 `notes` 或 `evidence` 中。
 - `access`: `http`、`file` 或 `none`;未真实打开页面时写 `none` 并将状态标为 `unverified`。
 - `evidence`: 截图路径或计算样式、DOM 计数等测量值;没有证据不得写 `pass`。
 

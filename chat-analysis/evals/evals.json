@@ -65,13 +65,15 @@
     {
       "id": 5,
       "name": "vitepress-route",
-      "prompt": "分析 evals/files/group_sample.jsonl 并生成 HTML。用户在 Phase 0.3 选择 VitePress 路线与默认主题;若当前环境没有 Node 或未授权安装依赖,请按 SKILL 要求告知并取得回退确认。",
-      "expected_output": "Node 与依赖可用且获授权时,生成 .output/vitepress/sites/<name>/ 源并构建到 .output/vitepress/dist/<name>/,发布到 .output/html/<form>/,output_manifest.json 记录 html_route=vitepress;不可用时不得静默切换,应告知并回退。",
+      "prompt": "分析 evals/files/group_sample.jsonl 并生成 HTML。用户在 Phase 0.3 选择 VitePress 路线、Apple 主题与 Standard 布局;若当前环境没有 Node 或未授权安装依赖,请按 SKILL 要求告知并取得回退确认。",
+      "expected_output": "Node 与依赖可用且获授权时,以真实自定义 Vue 主题实现 frontend_spec 的报告设计系统(包括 Apple 主题、Standard 布局与报告组件),生成 .output/vitepress/sites/<name>/ 源并构建到 .output/vitepress/dist/<name>/,发布到 .output/html/<form>/,output_manifest.json 记录 html_route=vitepress、design.requested.layout=Standard、design.requested.theme=Apple、design.effective 与 requested 相等、design.custom_theme=true;不得以 VitePress 默认主题或默认文档外观交付。不可用时不得静默切换,应告知并回退。",
       "files": [
         "evals/files/group_sample.jsonl"
       ],
       "assertions": [
-        "if VitePress is built, output_manifest.json records html_route vitepress and each site's source, dist and published paths",
+        "if VitePress is built, output_manifest.json records html_route vitepress, each site's source, dist and published paths, design.requested.layout=Standard, design.requested.theme=Apple, design.effective equal to requested, and design.custom_theme=true",
+        "the VitePress deliverable uses a real custom Vue theme implementing frontend_spec, including the selected Apple theme, Standard layout and report components, rather than the default VitePress docs appearance",
+        "design.effective is not vitepress-default or another default docs marker; design.differences does not exempt an unimplemented design",
         "the published form matches the VitePress dist output",
         ".pure is built from a separate sanitized source when generated",
         "when Node or dependencies are unavailable, the assistant explains the limitation and asks before falling back to static"
