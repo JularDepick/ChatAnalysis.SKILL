@@ -46,13 +46,13 @@ chat-analysis/
 
 ## 输出契约
 
-- 输出模式为 `md`、`html`(默认)或 `all`;`html` / `all` 必须在 Phase 0.3 由用户明确选择 HTML 路线,不存在默认路线。配置卡缺失路线或用户未选时,须在进入 HTML 生成前重新询问,不得代选。
-- 路线选择前先采集是否必须 `file://`、是否要求报告专用视觉、是否接受默认文档站、是否接受 alpha;要求报告专用视觉或离线完整交互时明确推荐 `static`。产物 HTML 所有本地 `href` / `src` 与页面链接必须相对,这是硬门槛。
-- 零依赖手写静态包(`static`): 运行时手写 HTML + CSS + JS,无框架、无 CDN、无外部依赖,支持 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts` 全部形式目录与 `file://` 离线浏览;只有用户明确选择后使用,不是默认路线。
-- VitePress 文档站构建(`vitepress`): 源在 `.output/vitepress/sites/<name>/`,构建到 `.output/vitepress/dist/<name>/`,再发布到 `.output/html/<形式>/`;需要 Node.js 与用户授权的依赖安装。优先用 2.x alpha 的 `base: './'`;稳定 1.x 产生根绝对引用时必须取消资源哈希或后处理全部引用并重新验收,否则不得交付。默认主题只承诺文档式导航、侧栏、本地搜索与默认外观,不提供也不得记录为已实现的 Magazine/Wide/Compact 手写布局或完整 Apple/五主题设计。`alpha_accepted: true` 只可由明确肯定选项得出。
-- 新任务生成 `.output/output_manifest.json`,记录模式、实际生效路线、形式、入口、回退与 `design.requested` / `design.effective`。VitePress 无真正自定义主题时 `effective.layout` 固定 `vitepress-default-docs`、`effective.theme` 固定 `vitepress-default`,请求的 Magazine/Apple 只能留在 `requested`;请求与生效不同时 `differences` 必须非空,`README.ai.md` 必须逐项披露差异。可选 `design.custom_theme` 仅在实际实现自定义主题并有源码与浏览器证据时为 `true`。兼容旧顶层 `layout`/`theme` 只视为请求值,不代表已实现。可按 references/validation_examples.md 的验收思路自行编写校验并保存校验记录。
+- 输出模式为 `md`、`html` 或 `all`,由用户明确选择;`html` / `all` 的 HTML 路线须在进入 Phase 1 前的配置卡由用户明确选择,不存在默认路线。路线缺失或超时停在“待配置确认”并只补问路线,不得进入 Phase 1 或生成 HTML,不得代选。
+- 路线选择前先采集是否必须 `file://` 直开及 `file://` 下完整交互、是否接受 HTTP(S) 静态托管、Node.js 与 npm 是否可用、是否愿意授权安装依赖、是否接受 alpha;要求零构建依赖或 Node 不可用时推荐 `static`。`static` 与 `vitepress` 交付同一份报告型静态网站,设计、结构、玩法组件、主题与布局、可访问性、打印、响应式、相对路径、nginx 任意子路径与离线阅读执行同一套验收;路线选择只影响生成方式与构建依赖,不影响质量等级或功能范围。产物 HTML 所有本地 `href` / `src` 与页面链接必须相对,这是硬门槛。
+- 零依赖手写静态包(`static`): 运行时手写 HTML + CSS + JS,无框架、无 CDN、无外部依赖,支持 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts` 全部形式目录与 `file://` 离线浏览;实现 [references/frontend_spec.md](references/frontend_spec.md) 全套设计系统。只有用户明确选择后使用,不是默认路线。
+- VitePress 自定义主题构建(`vitepress`): 源在 `.output/vitepress/sites/<name>/`,构建到 `.output/vitepress/dist/<name>/`,再发布到 `.output/html/<形式>/`;需要 Node.js 与用户授权的依赖安装。必须用自定义 Vue 主题、组件或等价扩展实现 [references/frontend_spec.md](references/frontend_spec.md) 的完整设计系统与报告组件;VitePress 默认主题只是构建骨架,仅启用默认主题、只调品牌色或只改导航不合格。优先用 2.x alpha 的 `base: './'`;稳定 1.x 产生根绝对引用时必须取消资源哈希或后处理全部引用并重新验收,否则不得交付。`alpha_accepted: true` 只可由明确肯定选项得出。
+- 新任务生成 `.output/output_manifest.json`,记录模式、实际生效路线、形式、入口、回退与 `design.requested` / `design.effective`。两条路线都必须真实实现用户选定的布局与主题,`effective` 必须等于用户最终同意的 `requested`(变更须先更新 `requested` 再验收);不得预设 VitePress 的 effective 为默认主题值。`design.custom_theme` 仅在实际实现 VitePress 自定义主题并有源码与浏览器证据时为 `true`;`design.differences` 只记录用户明确同意变更后的实际差异,不得用作默认主题降格或未实现设计的挡箭牌。请求与生效不同且无用户明确同意时不得交付。兼容旧顶层 `layout`/`theme` 只视为请求值,不代表已实现。可按 references/validation_examples.md 的验收思路自行编写校验并保存校验记录。
 - `.whole` 仍在 `html/.whole/chat.html` 且自身自包含。仅用户明确要求且实际生成时,`.full`/`.pure` 才可放指向它的可选导航 `<a>` 链接: 形式根首页为 `../.whole/chat.html`,更深目录按层级增加 `../`;未生成不得输出入口。只允许这一导航链接,不得跨形式引用 CSS/JS/图片/iframe 等资源,其他形式互链仍禁止。
-- 合格形式目录可直接放到 nginx 根路径或任意子路径,例如 `/chat-analysis/reports/full/`;页面、CSS、JS、字体、媒体与分页链接全部按当前页面位置解析,不要求 `base` 与部署路径一致。完整契约见 [references/output_structure.md](references/output_structure.md);路线细节见 [references/html_output_routes.md](references/html_output_routes.md)。
+- 两条路线的合格形式目录都可直接放到 nginx 根路径或任意子路径,例如 `/chat-analysis/reports/full/`;页面、CSS、JS、字体、媒体与分页链接全部按当前页面位置解析,不要求 `base` 与部署路径一致。完整契约见 [references/output_structure.md](references/output_structure.md);路线细节见 [references/html_output_routes.md](references/html_output_routes.md)。
 
 ## 可选玩法: 事件时间线
 
@@ -75,4 +75,4 @@ chat-analysis/
 - 仓库开发校验命令与说明见 [scripts/README.md](../scripts/README.md)。
 - 评测资产与夹具见 [evals/README.md](evals/README.md)。
 
-自动校验不能替代语义复核;浏览器水合、Vue 模板注入与 JS 搜索索引仍需人工检查。验收时扫描 `dist` 与发布副本全部 HTML,排除协议外链、`#` 锚点和 `mailto:` 后,本地 `href` / `src` 不得不以 `/` 开头,本地目标须在形式目录内解析存在,并用无头浏览器或静态校验确认 nginx 子路径等价。VitePress 路线只按默认主题的实际能力复核,不得按未实现设计验收。
+自动校验不能替代语义复核;浏览器水合、Vue 模板注入与 JS 搜索索引仍需人工检查。验收时扫描 `dist` 与发布副本全部 HTML,排除协议外链、`#` 锚点和 `mailto:` 后,本地 `href` / `src` 不得不以 `/` 开头,本地目标须在形式目录内解析存在,并用无头浏览器或静态校验确认 nginx 子路径等价。两条路线按同一套设计系统、组件、可访问性与离线阅读验收;VitePress 的自定义主题必须真实实现 frontend_spec 全套设计,不得按未实现设计验收。

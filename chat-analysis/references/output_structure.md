@@ -20,12 +20,12 @@
 
 `html` / `all` 模式在 Phase 0.3 选择路线。路线必须由用户明确选择,不存在默认路线;选择约束与流程见 [html_output_routes.md](html_output_routes.md)。
 
-| 取值 | 名称 | 选择 | 交付根 |
+| 取值 | 名称 | 选择 | 交付根与生成方式 |
 |:---:|:---:|:---:|:---:|
-| `static` | 手写静态 | 用户明确选择 | `.output/html/<形式>/`,零外部依赖,支持全部形式目录与 `file://` |
-| `vitepress` | VitePress | 用户明确选择 | 仍为 `.output/html/<形式>/`;源在 `.output/vitepress/sites/`,构建到 `.output/vitepress/dist/`,再发布到形式目录 |
+| `static` | 零依赖手写静态包 | 用户明确选择 | `.output/html/<形式>/`;手写 HTML + CSS + JS,无外部依赖;支持全部形式目录与 `file://` 离线阅读 |
+| `vitepress` | VitePress 自定义主题构建 | 用户明确选择 | 仍为 `.output/html/<形式>/`;源在 `.output/vitepress/sites/`,以自定义 Vue 主题/组件构建到 `.output/vitepress/dist/`,再发布到形式目录;支持全部形式目录与 `file://` 离线阅读 |
 
-两条路线只替换 HTML 的生成方式,不改变输出模式、形式目录名称、入口语义与安全边界。详见 [html_output_routes.md](html_output_routes.md)。
+两条路线都是同一份报告型静态网站的生成方式: 设计、结构、玩法组件、主题与布局、可访问性、打印、响应式、相对路径、nginx 任意子路径与离线阅读执行同一套验收;路线选择只影响生成方式与构建依赖,不影响质量等级或功能范围。`vitepress` 必须用自定义 Vue 主题、组件或等价扩展实现 [frontend_spec.md](frontend_spec.md) 全套设计系统;默认主题只是构建骨架,不是合格交付。详见 [html_output_routes.md](html_output_routes.md)。
 
 ### 1.3 必需与可选文件
 
@@ -58,7 +58,7 @@
 
 ---
 
-## 2. 标准布局(手写静态路线)
+## 2. 标准交付目录(手写静态路线示例)
 
 ```text
 workdir/                          — 工作目录
@@ -165,7 +165,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 - 默认扁平放置;用户可在 Phase 0 要求按分类分子目录。
 - 分组模式子目录: `analyse/`、`report/`、`topic/`、`personality/`、`adventures/`。
 - `brilliant.md` 与 `legendary.md` 始终在 `md/` 根目录,无论是否启用分组模式。
-- 手写静态路线的映射示例: `md/brilliant.md` → `html/.full/more/brilliant/index.html`。
+- 两条路线的报告页映射相同,例如: `md/brilliant.md` → `html/.full/more/brilliant/index.html`。
 - 可选事件时间线报告 `md/event-timeline.md` 始终在 `md/` 根目录;对应页面为 `html/<形式>/more/event-timeline/index.html`,仅启用时生成。
 - 三个可选纯文本报告 `md/person-cards.md`、`md/chat-poster.md`、`md/maxims.md` 始终在 `md/` 根目录,仅在启用对应玩法时生成。
 - `html` 模式下 `md/` 可被后续重渲染覆盖;`all` 模式下 `md/` 受保护;`md` 模式下它是唯一报告产物。
@@ -174,13 +174,13 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 - 从 `md/` 渲染生成;`md` 模式不生成。
 - 下含若干 `.xxx/` 形式目录,每个是独立交付单元。
-- 手写静态路线内部含 `.assets/` 与 `resources/`;VitePress 路线内部含 `assets/`(带哈希)与 `resources/`,不要求 `.assets/`。
+- `static` 路线内部含 `.assets/` 与 `resources/`;`vitepress` 路线内部含 `assets/`(可带哈希)与 `resources/`,不要求 `.assets/`;两者都须包含完整页面与同一套设计系统产物。
 
 ### 形式目录(.xxx/)
 
 每个 `.xxx/` 形式目录的页面与资源完全自包含,可独立部署。唯一允许的跨形式普通导航是下方 `.full`/`.pure` 指向已生成 `.whole/chat.html` 的可选链接:
 
-| 形式目录 | 说明 | 手写静态路线的派生方式 |
+| 形式目录 | 说明 | 派生方式 |
 |:---:|:---:|:---:|
 | `.full/` | 完整版(默认),敏感内容用 `<details>` 隐藏 | 基准,直接从 `md/` 渲染 |
 | `.pure/` | 纯净版 | 只移除完整敏感块;可从同一 md 源过滤敏感块后渲染,或从 `.full/` 仅删除 `details.sensitive-block`;VitePress 路线须从独立源构建 |
@@ -253,7 +253,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 }
 ```
 
-`design.requested` 与 `design.effective` 都含 `layout` 与 `theme`,字段定义、VitePress 默认主题的固定 effective 值与差异披露以 [html_output_routes.md](html_output_routes.md) 3.9 节为准;不得把请求值当作已实现值。`static` 的 effective 为用户实际选定的布局与主题;`vitepress` 无真正自定义主题时,effective 固定为 `vitepress-default-docs` / `vitepress-default`。`design.custom_theme` 与 `design.differences` 按路线文档记录;请求与生效不同或仅部分满足时 differences 必须非空,并在 `README.ai.md` 逐项披露。旧顶层 `layout`/`theme` 只按 requested 兼容读取,不代表已实现。
+`design.requested` 与 `design.effective` 都含 `layout` 与 `theme`,字段定义以 [html_output_routes.md](html_output_routes.md) 3.9 节为准。两条路线都必须真实实现用户选定的布局与主题,`design.effective` 必须等于 `design.requested`;不得预设 VitePress 的 `effective` 为默认主题值,也不得只在 `requested` 保留未实现的请求。`design.custom_theme` 仅在实际实现 VitePress 自定义主题并有源码与浏览器证据时为 `true`;仅启用默认主题或只调品牌色不得写 `true`,也不得交付。`design.differences` 仅在用户明确同意变更请求后记录实际差异,不得用作默认主题降格或未实现设计的挡箭牌;经同意的差异须在 `README.ai.md` 逐项披露。旧顶层 `layout`/`theme` 只按 requested 兼容读取,不代表已实现。
 
 VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记录 `version`、`base`、`relocatable`、`clean_urls`、`install_authorized` 与 `sites`。每个 `sites` 项含 `form`、`source`、`dist`、`published`、`entry`,路径均为相对 `.output/` 的相对路径。示例见 [html_output_routes.md](html_output_routes.md)。
 
@@ -290,16 +290,16 @@ VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记
 ### .output/README.ai.md — 复用指南
 
 - 在 `.output/` 根目录生成,包含分析概况、输出架构、目录结构、数据来源、`chat_stats.json` 关键字段、焦点用户、复用指南。
-- 说明实际输出模式与 HTML 路线;VitePress 路线写明 Node 版本要求、安装是否获授权、`base`、`dist` 与发布目录、预览命令以及 `node_modules/` 不属于交付物。
+- 说明实际输出模式与 HTML 路线;VitePress 路线写明 Node 版本要求、安装是否获授权、`base`、`dist` 与发布目录、预览命令、自定义主题与设计系统的实现及验收、`design.requested` 与 `design.effective` 的对应,以及 `node_modules/` 不属于交付物。
 - 数据来源不得包含绝对路径或未脱敏原始标识。
 
 ---
 
 ## 4. 部署与迁移
 
-### 4.1 手写静态路线:部署单个形式目录
+### 4.1 部署单个形式目录
 
-将任意一个 `.xxx/` 目录复制到静态服务器即可正常运行。所有资源依赖(CSS/JS/媒体/页面)均在目录内部。若该形式含指向 `.whole/chat.html` 的可选导航,单独部署时须让同级 `.whole/` 在相同相对位置可达;不部署 `.whole/` 时应在生成或打包阶段移除该可选入口并重新校验,不得交付悬空链接。
+两条路线都将任意一个 `.xxx/` 目录复制到静态服务器即可正常运行。所有资源依赖(CSS/JS/媒体/页面)均在目录内部。若该形式含指向 `.whole/chat.html` 的可选导航,单独部署时须让同级 `.whole/` 在相同相对位置可达;不部署 `.whole/` 时应在生成或打包阶段移除该可选入口并重新校验,不得交付悬空链接。
 
 ```text
 # 复制 .pure/ 到服务器
@@ -307,7 +307,7 @@ cp -r html/.pure/ /var/www/chat-analysis/
 
 # 目录结构(服务器上)
 /chat-analysis/
-├── .assets/          ← CSS/JS(自包含)
+├── .assets/          ← static 的 CSS/JS(自包含)
 ├── resources/        ← 媒体文件(自包含)
 ├── index.html        ← 首页
 ├── analyse/          ← 统计分析页
@@ -318,36 +318,36 @@ cp -r html/.pure/ /var/www/chat-analysis/
 └── more/             ← 精彩/神人发言页
 ```
 
-**相对路径保证:** 目录内所有本地 `href` / `src` 均使用相对路径,迁移后无需修改。页面链接按当前页位置计算,资源引用使用 `.assets/style.css` 等相对形式。
+**相对路径保证:** 目录内所有本地 `href` / `src` 均使用相对路径,迁移后无需修改。页面链接按当前页位置计算;`static` 资源引用使用 `.assets/style.css` 等相对形式,`vitepress` 使用 `assets/` 下构建资源的相对引用。上图为 `static` 样例,`vitepress` 以 `assets/` 取代 `.assets/`。
 
-### 4.2 手写静态路线:部署整个 html/ 目录
+### 4.2 部署整个 html/ 目录
 
 将整个 `html/` 目录部署到服务器,包含所有形式目录。除 `.full`/`.pure` 指向 `.whole/chat.html` 的可选普通导航外,各形式目录之间没有交叉引用;该导航不计为资源依赖,但要保留入口则目标 `.whole/` 必须可达。用户可以选择部署哪些形式目录。
 
-### 4.3 手写静态路线:选择性部署多个形式目录
+### 4.3 选择性部署多个形式目录
 
 用户可以选择部署任意组合的形式目录,例如只部署 `.full/` 与 `.pure/` 到不同路径。每个目录的页面与资源独立运行,互不依赖;含 `.whole` 可选入口的副本需按 4.1 同时提供同级目标或移除入口。
 
 ### 4.4 迁移检查清单
 
-- [ ] 目标 `.xxx/` 目录包含其路线所需的资源子目录(手写静态为 `.assets/` 与 `resources/`;VitePress 为 `assets/` 与 `resources/`)。
+- [ ] 目标 `.xxx/` 目录包含其路线所需的资源子目录(`static` 为 `.assets/` 与 `resources/`;`vitepress` 为 `assets/` 与 `resources/`)。
 - [ ] 两条路线产出的全部 HTML 中,本地 `href` / `src` 与页面链接均为相对路径,无任何以 `/` 开头的本地引用。
 - [ ] 页面内锚点使用裸 `#id`;协议外链与 `mailto:` 不属于本地资源引用。
 - [ ] 把形式目录部署到 nginx 的任意子路径后,在浏览器中测试首页、分页、CSS、JS、字体、媒体与主题切换。
-- [ ] VitePress 路线在 HTTP(S) 下测试水合与本地搜索;若使用 `file://`,确认只承诺无脚本的阅读与导航。
-- [ ] 无文件系统绝对路径、无 `file://` 引用、无越界路径、无未授权外部请求;VitePress 的根绝对链接视为交付失败。
+- [ ] 两条路线在 `file://` 下都能离线阅读预渲染正文、样式、媒体与相对导航。VitePress 路线在 HTTP(S) 下测试水合、主题切换与交互;若要求 `file://` 下完整交互,核实自定义主题是否真实提供并验证,否则按路线文档重新选择或经确认调整约束,不得降格。
+- [ ] 无文件系统绝对路径、无 `file://` 引用、无越界路径、无未授权外部请求;两条路线的根绝对链接都视为交付失败。
 - [ ] 指向 `.whole/chat.html` 的链接仅出现在 `.full`/`.pure` 的普通导航 `<a>` 中,目标实际存在,路径从形式根首页起为 `../.whole/chat.html` 且每深一级加一个 `../`;未生成 `.whole` 时没有入口或占位链接。
 - [ ] 已按授权脱敏;交付物无原始标识与未清理的媒体元数据。
 - [ ] 未把 `node_modules/`、构建缓存、原始数据或整个 `.output/` 上传为公开报告。
 
-### 4.5 VitePress 路线的部署要点
+### 4.5 VitePress 路线部署要点
 - 部署对象是 `.output/html/<形式>/`,不是 `.output/vitepress/`。
 - 合格产物可直接放到 nginx 根路径或 `/chat-analysis/reports/full/` 这类任意子路径。页面、CSS、JS、字体、媒体与分页链接全部按当前页面位置解析,不要求 `base` 与部署路径一致,也不要求为不同挂载点重复构建。
 - 优先使用 2.x alpha 的 `base: './'` 生成相对路径;稳定 1.x 产生根绝对引用时必须取消资源文件名哈希或后处理全部引用并重新验收,否则不得交付。
-- `file://` 下只有预渲染内容与链接可用,没有水合与搜索;相对路径硬门槛仍须满足。
+- 两条路线都能在 `file://` 下离线阅读预渲染正文与相对链接;2.x alpha 的 `base: './'` 在 `file://` 下不水合,搜索、主题切换等交互需在 HTTP(S) 验证。若要求 `file://` 下完整交互,必须由自定义主题真实实现并验证。
 - 保持 `cleanUrls: false`;若启用,托管平台必须能把 `/foo` 无重定向映射到 `/foo.html`。
 - 详见 [html_output_routes.md](html_output_routes.md) 3.5 与 3.6 节。
-- VitePress 同样只允许 `.full`/`.pure` 的 `.whole` 可选导航例外;构建产物不能输出符合相对路径的普通 `<a>` 时不提供该入口,也不得引入 `.whole` 的资源。
+- VitePress 同样只允许 `.full`/`.pure` 的 `.whole` 可选导航例外;构建产物不能输出符合相对路径的普通 `<a>` 时不提供该入口,也不得引入 `.whole` 的资源。自定义主题与 frontend_spec 全套设计系统的验收见 [html_output_routes.md](html_output_routes.md) 3.7 节。
 
 
 ---
@@ -392,7 +392,7 @@ html/
 
 - [ ] `chat_stats.json` 与 `md/` 完整,统计一致。
 - [ ] 选中的形式目录齐全,入口存在,无孤立文件。
-- [ ] 手写静态路线的 `.assets/`、`resources/` 与相对链接完整;VitePress 路线的 `dist` 与 `html/<形式>/` 文件一致,全部本地 HTML 引用为相对路径且目标存在。
+- [ ] `static` 的 `.assets/`、`resources/` 与相对链接完整;`vitepress` 的 `dist` 与 `html/<形式>/` 文件一致,自定义主题与 frontend_spec 设计系统验收通过,全部本地 HTML 引用为相对路径且目标存在。
 - [ ] `.full` 的每个敏感标记独立转为 details;`.pure` 只移除敏感块,普通引用、范围声明、名言原话与事件正文未丢失;没有用 `^>` 删除全部引用块。
 - [ ] `validation.json` 的 `ui_checks` 覆盖首页、代表正文、已启用可选页与桌面/移动视口;存在 `fail`/`unverified` 时 `ok` 为 `false` 且交付说明未写“全部通过”。
 - [ ] `output_manifest.json` 与实际输出一致;`entry` 指向存在的文件。

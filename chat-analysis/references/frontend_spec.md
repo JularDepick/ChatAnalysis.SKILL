@@ -2,7 +2,7 @@
 
 > 本文档定义 HTML 输出的完整设计系统。Agent 在 Phase 3 渲染时参照本规范生成 CSS 和页面结构。
 > 与 `SKILL.md`(流程定义)、`script_writing_guide.md`(脚本模式)配合使用。
-> 本文是视觉、排版与可访问性要求的唯一事实源;`script_writing_guide.md` 第 3 节只保留脚本流程与模板,不重复视觉数值。VitePress 路线的实现限制见 [html_output_routes.md](html_output_routes.md)。
+> 本文是视觉、排版与可访问性要求的唯一事实源;`script_writing_guide.md` 第 3 节只保留脚本流程与模板,不重复视觉数值。本文设计系统同时适用于 `static` 与 `vitepress`: 两条路线交付同一套报告型静态网站,写作与验收处处等价;两者的源文件与构建方式见 [html_output_routes.md](html_output_routes.md)。
 
 ---
 
@@ -14,7 +14,7 @@
 - **气质:** 冷静、克制、有好奇心,像研究编辑的校样;不是娱乐化排行榜,不做情绪审判,不虚构品牌名、口号或行动按钮。
 - **一致而非每页不同:** 五套主题、四种布局共用同一组件语义与排版节奏,主题只改变颜色人格,布局只改变容器与导航。
 - **记忆点: 证据边注。** 桌面端可在主要章节左侧放 1-3 行真实短注(该节实际存在的 n、时间窗、口径或限制),移动端收在标题上方。每节最多一条;没有可验证信息就省略,不得写空话。边注必须是真实文本节点,格式见 4.11。
-- **约束内的个性:** 默认路线零外部依赖,不得引入在线字体、图标库或 CDN。字体个性由本机字体栈内“显示用衬线、阅读用无衬线、机器语汇用等宽”的角色分工,以及字号、字重、行高、留白与等宽数字承担;不使用 emoji 充当功能图标,不做全页渐变、玻璃拟态、纸纹噪点、假印章、手写体或首字下沉。Dracula 的既有紫色仍可用,禁的是霓虹光晕与渐变铺底。
+- **约束内的个性:** 两条路线都不得引入在线字体、图标库或 CDN;`static` 运行时不依赖第三方库,`vitepress` 的第三方依赖只用于构建期,产物页面不依赖外部运行时。字体个性由本机字体栈内“显示用衬线、阅读用无衬线、机器语汇用等宽”的角色分工,以及字号、字重、行高、留白与等宽数字承担;不使用 emoji 充当功能图标,不做全页渐变、玻璃拟态、纸纹噪点、假印章、手写体或首字下沉。Dracula 的既有紫色仍可用,禁的是霓虹光晕与渐变铺底。
 - **动效:** 阅读动作优先。只保留本规范明确列出的量值条 `scaleX` 与折叠箭头旋转,以及颜色过渡;不做入场逐项显现、滚动触发、视差、数字滚动、悬停上移或 JS 动画库。`prefers-reduced-motion: reduce` 下全部关闭。
 - **禁止:** 以颜色作为唯一信息载体;以 `::before` 代替可读警告文字;以条形长度暗示非数值含义;用仅 hover 才出现的内容承载数据;为了美观隐藏口径、分母、范围或原话。
 
@@ -34,13 +34,13 @@
 
 ## 1. 技术约束
 
-本节设计系统用于 **手写静态路线(`static`)**。完整报告视觉以手写 `static` 为准:五套主题色板、四套布局、排行榜、统计大数带、证据边注与离线完整交互按本节实现。VitePress 默认主题只承诺文档式导航、侧栏、本地搜索与默认外观,不自动等价于本节设计;请求的 Magazine/Wide/Compact 或完整 Apple/五主题未实现时不得记为已实现。VitePress 路线的源布局、构建、`base` 与主题/布局限制见 [html_output_routes.md](html_output_routes.md);两条路线共用安全、可访问性与脱敏要求。
+本节设计系统同时适用于 **`static` 与 `vitepress` 两条路线**,是同一份报告型静态网站的同一套验收标准: 五套主题色板、四套布局、排行榜、统计大数带、证据边注、全部玩法组件、可访问性、打印、响应式、离线阅读与相对路径对两条路线同样成立。`vitepress` 必须用自定义 Vue 主题、组件或等价扩展实现本节全部内容;VitePress 默认主题只是可用的构建骨架,仅启用它、只调品牌色或只改导航与侧栏都不是合格交付。若无法实现到同等标准,应告知用户并重新选择路线或经用户确认回退,不得降格验收。两条路线的源布局、构建、`base` 与实现映射见 [html_output_routes.md](html_output_routes.md);安全、可访问性与脱敏要求为两条路线共用。
 
-- **技术栈：** 手写静态路线为纯 HTML + CSS + JS,零外部依赖(无框架、无 CDN、无字体服务);VitePress 路线在构建期使用 Node.js 与 VitePress,产物仍是静态文件。
-- **独立部署：** 每个 `.xxx/` 形式目录的页面与资源完全自包含(手写静态为 `.assets/` + `resources/` + 页面;VitePress 为 `assets/` + `resources/` + 页面),可单独部署到任意静态服务器。唯一允许的跨形式导航是 `.full`/`.pure` 指向实际生成 `.whole/chat.html` 的可选普通 `<a>` 链接,不得因此引用 `.whole` 的任何资源;详见 4.7 与 [html_output_routes.md](html_output_routes.md)。
+- **技术栈：** `static` 为纯 HTML + CSS + JS,运行时零外部依赖(无框架、无 CDN、无字体服务);`vitepress` 在构建期使用 Node.js、VitePress 与自定义 Vue 主题/组件,产物同样是预渲染静态文件,不得引入外部运行时服务。
+- **独立部署：** 每个 `.xxx/` 形式目录的页面与资源完全自包含(`static` 为 `.assets/` + `resources/` + 页面;`vitepress` 为 `assets/` + `resources/` + 页面),可单独部署到任意静态服务器。唯一允许的跨形式导航是 `.full`/`.pure` 指向实际生成 `.whole/chat.html` 的可选普通 `<a>` 链接,不得因此引用 `.whole` 的任何资源;详见 4.7 与 [html_output_routes.md](html_output_routes.md)。
 - **相对路径硬门槛:** 两条路线产出的 HTML 内所有本地 `href` / `src` 与页面链接必须使用相对路径,目标是脱离构建路径与部署路径后仍可解析。禁止根绝对路径、`file://` 协议和硬编码域名;VitePress 优先用 `base: './'`,根绝对产物必须重建或后处理,不得交付。协议外链、`#` 锚点与 `mailto:` 不属于本地资源引用。
-- **浏览器存储：** 允许使用 `localStorage` 持久化用户偏好(主题切换);手写静态路线使用 `theme` 键,VitePress 使用自带的 `vitepress-theme-appearance` 键。
-- **路线边界:** VitePress 默认主题不能自动获得本规范的五套主题色板、四套布局、排行榜、统计大数带与面包屑等报告专用组件;需要真正自定义 Vue 主题或组件才可能近似,仅改品牌色不等于实现。请求的布局/主题若未实现,不得写成已实现或记入 `design.effective`;清单统一按 [html_output_routes.md](html_output_routes.md) 3.9 的 `design.requested` / `design.effective` / `design.differences` 记录并披露差异。
+- **浏览器存储：** 允许使用 `localStorage` 持久化用户偏好(主题切换)。`static` 使用 `theme` 键;`vitepress` 自定义主题使用自身状态与存储键(可为 `vitepress-theme-appearance` 或自定义键),但两者都须实现同一主题切换语义、首次绘制前避免明暗闪烁,并对存储读写做 `try/catch`。
+- **路线与设计记录:** 两条路线使用同一张 Phase 0.3 设计配置与同一取值范围,主题与布局选择不随路线降级。`design.requested` 记录用户最终明确选定的布局与主题,`design.effective` 必须等于请求;若用户明确同意变更,先更新 `requested` 为变更后值;真正未实现即不合格,应修复或经用户同意换路线,不得用 `design.differences` 为默认主题、缺少主题或未实现组件开脱。`vitepress` 须有真实自定义主题源码与浏览器证据,`design.custom_theme` 才可为 `true`。清单字段按 [html_output_routes.md](html_output_routes.md) 3.9 统一记录。
 
 ---
 
@@ -144,7 +144,7 @@ h1, h2 {
 
 ### 2.3 主题色值
 
-5 种预设主题,每种含 light/dark 变体。用户在 Phase 0.3 选择主题,Agent 在运行时生成对应 CSS。
+5 种预设主题,每种含 light/dark 变体。用户在 Phase 0.3 选择主题,Agent 在生成期(`static`)或构建期(`vitepress` 自定义主题)写入对应 CSS。
 
 #### Apple(默认)
 
@@ -326,15 +326,15 @@ SOLARIZED_DARK = {
 }
 ```
 
-**Python → CSS 注入：** Agent 在生成期根据用户选择的主题调用 `build_css(theme_name)` 一次,生成一份同时包含浅色 `:root` 与 `[data-theme="dark"]` 变量的完整 CSS,写入 `.assets/style.css`。每个主题字典都有 `on-accent`(亮色 `#ffffff`、暗色 `#111111`),accent 填充的文字必须使用 `var(--on-accent)`;`--focus-ring` 取 `var(--link)`。运行时切换只改 `data-theme`,不在浏览器中重新调用 Python 或重建 CSS。
+**Python → CSS 注入(`static` 路线)：** Agent 在生成期根据用户选择的主题调用 `build_css(theme_name)` 一次,生成一份同时包含浅色 `:root` 与 `[data-theme="dark"]` 变量的完整 CSS,写入 `.assets/style.css`。每个主题字典都有 `on-accent`(亮色 `#ffffff`、暗色 `#111111`),accent 填充的文字必须使用 `var(--on-accent)`;`--focus-ring` 取 `var(--link)`。运行时切换只改 `data-theme`,不在浏览器中重新调用 Python 或重建 CSS。`vitepress` 路线在自定义主题中用等价 CSS 变量与样式实现同一主题字典和明暗切换,不要求 `.assets/style.css` 文件名,也不得只覆写默认主题的品牌色。
 
 **对比度门槛：** 以上 10 套色板已按 WCAG 相对亮度公式对文字色与其背景配对(含 `text`、`text-muted`、`link`、`link-hover`、`accent`、`on-accent`、`danger`、`success`、`warning`、`code-color`、`pre-color`)复核,均达到 4.5:1。修改任何主题色后必须重算这些配对;`border` / `border-strong` 只作低权重装饰,不得充当焦点环或唯一控件边界。焦点轮廓与数据图形等非文字元素至少 3:1。
 
 ### 2.4 主题切换
 
-以下实现用于手写静态路线。VitePress 路线使用默认主题的 `appearance` 与 `.dark` 类,不得把 `data-theme`/`theme` 脚本直接注入 VitePress 页面;配色映射见 [html_output_routes.md](html_output_routes.md) 3.7 节。
+以下为 `static` 路线的参考实现。`vitepress` 路线必须用自定义 Vue 主题、组件与 CSS 实现同一主题色板、切换语义、降级与打印钩子(见 [html_output_routes.md](html_output_routes.md) 3.7 节),不要求逐字复用 `theme.js`,也不得只依赖默认主题的 `appearance` 与品牌色微调。
 
-手写静态路线的每个页面共用同一份 `.assets/theme.js`,在 `<head>` 中**同步**加载(不写 `defer`/`async`)。脚本开头立即给文档设置 `data-theme` 防闪烁;此时按钮可能尚未解析,按钮绑定放到 `DOMContentLoaded` 后。主题按钮位于 `.page-header` 文档流中(见 3.2),不要用 `position: fixed` 覆盖标题。
+`static` 路线的每个页面共用同一份 `.assets/theme.js`,在 `<head>` 中**同步**加载(不写 `defer`/`async`)。脚本开头立即给文档设置 `data-theme` 防闪烁;此时按钮可能尚未解析,按钮绑定放到 `DOMContentLoaded` 后。主题按钮位于 `.page-header` 文档流中(见 3.2),不要用 `position: fixed` 覆盖标题。`vitepress` 路线在自定义主题中实现等价行为(首绘前应用主题、按钮与存储语义、打印展开与恢复),文件与类名可不同,视觉与交互验收须一致。
 
 **主题按钮：**
 ```html
@@ -416,8 +416,8 @@ SOLARIZED_DARK = {
 
 - 本规范采用**动作名**方案:按钮的可见文字与 `aria-label` 一起描述“点下去会发生什么”(“暗色”/“浅色”与“切换为暗色主题”/“切换为浅色主题”),不设置 `aria-pressed`。若改用固定名称的开关,则不要改可见文字,并用 `aria-pressed` 表示暗色是否启用;两种方案不能混用。
 - `localStorage` 读写必须用 `try/catch`;无已保存偏好时读取 `prefers-color-scheme`。同一站点源下尽量保持选择;以 `file://` 打开时各页面的 `localStorage` 可能彼此隔离,跨页持久化只能尽力而为,不得写成必然。存储不可用时页面仍应可读。
-- 每页主题初始化都要在首次绘制前设置 `data-theme` 与 `color-scheme`,避免明暗闪烁。没有 JavaScript 时保持默认浅色可读。
-- 脚本在主题切换之外,负责 `beforeprint` 时展开关闭的 `<details>` 并在 `afterprint` 后恢复(见 10 节)。
+- 每页主题初始化都要在首次绘制前设置主题状态与 `color-scheme`(`static` 用 `data-theme`,`vitepress` 用等价状态属性),避免明暗闪烁。没有 JavaScript 时保持默认浅色可读。
+- 脚本在主题切换之外,负责 `beforeprint` 时展开关闭的 `<details>` 并在 `afterprint` 后恢复(见 10 节);`vitepress` 自定义主题须实现同样的打印展开与恢复。
 
 ---
 
@@ -432,7 +432,7 @@ SOLARIZED_DARK = {
 | **Magazine** | 880px | 面包屑 | 首页双栏分类入口,内页标准单栏 |
 | **Compact** | 880px | 面包屑 | 大量内容快速浏览,只缩间距 |
 
-**布局选择机制：** 用户在 Phase 0.3 选择布局后,Agent 在生成期写入对应 CSS 变量覆盖。Standard 为默认值无需额外覆盖;Wide/Magazine/Compact 通过 `data-layout` 属性选择：
+**布局选择机制：** 用户在 Phase 0.3 选择布局后,`static` 在生成期、`vitepress` 在自定义主题构建期写入对应 CSS 变量覆盖。Standard 为默认值无需额外覆盖;Wide/Magazine/Compact 通过 `data-layout` 属性选择(`vitepress` 可用等价属性或类,四个取值与效果须一致)：
 
 ```css
 body[data-layout="wide"] { --max-width: 1200px; }
@@ -443,7 +443,7 @@ body[data-layout="compact"] { --space-lg: 16px; --space-xl: 24px; --section-gap:
 
 ### 3.2 页面骨架
 
-所有页面(首页、分类页、`more/` 页面与索引页)共用同一页面外壳;不在各页自行拼 `head`、地标或 skip link。`<html lang>` 用实际语言;每页恰有一个 `h1` 和 `<main id="main-content">`;所有动态文本先按 [security.md](security.md) 转义。相对资源路径按页面深度调整:形式根下用 `.assets/...`,子目录用 `../.assets/...`。
+所有页面(首页、分类页、`more/` 页面与索引页)共用同一页面外壳;不在各页自行拼 `head`、地标或 skip link。`<html lang>` 用实际语言;每页恰有一个 `h1` 和 `<main id="main-content">`;所有动态文本先按 [security.md](security.md) 转义。相对资源路径按页面深度调整:形式根下用 `.assets/...`,子目录用 `../.assets/...`。以下为 `static` 的手写模板与类名;`vitepress` 路线须由自定义 Layout 与组件输出等价 DOM 语义、地标、标题层级与主题控件,资源链接由 VitePress 构建解析为相对路径。VitePress 可沿用这些类名与样式,也可用等价类名;验收看可访问性结构与计算样式,不要求逐字复制模板。
 
 ```html
 <!doctype html>
@@ -524,7 +524,7 @@ body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
 
 ### 3.4 Wide 布局 TOC 侧栏
 
-Wide 布局使用右侧 TOC 与移动端同源折叠目录。目录由 Python 渲染期从 h2/h3 生成(标题 id 唯一),不要用 `innerHTML` 在运行时拼装;空目录时省略整个 TOC。≥1024px 显示侧栏并隐藏 `.toc-mobile`;更窄时隐藏侧栏,显示 `.toc-mobile` 与面包屑。
+Wide 布局使用右侧 TOC 与移动端同源折叠目录。`static` 由 Python 渲染期从 h2/h3 生成目录;`vitepress` 由自定义主题组件从 Markdown 标题生成等价目录(标题 id 唯一)。都不得用 `innerHTML` 拼装不可信文本;空目录时省略整个 TOC。≥1024px 显示侧栏并隐藏 `.toc-mobile`;更窄时隐藏侧栏,显示 `.toc-mobile` 与面包屑。
 
 ```html
 <body data-layout="wide">
@@ -798,7 +798,7 @@ summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 
 仅当用户启用对应玩法时生成: `more/person-cards/index.html`、`more/chat-poster/index.html`、`more/maxims/index.html`。三个页面均为静态、非交互输出,沿用既有主题、面包屑与安全渲染规则;完整口径见 [text_plays.md](text_plays.md)。
 
-- **人物名片**: 每张名片对应一个被选中生成的发送者(默认焦点用户;用户可要求全部合格人类发送者),使用 `<article class="person-card">`,顶部首先原样显示 [text_plays.md](text_plays.md) 2.1 的完整规范声明,不得省略或改写。区块为参与概况、语言表达、口头禅候选、交流方式、话题参与、代表片段、边界与缺口。不得使用头像、照片、贴图或外部图片;文本与表格为主。
+- **人物名片**: 每张名片对应一个被选中生成的发送者(默认全体合格人类发送者;用户指定焦点或范围时按指定范围生成),使用 `<article class="person-card">`,顶部首先原样显示 [text_plays.md](text_plays.md) 2.1 的完整规范声明,不得省略或改写。区块为参与概况、语言表达、口头禅候选、交流方式、话题参与、代表片段、边界与缺口。不得使用头像、照片、贴图或外部图片;文本与表格为主。
 - **聊天数据海报**: 一张可打印的静态信息页,采用总览数字卡、表格、CSS 柱状或 SVG 热力矩阵;每个图形必须有文字等价的表格或列表;颜色不是唯一区分;不新增玩法交互控件(按钮、输入框、滑块、投票等);既有主题切换按钮与 theme.js 除外;不依赖 JS 展示核心数据。
 - **名言提取**: 每条名言一个 `<article>`,依次呈现原话(逐字,`<blockquote>` 或 `<pre>`)、发言人别名、时间、message_id、语境、“AI 生成释义”独立块、确定性与边界。原话与释义必须视觉上明确分开;释义块要带可见的“AI 生成”标签与规范声明,不得伪装成原意。
 - 三个页面均只用文本字段,不嵌入媒体资源;禁用 `v-html` 与原始聊天 HTML;动态值必须转义。打印时保持可读。首页入口仅启用时出现,指向对应相对路径。
@@ -982,7 +982,7 @@ a:hover { color: var(--link-hover); text-decoration-thickness: 0.12em; }
 
 ## 7. 页面生成模式
 
-本节用于手写静态路线;VitePress 路线使用 `.output/vitepress/sites/<name>/` 源与 VitePress 构建,不调用以下 Python 转换脚本。
+本节是 `static` 路线的生成模式;`vitepress` 路线使用 `.output/vitepress/sites/<name>/` 源与 VitePress 构建,以 Markdown 管线加自定义 Vue 组件实现同样的页面与组件语义,不调用以下 Python 转换脚本。
 
 ### 7.1 Markdown → HTML 转换
 
@@ -1085,7 +1085,7 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 
 ## 9. 样式文件组织
 
-手写静态路线的每个 `.xxx/` 形式目录(`.full/`、`.pure/`、`.parts/`、`.whole/`、`.sensitive/`)下的 `.assets/` 包含：
+`static` 路线的每个 `.xxx/` 形式目录(`.full/`、`.pure/`、`.parts/`、`.whole/`、`.sensitive/`)下的 `.assets/` 包含：
 
 ```
 .assets/
@@ -1097,20 +1097,22 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 
 多个页面生成时,把 `style.css` 与 `theme.js` 复制到每个选中的形式目录各自的 `.assets/` 下;不要把资源跨形式目录硬链接或使用绝对路径。
 
+`vitepress` 路线的组件与样式源码位于 `.output/vitepress/sites/<name>/.vitepress/theme/`,包含自定义主题入口、Layout、报告组件与 CSS;构建后发布到 `.output/html/<形式>/assets/`,可带哈希但引用必须相对。其主题变量、布局、组件样式、打印规则与降级行为必须与上述 `static` 的 `.assets/style.css` 加 `.assets/theme.js` 达成同一套视觉与交互验收,不要求同文件名或同实现方式。
+
 ---
 
 ## 10. 可访问性与稳健性基线
 
-以下为必须项,同时适用于手写静态(`static`)与 VitePress 路线;实现片段见 3.2、4.x 与 5.x。VitePress 默认主题已内建的部分不重复实现,仍不足的按 [html_output_routes.md](html_output_routes.md) 3.7 在交付说明中写明。
+以下为必须项,完整适用于 `static` 与 `vitepress` 两条路线,不是 `static` 的加分项。实现片段见 3.2、4.x 与 5.x。`vitepress` 默认主题已内建的部分也要按本规范验证;不足、不符或缺失之处必须由自定义主题与组件补齐,不能仅在交付说明中写明差异或省略(实现方式见 [html_output_routes.md](html_output_routes.md) 3.7 节)。
 
 ### 页面、语义与键盘
 
 - 每个页面以 `<!doctype html>` 开始,`<html lang="zh-CN">` 使用实际语言,head 含 `<meta charset="utf-8">` 与 `<meta name="viewport" content="width=device-width, initial-scale=1">`,不得禁止缩放。
-- 所有手写静态页面使用 3.2 的同一页面外壳: body 的第一个可聚焦元素是 `skip-link`,链接到 `<main id="main-content" tabindex="-1">`;使用 `<header>`、`<nav aria-label="...">`、`<main>`、`<footer>` 地标;每页恰有一个 `h1`,标题层级连续不跳级,不能按视觉大小选标题级别。
+- 两条路线的每个页面都使用 3.2 的同一页面外壳语义: body 的第一个可聚焦元素是 `skip-link`,链接到 `<main id="main-content" tabindex="-1">`;使用 `<header>`、`<nav aria-label="...">`、`<main>`、`<footer>` 地标;每页恰有一个 `h1`,标题层级连续不跳级,不能按视觉大小选标题级别。`static` 用手写模板,`vitepress` 由自定义 Layout 与组件输出等价的 DOM 结构与地标,不得沿用默认主题缺少这些要素的外壳。
 - 键盘焦点必须可见: 全局 `:focus-visible` 使用 2px `--focus-ring` 外框与 2px 偏移(5.4);不得只写 `outline:none`。Tab 顺序与视觉顺序一致,链接、`button`、`summary` 用原生元素,Enter/Space 可用,不要使用正数 `tabindex`。
 - 独立交互目标(主题按钮、按钮、`summary`、TOC 链接、面包屑链接、页脚链接、排行榜条目等)至少 44×44 CSS px,相邻控件间距至少 8px;窄屏不得缩小热区。正文行内链接不强制 44px,但必须有下划线、可聚焦、可点击。
 - 主题按钮与脚本采用 2.4 的动作名方案: `<button type="button">` 的可见文字为“暗色”/“浅色”,`aria-label` 随文字变为“切换为暗色主题”/“切换为浅色主题”,**不**使用 `aria-pressed`;若改用固定名称开关则必须固定可见文字并用 `aria-pressed` 表示状态,两种方案不能混用。
-- 主题初始化与切换脚本用 `try/catch` 包裹 `localStorage` 读写;无已保存偏好时读取 `prefers-color-scheme`;`file://` 下各页面 `localStorage` 可能彼此隔离,跨页持久化只能尽力而为。没有 JavaScript 时保持默认浅色且正文、链接、表格与导航仍可读。
+- 主题初始化与切换(或 VitePress 自定义主题的等价实现)用 `try/catch` 包裹 `localStorage` 读写;无已保存偏好时读取 `prefers-color-scheme`;`file://` 下各页面 `localStorage` 可能彼此隔离,跨页持久化只能尽力而为。没有 JavaScript 时保持默认浅色且正文、链接、表格与导航仍可读。
 - 面包屑使用 `<nav class="breadcrumb" aria-label="面包屑">`;当前页带 `aria-current="page"`,分隔符 `aria-hidden="true"`。移动端用 `.toc-mobile` 保留 Wide 目录入口(3.4),不能只靠隐藏的 TOC。
 
 ### 颜色、文字与图形
@@ -1139,7 +1141,7 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 ```
 
 - 必须提供 `@media print` 规则: 打印是白底深墨的纸面校样,不是第六套主题;暗色主题打印时也要覆盖为浅色。隐藏主题按钮、skip link、面包屑、主题导航与 TOC;正文、表格与代码用可用宽度;表头跨页重复;避免 `tr`、`pre`、`blockquote`、`figure` 在关键位置被分页拆开。
-- 仅靠 CSS 不能保证关闭的 `<details>` 被打印展开;2.4 的完整 `theme.js` 已包含 `beforeprint` 临时设置 `open = true` 并记录、`afterprint` 后恢复的代码,不要删去或另写成第二份。
+- 仅靠 CSS 不能保证关闭的 `<details>` 被打印展开;`static` 2.4 的完整 `theme.js` 已包含 `beforeprint` 临时设置 `open = true` 并记录、`afterprint` 后恢复的代码,不要删去或另写成第二份;`vitepress` 自定义主题须用组件或打印事件实现同样的展开与恢复。
 
 ```css
 @media print {
@@ -1169,24 +1171,27 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 @page { margin: 16mm; }
 ```
 
+以上是 `static` 的参考打印规则;`vitepress` 自定义主题必须在自身样式中实现等价规则,类名可不同,打印结果与上述行为一致。
+
 - 不新增玩法交互控件;加载骨架、toast、模态框与多步流程不适用于静态报告。空数据、不适用或未达门槛时用可见文本说明原因与影响范围,不要只留空白图或 0。
 - 更完整的不可信输入、转义、路径与隐私要求见 [security.md](security.md)。交付前按第 12 节逐项检查;未检查项写明“未验证”及原因。
 
 ---
 
 
-## 11. VitePress 路线的设计映射
+## 11. VitePress 路线的 Vue 实现
 
- > **完整报告视觉以手写 `static` 为准。** VitePress 默认主题是文档站,不自动等价于本规范的五套主题、四套布局、报告组件、证据边注或离线完整交互;请求的布局/主题未实现时不得记为已实现。以下是可选近似做法,最低要求与差异披露以 [html_output_routes.md](html_output_routes.md) 3.7 节为准。VitePress 路线不套用 2.1 的手写静态 token 与 2.4 的 `theme.js`,不得把 `data-theme` 或 `theme.js` 注入其页面。
+VitePress 路线与 `static` 交付同一份报告型静态网站,完整共用第 1-10 节设计系统与第 12 节验收清单;不存在较低的 VitePress 视觉标准。VitePress 默认主题只是可用的构建骨架: 仅启用默认主题、只覆写品牌色、只配置导航或侧栏都不合格。必须用自定义 Vue 主题、组件或等价扩展实现五主题、四布局、页面外壳、全部报告组件、证据边注、玩法、打印、可访问性与离线阅读。路线、源码与构建契约见 [html_output_routes.md](html_output_routes.md) 第 3 节。
 
-- **主题:** 使用 VitePress 默认主题的 `appearance`(自动/浅色/暗色),通过 `.vitepress/theme/custom.css` 覆盖 `--vp-c-brand-1`、`--vp-c-brand-2` 等变量近似所选色板;不直接复用 `frontend_spec.md` 2.3 节的 `--accent` 等变量。
-- **布局:** `Standard` 可近似默认文档布局;`Wide`、`Magazine`、`Compact` 需要自定义主题或布局,默认不保证等价。
-- **导航:** `themeConfig.nav` 与 `themeConfig.sidebar` 配置;面包屑、排行榜、`more/` 入口等组件需要自写 Vue 组件或使用 Markdown 结构实现。
-- **搜索:** 仅可默认使用 `themeConfig.search.provider = 'local'`(浏览器内 MiniSearch);本地索引包含页面内容,敏感页面应排除。外部 Algolia 或社区插件须经用户知情同意。
-- **交互:** 2.x alpha 的 `base: './'` 在 `file://` 下无水合,搜索与主题切换不可用;需在 HTTP(S) 下验证。
-- **事件时间线:** 手写静态的 `more/event-timeline/index.html` 与双轴组件在 VitePress 中需以 Markdown 表格/列表或自定义 Vue 组件实现;不得把聊天原文写入模板,`events.json` 放 `public/more/event-timeline/`。
-- **安全:** 不得把聊天原文直接作为 Vue 模板/原始 HTML;禁止 `v-html`。详见 [security.md](security.md) 与 [html_output_routes.md](html_output_routes.md)。
-- **请求与生效:** 清单按 [html_output_routes.md](html_output_routes.md) 3.9 的 `design.requested` / `design.effective` 记录请求值与实际生效值,不得另造另一套字段。VitePress 无真正自定义主题时,`design.effective` 固定为 `vitepress-default-docs` / `vitepress-default`;用户请求的 Magazine、Apple 等只能留在 `design.requested`。请求与生效不同或仅部分满足时,`design.differences` 必须非空,并在 `README.ai.md` 逐项披露。
+- **主题:** 在 `.vitepress/theme/` 的自定义主题中实现 2.3 的 5×2 色板与 2.4 的切换语义。CSS 变量名可沿用或映射,但最终颜色、对比度与状态必须与所选主题一致;不以默认主题的 `appearance` 或 `--vp-c-brand-*` 品牌色微调代替五主题。
+- **布局:** Standard、Wide、Magazine、Compact 全部由自定义 Layout、组件与 CSS 实现,容器宽度、TOC、首页双栏与间距变化须与 3.1 一致;不得用默认文档式布局代替 Standard 或省略其他布局。
+- **页面外壳与导航:** 用自定义 Layout 输出 3.2 的语义外壳、skip link、地标与主题控件;`themeConfig.nav`/`sidebar` 可使用,但面包屑、页内 TOC、排行榜、统计大数带、证据边注、`more/` 入口等必须用自定义 Vue 组件或等价安全 Markdown 结构实现。
+- **交互与离线:** 2.x alpha 的 `base: './'` 在 `file://` 下不水合,搜索、主题切换等 Vue 交互需在 HTTP(S) 托管验证;离线阅读与相对导航仍须在 `file://` 下满足。若要求 `file://` 下完整交互,必须由自定义主题提供真实可用且经验证的实现,否则按 [html_output_routes.md](html_output_routes.md) 第 4 节处理,不得降格验收。
+- **搜索:** 本地搜索不是两条路线的共同必选项;若启用,只能使用浏览器内索引(`themeConfig.search.provider = 'local'` 或等价实现),排除敏感页面或按 `.full/` 同级敏感处理。Algolia 或社区插件须经用户明确知情同意,两条路线都不得引入外部字体、CDN 或第三方脚本。
+- **玩法与媒体:** 事件时间线、人物名片、聊天数据海报、名言提取以及媒体嵌入均按 4.x、[event_timeline.md](event_timeline.md) 与 [text_plays.md](text_plays.md) 实现同样结构与声明;VitePress 用 Markdown 表格或固定 Vue 组件渲染,数据文件放 `public/` 并以文本插值读取,不新增交互控件。
+- **打印与降级:** 自定义主题须实现 10 节的 `@media print`、`prefers-reduced-motion`、打印前展开 `<details>` 并在打印后恢复、无 JavaScript 时正文与导航仍可读;组件生命周期与打印事件可替代 `theme.js`,但行为验收一致。
+- **安全:** VitePress 把 Markdown 编译为 Vue 单文件组件,原始 HTML 与 `{{ }}` 插值会被当作模板或代码处理。不得把聊天原文、昵称、标题或文件名写入模板源;必须转义或以固定组件文本插值渲染;禁止 `v-html`;禁止把不可信文本拼成 `<script setup>`、指令或组件名。详见 [security.md](security.md) 与 [html_output_routes.md](html_output_routes.md) 3.7 节。
+- **请求与生效:** 清单按 [html_output_routes.md](html_output_routes.md) 3.9 的 `design.requested` / `design.effective` 记录请求值与实际生效值,不得另造字段。两条路线都必须真实实现用户选定的布局与主题,`design.effective` 必须等于 `design.requested`;用户明确同意变更后,`requested` 须更新为变更后的当前值;不得把 VitePress 的 effective 预设为默认主题值。`design.custom_theme` 仅在有真实自定义主题源码与浏览器证据时为 `true`;`design.differences` 只记录用户明确同意后的实际差异,不能为未实现设计开脱。
 
 ---
 
@@ -1196,9 +1201,9 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 
 ### 路线、文件与依赖
 
-- [ ] 路线与所选一致: `static` 为默认且不依赖 Node;选择 `vitepress` 时按 [html_output_routes.md](html_output_routes.md) 完成构建、发布与差异说明。
-- [ ] static 抽样页面没有外部请求: 无 CDN、无在线字体、无 `@import`、无第三方脚本;CSS、JS 与媒体都在当前形式目录内使用相对路径,不跨形式目录引用;无绝对路径与 `file://` 字符串。
-- [ ] 入口、`.assets/style.css`、`.assets/theme.js`、`resources/` 与已启用的 `more/` 页面齐全并可从首页到达;只为已启用玩法生成入口;纯文本玩法页没有媒体、头像、图片或 OCR。
+- [ ] 路线与用户所选一致且不存在默认路线: `static` 不依赖 Node,手写全部产物;选择 `vitepress` 时按 [html_output_routes.md](html_output_routes.md) 完成源、自定义主题、构建与发布。
+- [ ] 两条路线抽样页面都没有外部请求: 无 CDN、无在线字体、无 `@import`、无第三方脚本;CSS、JS 与媒体都在当前形式目录内使用相对路径,不跨形式目录引用;无绝对路径与 `file://` 字符串。
+- [ ] 入口与资源齐全: `static` 含 `.assets/style.css`、`.assets/theme.js` 与 `resources/`;`vitepress` 含自定义主题生成并生效的 `assets/` 与 `resources/`;已启用的 `more/` 页面齐全并可从首页到达;只为已启用玩法生成入口;纯文本玩法页没有媒体、头像、图片或 OCR。
 - [ ] 每页共用 3.2 的页面外壳: `<!doctype html>`、实际 `lang`、`meta charset`、viewport、唯一 `h1`、`header`/`main#main-content`/`footer`;skip link 是首个可聚焦元素且聚焦时可见。
 - [ ] 面包屑是 `<nav class="breadcrumb" aria-label="面包屑">`;当前页带 `aria-current="page"`;分隔符 `aria-hidden="true"`;页面内 id 唯一,TOC 目标全部存在。
 
@@ -1206,7 +1211,7 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 
 - [ ] 所有链接、按钮、`summary` 可用 Tab 到达,顺序与视觉一致,Enter/Space 有效;每个可聚焦元素有可见的 2px `--focus-ring` 轮廓,没有被 `outline:none` 吞掉。
 - [ ] 主题按钮采用 2.4 的动作名方案: 可见文字与 `aria-label` 一致,无 `aria-pressed`;若采用固定名称开关则固定可见文字并用 `aria-pressed` 表示暗色启用,两种方案未混用。
-- [ ] 主题脚本在 `<head>` 同步加载,首次绘制前设置 `data-theme` 与 `color-scheme`,无明暗闪烁;`localStorage` 抛错不影响页面,无已保存偏好时跟随 `prefers-color-scheme`;无 JavaScript 时正文、表格、链接与导航仍可读。
+- [ ] 主题在首次绘制前生效且无明暗闪烁: `static` 的 `theme.js` 在 `<head>` 同步加载;`vitepress` 由自定义主题实现等价的首绘前主题设置、持久化与降级;两条路线 `localStorage` 抛错不影响页面,无已保存偏好时跟随 `prefers-color-scheme`,无 JavaScript 时正文、表格、链接与导航仍可读。
 - [ ] 主题按钮、主按钮、`summary`、TOC/面包屑/页脚链接、排行榜条目等独立目标实测至少 44×44 CSS px(375px 与 1440px 都是),相邻间距至少 8px;行内正文链接有下划线。
 - [ ] 内容警告的“高危提醒”是真实文本节点(如 `.danger-title`)而非 `::before`;`details` 的 `summary` 写明条数或时段;颜色不是链接或状态的唯一线索。
 - [ ] 无数据、未达门槛或不适用时有可见文字原因与影响范围,不是空白图、空图例或 0;没有新增筛选、排序按钮、滑块、悬停图例等玩法控件。
@@ -1232,9 +1237,9 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 - [ ] 浏览器打印预览: 隐藏主题按钮、skip link、面包屑、TOC;为白底深墨(暗色主题也一样);表格与代码不横向裁切,`thead` 跨页重复,行/引文/图表不裂开;外链 URL 可读。
 - [ ] 打印前 `details` 被展开,打印后恢复;不依赖 JS 的核心正文与数据在无脚本时仍可读。
 
-### VitePress 与交付说明
+### 路线实现与交付说明
 
-- [ ] 若选择 `vitepress`: HTTP(S) 预览验证导航与 `appearance`/`.dark`,未注入 `data-theme`/`theme.js`,未用 `v-html`,未授权时无外部搜索或 CDN;`.pure` 从独立净化源构建;实际布局差异已在交付说明写明。
+- [ ] 若选择 `vitepress`: HTTP(S) 预览中自定义主题实现所选主题、布局与 4.x 报告组件(非默认主题外观,非仅品牌色);检查首绘前主题、打印、可访问性与离线阅读;未用 `v-html`,未授权时无外部搜索、CDN 或第三方脚本;`.pure` 从独立净化源构建;`design.effective` 等于请求(或已有用户明确同意的变更记录)。
 - [ ] 失败项与未验证项如实列入交付说明;未把自动校验通过写成人工或屏幕阅读器已验收。
 
 验证方式提示: 静态文件、链接、属性与无障碍标记可用脚本检查;主题、键盘、焦点顺序、打印、缩放、reduced-motion 与读屏语义必须在真实浏览器中人工复核。
