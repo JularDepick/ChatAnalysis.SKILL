@@ -22,6 +22,11 @@ REQUIRED_TOP = ("meta", "basic", "time", "content", "interaction", "media", "key
 ALLOWED_MODES = {"md", "html", "all"}
 ALLOWED_ROUTES = {"static", "vitepress"}
 ALLOWED_FORMS = (".full", ".pure", ".parts", ".whole", ".sensitive")
+SENSITIVE_AWARD_FORMS = (".sensitive", ".parts")
+SENSITIVE_AWARD_DETAIL_MODES = ("full_details", "categories_only")
+SENSITIVE_AWARD_DETAILS_MIN_CHARS = 20
+SENSITIVE_AWARD_EXCERPT_MIN_CHARS = 60
+SENSITIVE_AWARD_LONG_TEXT_MIN_CHARS = 400
 STATIC_LAYOUTS = {"Standard", "Wide", "Magazine", "Compact"}
 STATIC_THEMES = {"Apple", "Nord", "Dracula", "Gruvbox", "Solarized"}
 THEME_PALETTE_SIGNATURES = {
@@ -58,6 +63,32 @@ PROVENANCE_QUOTE_CLASSES = {
     "quote", "quote-text", "chat-quote", "message-text", "chat-text", "chat-message",
     "message-body", "msg-body", "original-text", "transcript",
 }
+HUMAN_VISIBLE_FIELD_RULES = (
+    ("message_id", re.compile(r"(?<![A-Za-z0-9_])message_id(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("derived ID", re.compile(r"(?<![A-Za-z0-9_])derived\s*[:：]\s*#?[0-9a-fA-F]{4,}(?![0-9a-fA-F])", re.IGNORECASE)),
+    ("event_id", re.compile(r"(?<![A-Za-z0-9_])event_id(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("interval_id", re.compile(r"(?<![A-Za-z0-9_])interval_id(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("fragment_id", re.compile(r"(?<![A-Za-z0-9_])fragment_id(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("quote_id", re.compile(r"(?<![A-Za-z0-9_])quote_id(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("timestamp_ms", re.compile(r"(?<![A-Za-z0-9_])timestamp_ms(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("timestamp_utc", re.compile(r"(?<![A-Za-z0-9_])timestamp_utc(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("stats_path", re.compile(r"(?<![A-Za-z0-9_])stats_path(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("N_* field", re.compile(r"(?<![A-Za-z0-9_])N_(?:all|V|H|T|E)(?![A-Za-z0-9_])")),
+    ("review_method", re.compile(r"(?<![A-Za-z0-9_])review_method(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("stratum assignment", re.compile(r"(?<![A-Za-z0-9_])stratum\s*[=:：]", re.IGNORECASE)),
+    ("candidate_shortlist", re.compile(r"(?<![A-Za-z0-9_])candidate_shortlist(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("seed assignment", re.compile(r"(?<![A-Za-z0-9_])seed\s*[=:：]", re.IGNORECASE)),
+    ("coverage assignment", re.compile(r"(?<![A-Za-z0-9_])coverage\s*[=:：]", re.IGNORECASE)),
+)
+HUMAN_QUOTE_CLASSES = frozenset(PROVENANCE_QUOTE_CLASSES) | frozenset({
+    "msg", "msg-text", "message", "message-content", "chat-msg", "chat-bubble", "bubble",
+    "quote-block", "original-quote",
+})
+HUMAN_SKIP_TAGS = frozenset({"head", "script", "style", "template", "blockquote", "pre", "code", "kbd", "samp"})
+STYLE_COLOR_LITERAL_RE = re.compile(
+    r"#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\s*\(",
+    re.IGNORECASE,
+)
 INLINE_LINK_START_RE = re.compile(r"(?<!\\)(!?)\[([^\]\n]*)\]\(")
 AUTOLINK_RE = re.compile(r"<([A-Za-z][A-Za-z0-9+.\-]{1,31}:[^<>\s]+)>")
 HTML_TAG_RE = re.compile(r"<(?:[A-Za-z][A-Za-z0-9:-]*)(?:\s[^<>]*)?/?>")
@@ -608,6 +639,140 @@ def html_provenance_text(collector: HtmlCollector) -> str:
     return "\n".join(parts)
 
 
+def _is_table_header_node(node: HtmlNode) -> bool:
+    if node.tag == "th":
+        return True
+    if str(node.attrs.get("role") or "").strip().lower() == "columnheader":
+        return True
+    return node.tag == "td" and has_ancestor(node, tag="thead")
+
+
+def _human_node_is_hidden(node: HtmlNode) -> bool:
+    current = node
+    while current is not None:
+        if current.tag in HUMAN_SKIP_TAGS:
+            return True
+        if "hidden" in current.attrs or str(current.attrs.get("aria-hidden") or "").strip().lower() == "true":
+            return True
+        classes = set(str(current.attrs.get("class") or "").split())
+        if classes & HUMAN_QUOTE_CLASSES:
+            return True
+        current = current.parent
+    return False
+
+
+def human_visible_text(collector: HtmlCollector) -> str:
+    parts: list[str] = []
+
+    def walk(node: HtmlNode) -> None:
+        if node.tag in HUMAN_SKIP_TAGS:
+            return
+        if "hidden" in node.attrs or str(node.attrs.get("aria-hidden") or "").strip().lower() == "true":
+            return
+        classes = set(str(node.attrs.get("class") or "").split())
+        if classes & HUMAN_QUOTE_CLASSES:
+            return
+        if _is_table_header_node(node):
+            return
+        if node.text_parts:
+            parts.append("".join(node.text_parts))
+        for child in node.children:
+            walk(child)
+
+    for node in collector.nodes:
+        if node.parent is None:
+            walk(node)
+    return "\n".join(parts)
+
+
+def _nearest_time_group(node: HtmlNode) -> HtmlNode | None:
+    current = node.parent
+    while current is not None:
+        if has_class(current, "time-group"):
+            return current
+        current = current.parent
+    return None
+
+
+def time_group_repeat_groups(collector: HtmlCollector) -> list[tuple[int, int]]:
+    groups: list[tuple[int, int]] = []
+    for node in collector.nodes:
+        if not has_class(node, "time-group"):
+            continue
+        messages = [child for child in descendants(node) if has_class(child, "msg") and _nearest_time_group(child) is node]
+        times = [child for child in descendants(node) if child.tag == "time" and _nearest_time_group(child) is node]
+        if len(messages) > 1 and len(times) > 1:
+            groups.append((len(messages), len(times)))
+    return groups
+
+
+def validate_human_presentation(
+    label: str,
+    collector: HtmlCollector,
+    report: Report,
+    summary: dict[str, object],
+) -> None:
+    reported: set[tuple[str, str]] = set()
+    header_issues = summary.setdefault("table_header_issues", [])
+    assert isinstance(header_issues, list)
+    for node in collector.nodes:
+        if not _is_table_header_node(node):
+            continue
+        text = node_text(node)
+        for field_name, pattern in HUMAN_VISIBLE_FIELD_RULES:
+            for match in pattern.finditer(text):
+                key = (field_name, match.group(0).lower())
+                if key in reported:
+                    continue
+                reported.add(key)
+                report.error(
+                    f"{label}: html table header exposes internal field {field_name!r} ({match.group(0)!r}); "
+                    "use a human-readable column label instead"
+                )
+                header_issues.append({"page": label, "field": field_name, "match": match.group(0)})
+    attribute_issues = summary.setdefault("attribute_issues", [])
+    assert isinstance(attribute_issues, list)
+    for node in collector.nodes:
+        if _human_node_is_hidden(node):
+            continue
+        for attr_name in ("aria-label", "title", "alt"):
+            value = node.attrs.get(attr_name)
+            if not isinstance(value, str) or not value.strip():
+                continue
+            for field_name, pattern in HUMAN_VISIBLE_FIELD_RULES:
+                for match in pattern.finditer(value):
+                    key = (field_name, match.group(0).lower())
+                    if key in reported:
+                        continue
+                    reported.add(key)
+                    report.error(
+                        f"{label}: visible {attr_name} attribute exposes internal field {field_name!r}: {match.group(0)!r}"
+                    )
+                    attribute_issues.append({"page": label, "attribute": attr_name, "field": field_name, "match": match.group(0)})
+    visible_issues = summary.setdefault("visible_text_issues", [])
+    assert isinstance(visible_issues, list)
+    text = human_visible_text(collector)
+    for field_name, pattern in HUMAN_VISIBLE_FIELD_RULES:
+        for match in pattern.finditer(text):
+            key = (field_name, match.group(0).lower())
+            if key in reported:
+                continue
+            reported.add(key)
+            report.error(
+                f"{label}: visible text exposes internal field {field_name!r}: "
+                f"{_text_snippet(text, match.start(), match.end())!r}"
+            )
+            visible_issues.append({"page": label, "field": field_name, "match": match.group(0)})
+    time_groups = summary.setdefault("time_group_warnings", [])
+    assert isinstance(time_groups, list)
+    for message_count, time_count in time_group_repeat_groups(collector):
+        report.warn(
+            f"{label}: time-group has {message_count} .msg elements and {time_count} <time> elements; "
+            "a separate <time> per message repeats the group time — keep one group-level <time>"
+        )
+        time_groups.append({"page": label, "messages": message_count, "times": time_count})
+
+
 def markdown_reference_entries(text: str) -> list[tuple[int, str, str]]:
     entries: list[tuple[int, str, str]] = []
     for match in INLINE_LINK_START_RE.finditer(text):
@@ -1033,6 +1198,204 @@ def validate_form_assets(report: Report, form: str, form_root: Path, pages: list
                 missing = [token for token in required if token not in theme_text]
                 if missing:
                     _ui_issue(report, strict_static, f"{form}: theme.js is missing required behavior hooks: {', '.join(missing)}")
+
+
+def _strip_css_noise(css: str) -> str:
+    cleaned = re.sub(r"/\*.*?\*/", " ", css, flags=re.DOTALL)
+    return re.sub(r"url\([^)]*\)", "url()", cleaned, flags=re.IGNORECASE)
+
+
+def css_color_literal(text: str) -> str | None:
+    match = STYLE_COLOR_LITERAL_RE.search(_strip_css_noise(text))
+    return match.group(0) if match else None
+
+
+def _is_colorish_variable(name: str) -> bool:
+    return bool(re.search(r"colou?r|(?:^|-)bg(?:-|$)|background|surface|ink|text|accent|link|focus|border|shadow|fill|stroke|theme|warn|danger|success|muted", name))
+
+
+def _private_style_color_issue(css: str) -> str | None:
+    cleaned = _strip_css_noise(css)
+    bodies = [match.group(1) for match in re.finditer(r"\{([^{}]*)\}", cleaned)]
+    for body in bodies:
+        literal = STYLE_COLOR_LITERAL_RE.search(body)
+        if literal:
+            return f"hardcoded color {literal.group(0)!r}"
+    for body in bodies:
+        for match in re.finditer(r"(?:^|;)\s*([A-Za-z][A-Za-z0-9-]*)\s*:\s*([^;]*)", body):
+            name = match.group(1).lower()
+            if name not in {"background", "fill", "stroke", "box-shadow", "text-shadow"} and not name.endswith("color"):
+                continue
+            value = match.group(2).strip().lower()
+            if value.startswith("var(") or value in {"inherit", "currentcolor", "transparent", "unset", "revert", "revert-layer", "initial"}:
+                continue
+            return f"color declaration {name!r}"
+    for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", cleaned, re.DOTALL):
+        selector, body = match.group(1), match.group(2)
+        if not re.search(r":root\b|\bhtml\b|\[data-theme", selector, re.IGNORECASE):
+            continue
+        for var in re.finditer(r"(?:^|;)\s*(--[A-Za-z0-9_-]+)\s*:\s*([^;]*)", body):
+            if _is_colorish_variable(var.group(1).lower()):
+                return f"theme color variable {var.group(1)!r}"
+    return None
+
+
+def css_theme_definition_evidence(css: str) -> tuple[bool, bool]:
+    cleaned = re.sub(r"/\*.*?\*/", " ", css, flags=re.DOTALL)
+    dark = bool(re.search(r"data-theme\s*=\s*[\"']?dark\b|prefers-color-scheme\s*:\s*dark\b|color-scheme\s*:[^;{}]*\bdark\b|[^A-Za-z0-9_-]\.dark(?![A-Za-z0-9_-])", cleaned, re.IGNORECASE))
+    light = bool(re.search(r"data-theme\s*=\s*[\"']?light\b|prefers-color-scheme\s*:\s*light\b|color-scheme\s*:[^;{}]*\blight\b", cleaned, re.IGNORECASE))
+    if not light:
+        for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", cleaned, re.DOTALL):
+            selector, body = match.group(1), match.group(2)
+            if not re.search(r":root\b|\bhtml\b", selector, re.IGNORECASE):
+                continue
+            if css_color_literal(body) or re.search(r"(?:^|;)\s*--[A-Za-z0-9_-]+\s*:", body) or re.search(r"color-scheme\s*:", body, re.IGNORECASE):
+                light = True
+                break
+    return light, dark
+
+
+def _form_relative_label(target: Path, output: Path) -> str:
+    try:
+        return target.resolve().relative_to(output.resolve()).as_posix()
+    except ValueError:
+        return str(target)
+
+
+def validate_theme_consistency(
+    output: Path,
+    report: Report,
+    form_name: str,
+    form_root: Path,
+    pages: list[tuple[Path, str, HtmlCollector]],
+    route: str,
+    strict_static: bool,
+) -> dict[str, object]:
+    stylesheets: dict[str, set[str]] = {}
+    theme_scripts: dict[str, set[str]] = {}
+    page_stylesheets: dict[str, list[str]] = {}
+    page_themes: dict[str, list[str]] = {}
+    private_issues: list[dict[str, str]] = []
+    inline_issues: list[dict[str, str]] = []
+    errors_before = len(report.errors)
+    warnings_before = len(report.warnings)
+    for page, rel, collector in pages:
+        label = f"html/{form_name}/{rel}"
+        page_style_names: list[str] = []
+        page_theme_names: list[str] = []
+        for node in collector.nodes:
+            href = node.attrs.get("href")
+            if node.tag == "link" and "stylesheet" in str(node.attrs.get("rel") or "").lower().split() and href:
+                parsed = urlparse(str(href))
+                if not parsed.scheme and not parsed.netloc and parsed.path:
+                    target = (page.parent / unquote(parsed.path)).resolve()
+                    name = _form_relative_label(target, output)
+                    stylesheets.setdefault(name, set()).add(label)
+                    if name not in page_style_names:
+                        page_style_names.append(name)
+            src = node.attrs.get("src")
+            if node.tag == "script" and src:
+                parsed = urlparse(str(src))
+                if (
+                    not parsed.scheme
+                    and not parsed.netloc
+                    and parsed.path
+                    and Path(unquote(parsed.path)).name.lower() == "theme.js"
+                ):
+                    target = (page.parent / unquote(parsed.path)).resolve()
+                    name = _form_relative_label(target, output)
+                    theme_scripts.setdefault(name, set()).add(label)
+                    if name not in page_theme_names:
+                        page_theme_names.append(name)
+            if node.tag == "style" and not has_ancestor(node, tag="template"):
+                issue = _private_style_color_issue("".join(node.text_parts))
+                if issue:
+                    report.error(f"{label}: page-private <style> overrides theme colors: {issue}")
+                    private_issues.append({"page": label, "detail": issue})
+            style_attr = node.attrs.get("style")
+            if isinstance(style_attr, str) and style_attr.strip():
+                literal = css_color_literal(style_attr)
+                if literal:
+                    report.error(f"{label}: inline style contains hardcoded color {literal!r}")
+                    inline_issues.append({"page": label, "color": literal})
+        page_stylesheets[label] = page_style_names
+        page_themes[label] = page_theme_names
+    style_names = sorted(stylesheets)
+    theme_names = sorted(theme_scripts)
+    theme_definitions: dict[str, bool] | None = None
+    missing_style_pages: list[str] = []
+    missing_theme_pages: list[str] = []
+    if route == "static":
+        shared_css = _form_relative_label((form_root / ".assets" / "style.css").resolve(), output)
+        shared_theme = _form_relative_label((form_root / ".assets" / "theme.js").resolve(), output)
+        missing_style_pages = [name for name, values in page_stylesheets.items() if shared_css not in values]
+        missing_theme_pages = [name for name, values in page_themes.items() if shared_theme not in values]
+        for page_label in missing_style_pages:
+            found = page_stylesheets[page_label]
+            _ui_issue(
+                report,
+                strict_static,
+                f"theme consistency: {page_label} does not link the shared stylesheet {shared_css} "
+                f"(found {', '.join(found) if found else 'no stylesheet link'}); depth-adjusted relative paths must still resolve to it",
+            )
+        for page_label in missing_theme_pages:
+            found = page_themes[page_label]
+            _ui_issue(
+                report,
+                strict_static,
+                f"theme consistency: {page_label} does not load the shared theme script {shared_theme} "
+                f"(found {', '.join(found) if found else 'no theme.js script'}); depth-adjusted relative paths must still resolve to it",
+            )
+        if not stylesheets:
+            _ui_issue(report, strict_static, f"theme consistency: html/{form_name} pages load no shared stylesheet; expected {shared_css}")
+        elif shared_css not in stylesheets:
+            _ui_issue(report, strict_static, f"theme consistency: html/{form_name} pages do not load the shared stylesheet {shared_css} (found {', '.join(style_names)})")
+        if len(stylesheets) > 1:
+            _ui_issue(report, strict_static, f"theme consistency: html/{form_name} pages reference {len(stylesheets)} different stylesheet paths; every page must share one .assets/style.css ({', '.join(style_names)})")
+        if not theme_scripts:
+            _ui_issue(report, strict_static, f"theme consistency: html/{form_name} pages load no shared theme script; expected {shared_theme}")
+        elif shared_theme not in theme_scripts:
+            _ui_issue(report, strict_static, f"theme consistency: html/{form_name} pages do not load the shared theme script {shared_theme} (found {', '.join(theme_names)})")
+        if len(theme_scripts) > 1:
+            _ui_issue(report, strict_static, f"theme consistency: html/{form_name} pages reference {len(theme_scripts)} different theme scripts; every page must share one .assets/theme.js ({', '.join(theme_names)})")
+        style_path = form_root / ".assets" / "style.css"
+        if not style_path.is_file():
+            _ui_issue(report, strict_static, f"theme consistency: html/{form_name} is missing shared stylesheet .assets/style.css")
+        else:
+            try:
+                css_text = style_path.read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                report.warn(f"theme consistency: html/{form_name}/.assets/style.css cannot be read: {exc}")
+                css_text = ""
+            light, dark = css_theme_definition_evidence(css_text) if css_text else (False, False)
+            theme_definitions = {"light": light, "dark": dark}
+            if not (light and dark):
+                missing = [name for name, ok in (("light", light), ("dark", dark)) if not ok]
+                _ui_issue(
+                    report,
+                    strict_static,
+                    f"theme consistency: html/{form_name}/.assets/style.css lacks explicit {' and '.join(missing)} theme definition evidence; "
+                    "expected a light :root palette and a dark [data-theme=\"dark\"] or prefers-color-scheme: dark definition",
+                )
+        theme_path = form_root / ".assets" / "theme.js"
+        if not theme_path.is_file():
+            _ui_issue(report, strict_static, f"theme consistency: html/{form_name} is missing shared theme script .assets/theme.js")
+    ok = len(report.errors) == errors_before and len(report.warnings) == warnings_before
+    return {
+        "pages": len(pages),
+        "ok": ok,
+        "stylesheets": style_names,
+        "theme_scripts": theme_names,
+        "theme_definitions": theme_definitions,
+        "page_private_style_overrides": len(private_issues),
+        "inline_style_color_overrides": len(inline_issues),
+        "pages_missing_shared_stylesheet": len(missing_style_pages),
+        "pages_missing_shared_theme_script": len(missing_theme_pages),
+        "missing_stylesheet_pages": missing_style_pages,
+        "missing_theme_script_pages": missing_theme_pages,
+        "private_style_issues": private_issues,
+        "inline_style_issues": inline_issues,
+    }
 
 
 def validate_vitepress_manifest(output: Path, report: Report, forms: list[str], vp: object) -> list[dict[str, object]]:
@@ -1661,6 +2024,17 @@ def verify_isolated_form_copy(
 
 
 def validate_html(output: Path, report: Report, manifest: dict[str, object] | None) -> None:
+    report.info.setdefault("human_presentation", {
+        "ok": True,
+        "pages_checked": 0,
+        "error_count": 0,
+        "warning_count": 0,
+        "visible_text_issues": [],
+        "table_header_issues": [],
+        "attribute_issues": [],
+        "time_group_warnings": [],
+    })
+    report.info.setdefault("theme_consistency", {"route": None, "ok": True, "forms": {}})
     html_dir = output / "html"
     mode = manifest.get("output_mode") if manifest else None
     if mode == "md":
@@ -1705,6 +2079,14 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
     nginx_subpath_ok = True
     pages_by_form: dict[str, list[tuple[Path, str, HtmlCollector]]] = {}
     form_links_ok: dict[str, bool] = {}
+    human_summary: dict[str, object] = {
+        "pages_checked": 0,
+        "visible_text_issues": [],
+        "table_header_issues": [],
+        "attribute_issues": [],
+        "time_group_warnings": [],
+    }
+    theme_summary: dict[str, object] = {"route": route, "ok": True, "forms": {}}
 
     def check_reference(
         value: str,
@@ -1791,6 +2173,8 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
             if not check_reference(css_url, page.parent, form_root, page_label, "url()", "CSS url()", allow_data=True):
                 form_links_ok[form_root.name] = False
         inspect_visible_provenance(html_provenance_text(collector), page_label, report)
+        validate_human_presentation(page_label, collector, report, human_summary)
+        human_summary["pages_checked"] = int(human_summary["pages_checked"]) + 1
     report.info["nginx_subpath_equivalence"] = (
         "passed: all local URL references are relative and resolve within their form"
         if nginx_subpath_ok
@@ -1810,6 +2194,9 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
         validate_form_assets(report, form_name, form_root, entries, route, strict_static)
         for page, _, collector in entries:
             validate_page_ui(page, page.relative_to(output).as_posix(), form_root, collector, route, strict_static, report)
+        forms_info = theme_summary.get("forms")
+        assert isinstance(forms_info, dict)
+        forms_info[form_name] = validate_theme_consistency(output, report, form_name, form_root, entries, route, strict_static)
         links_ok = form_links_ok.get(form_name, True)
         copy_ok = verify_isolated_form_copy(form_root, entries, route, clean_urls) if links_ok else False
         if links_ok and not copy_ok:
@@ -1827,9 +2214,151 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
     report.info["html_route"] = route
     report.info["html_files"] = len(html_files)
     report.info["forms"] = forms
+    human_errors = len(human_summary["visible_text_issues"]) + len(human_summary["table_header_issues"]) + len(human_summary["attribute_issues"])
+    human_warnings = len(human_summary["time_group_warnings"])
+    human_summary.update({"error_count": human_errors, "warning_count": human_warnings, "ok": human_errors == 0})
+    report.info["human_presentation"] = human_summary
+    forms_info = theme_summary.get("forms")
+    if isinstance(forms_info, dict):
+        theme_summary["ok"] = all(isinstance(item, dict) and bool(item.get("ok")) for item in forms_info.values())
+    report.info["theme_consistency"] = theme_summary
 
 
-def validate_optional_blocks(output: Path, report: Report, manifest: dict[str, object] | None) -> None:
+def _compact_text(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def sensitive_award_has_detail_evidence(collector: HtmlCollector) -> bool:
+    nodes = content_nodes(collector)
+    for node in nodes:
+        if node.tag == "details" and len(_compact_text(node_text(node))) >= SENSITIVE_AWARD_DETAILS_MIN_CHARS:
+            return True
+        if has_class(node, "danger-block") and _compact_text(node_text(node)):
+            return True
+    if len(_compact_text(content_text(collector))) >= SENSITIVE_AWARD_LONG_TEXT_MIN_CHARS:
+        return True
+    for node in nodes:
+        if node.tag in {"pre", "blockquote"} and len(_compact_text(node_text(node))) >= SENSITIVE_AWARD_EXCERPT_MIN_CHARS:
+            return True
+    return False
+
+
+def _sensitive_award_page(output: Path, block: dict[str, object], form: str) -> tuple[Path, str] | None:
+    form_root = (output / "html" / form).resolve()
+    pages = block.get("pages")
+    mapped = pages.get(form) if isinstance(pages, dict) else None
+    if is_safe_relative(mapped):
+        candidate = (output / str(mapped)).resolve()
+        if _is_within(candidate, form_root) and candidate.is_file():
+            return candidate, str(mapped)
+    fallback = form_root / "index.html"
+    if fallback.is_file():
+        return fallback, f"html/{form}/index.html"
+    return None
+
+
+def validate_sensitive_award(output: Path, report: Report, manifest: dict[str, object], allow_legacy: bool = False) -> None:
+    raw_forms = manifest.get("forms")
+    forms = [form for form in raw_forms if isinstance(form, str)] if isinstance(raw_forms, list) else []
+    award_forms = [form for form in SENSITIVE_AWARD_FORMS if form in forms]
+    block = manifest.get("sensitive_award")
+    if block is None:
+        if not award_forms:
+            return
+        message = (
+            "output_manifest.json: forms include " + ", ".join(award_forms) + " but sensitive_award is missing; "
+            ".sensitive/.parts require enabled=true and detail_mode set to the user's explicit sensitive_award_detail choice "
+            "(full_details or categories_only)"
+        )
+        if allow_legacy:
+            report.warn("legacy output: " + message)
+        else:
+            report.error(message)
+        return
+    if not isinstance(block, dict):
+        report.error("output_manifest.json: sensitive_award must be an object")
+        return
+    enabled = block.get("enabled")
+    detail_mode = block.get("detail_mode")
+    record: dict[str, object] = {
+        "enabled": enabled if isinstance(enabled, bool) else None,
+        "detail_mode": detail_mode if detail_mode in SENSITIVE_AWARD_DETAIL_MODES else None,
+    }
+    report.info["sensitive_award"] = record
+    if isinstance(detail_mode, str) and detail_mode in SENSITIVE_AWARD_DETAIL_MODES:
+        report.info["sensitive_award_detail_mode"] = detail_mode
+    if enabled is False:
+        if award_forms:
+            report.error(
+                "output_manifest.json: sensitive_award.enabled is false but forms include " + ", ".join(award_forms) +
+                "; only generate .sensitive/.parts after the user explicitly enables sensitive_award_detail"
+            )
+        return
+    if enabled is not True:
+        report.error(
+            "output_manifest.json: sensitive_award.enabled must be true when the sensitive content award is used; "
+            "forms containing .sensitive/.parts or enabled=true require the user's explicit sensitive_award_detail choice"
+        )
+        return
+    if detail_mode not in SENSITIVE_AWARD_DETAIL_MODES:
+        if "detail_mode" not in block:
+            report.error(
+                "output_manifest.json: sensitive_award.detail_mode is required; record the user's explicit "
+                "sensitive_award_detail choice as full_details or categories_only"
+            )
+        else:
+            report.error(
+                f"output_manifest.json: sensitive_award.detail_mode is invalid: {detail_mode!r}; "
+                "it must be the user's explicit sensitive_award_detail choice: full_details or categories_only"
+            )
+    pages = block.get("pages")
+    if pages is not None:
+        if not isinstance(pages, dict):
+            report.error("output_manifest.json: sensitive_award.pages must be an object mapping form to relative HTML page path")
+        else:
+            for form, relative in pages.items():
+                if form not in SENSITIVE_AWARD_FORMS:
+                    report.error(f"output_manifest.json: sensitive_award.pages[{form!r}] is not allowed; pages may only map .sensitive or .parts")
+                    continue
+                if form not in forms:
+                    report.warn(f"output_manifest.json: sensitive_award.pages[{form}] is not listed in forms")
+                if not is_safe_relative(relative):
+                    report.error(f"output_manifest.json: sensitive_award.pages[{form}] must be a safe relative path")
+                    continue
+                target = output / str(relative)
+                if not target.is_file():
+                    report.error(f"output_manifest.json: sensitive_award.pages[{form}] does not exist: {relative}")
+                    continue
+                if not _is_within(target.resolve(), (output / "html" / form).resolve()):
+                    report.warn(f"output_manifest.json: sensitive_award.pages[{form}] {relative} is outside html/{form}")
+    if detail_mode == "categories_only":
+        report.warn(
+            "sensitive_award.detail_mode is categories_only; the validator cannot judge semantic leakage, "
+            "so manually confirm html/.sensitive and html/.parts show categories only and contain no original sensitive excerpts"
+        )
+    elif detail_mode == "full_details":
+        page = _sensitive_award_page(output, block, ".sensitive")
+        if page is not None:
+            page_path, rel_page = page
+            try:
+                raw = page_path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                raw = ""
+            collector = HtmlCollector()
+            parsed = True
+            try:
+                collector.feed(raw)
+            except Exception:
+                parsed = False
+            if parsed and not sensitive_award_has_detail_evidence(collector):
+                report.warn(
+                    f"sensitive_award.detail_mode is full_details but {rel_page} visible content is short and has no "
+                    "<details>, .danger-block, substantial blockquote/pre excerpt or long text; the page may only be a "
+                    "category summary; verify that the award actually shows the requested full sensitive details"
+                )
+
+
+def validate_optional_blocks(output: Path, report: Report, manifest: dict[str, object] | None, allow_legacy: bool = False) -> None:
     if not manifest:
         return
     mode = manifest.get("output_mode")
@@ -1880,10 +2409,22 @@ def validate_optional_blocks(output: Path, report: Report, manifest: dict[str, o
                 if not (output / copy_rel).is_file():
                     report.error(f"output_manifest.json: event_timeline missing self-contained data copy: {copy_rel}")
     report.info["optional_blocks"] = [key for key in ("event_timeline", "person_cards", "chat_poster", "maxims") if isinstance(manifest.get(key), dict)]
+    validate_sensitive_award(output, report, manifest, allow_legacy)
 
 
 def validate_output(output: Path, stage: str, allow_legacy: bool = False) -> Report:
     report = Report()
+    report.info["human_presentation"] = {
+        "ok": True,
+        "pages_checked": 0,
+        "error_count": 0,
+        "warning_count": 0,
+        "visible_text_issues": [],
+        "table_header_issues": [],
+        "attribute_issues": [],
+        "time_group_warnings": [],
+    }
+    report.info["theme_consistency"] = {"route": None, "ok": True, "forms": {}}
     if not output.is_dir():
         report.error(f"output directory not found: {output}")
         return report
@@ -1893,7 +2434,7 @@ def validate_output(output: Path, stage: str, allow_legacy: bool = False) -> Rep
         validate_markdown(output, report)
     if stage == "all":
         manifest = validate_manifest(output, report, allow_legacy)
-        validate_optional_blocks(output, report, manifest)
+        validate_optional_blocks(output, report, manifest, allow_legacy)
         validate_html(output, report, manifest)
         if manifest and manifest.get("html_route") == "vitepress":
             vp = manifest.get("vitepress")
