@@ -115,8 +115,7 @@
 | `html_route` | 仅 html/all | `static` 或 `vitepress`,必须明确选择,不得代选;两条路线等价,详见 [html_output_routes.md](html_output_routes.md) |
 | `theme` | 仅 html/all | `Apple`、`Nord`、`Dracula`、`Gruvbox`、`Solarized`;可建议 `Apple`,须用户选择 |
 | `layout` | 仅 html/all | `Standard`、`Wide`、`Magazine`、`Compact`;可建议 `Standard`,须用户选择 |
-| `whole_chat_page` | 仅 html/all | `生成` 或 `不生成`;仅用户要求时生成 `html/.whole/chat.html` |
-| `footer_link` | 仅 html/all | `显示` 或 `不显示`项目技术支持链接 |
+| `whole_chat_page` | 仅 html/all | `生成` 或 `不生成`;仅用户要求时生成 `html/.whole/chat.html`,作为独立可选形式单独入口、单独部署;其他形式不放指向它的入口 |
 | `avatar_embed` | 仅 html/all | `嵌入` 或 `不嵌入`;仅用于既有画像/报告,三个纯文本玩法不使用头像 |
 | `media_usage` | 预检已确认存在媒体时;否则于 Phase 1 规范化后只补问此项 | `全部使用`、`选择性使用` 或 `不使用`;未明确答复不得默认使用 |
 | `top_n` | 仅群聊 | 为排名前 N 的用户单独生成画像;建议 10,最大 20,口径见 [play_statistics.md](play_statistics.md) P5 |
@@ -272,14 +271,8 @@ route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_r
   {
     "id": "whole_chat_page",
     "header": "完整聊天记录长页",
-    "question": "是否生成 html/.whole/chat.html?默认不生成;仅用户要求时生成。",
+    "question": "是否生成 html/.whole/chat.html?默认不生成;仅用户要求时生成,作为独立形式单独入口、单独部署,其他形式不放指向它的入口。",
     "options": [{"label": "不生成"}, {"label": "生成"}]
-  },
-  {
-    "id": "footer_link",
-    "header": "页脚技术支持链接",
-    "question": "HTML 页脚是否显示项目技术支持链接?",
-    "options": [{"label": "显示"}, {"label": "不显示"}]
   },
   {
     "id": "avatar_embed",
@@ -422,7 +415,7 @@ Phase 2 完成后报告生成的报告数量、覆盖范围、各模块实际分
 
 ## Phase 3 与交付前验证
 
-- 仅在 Phase 2 完成确认后执行 Phase 3: 渲染、清理缓存、写 `README.ai.md`、`output_manifest.json` 与校验记录。
+- 仅在 Phase 2 完成确认后执行 Phase 3: 渲染、清理缓存、写 `README.ai.md`、`output_manifest.json` 与校验记录;并按 [validation_examples.md](validation_examples.md) 第 8 节逐个交付体系只复制到空目录/nginx 子路径验收,不得用整个 `.output` 或 `html/` 通过结果替代。
 - 交付前验证由 Agent 执行,无需用户答复;验证不通过就停止交付并修复或重新验证。
 - 验证通过前不得交付;不得以修复跳过校验,也不得把失败产物说成已通过。
 - 修复若改变用户已确认的范围、路线、设计或玩法,须回到对应门禁重新确认。

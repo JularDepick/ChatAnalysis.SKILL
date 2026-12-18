@@ -516,7 +516,7 @@ def cluster_bootstrap_ci(rows, stat_fn, unit_key, B=2000, seed=20261217):
 - 页面结构统一取 `frontend_spec.md` 3.2 的页面外壳;`theme.js` 在 `<head>` 中同步加载(不要 `defer`/`async`),由它处理主题初始化、按钮绑定与打印前后的 `details` 展开。
 - 不在脚本中另造主题色、字族、字号、圆角、断点或 aria 文案;数值与规则从规范引用。
 
-`.assets/` 资源必须在各形式目录内自包含;仅 `.full`/`.pure` 可按 [html_output_routes.md](html_output_routes.md) 1.3 的唯一允许跨形式导航例外输出指向已生成 `.whole/chat.html` 的普通导航 `<a>`,不得引用 `.whole` 的 CSS、JS、图片或数据。
+`.assets/` 资源必须在各形式目录内自包含;任何形式之间不得互链、互引或共享资源,不得放置指向 `.whole` 或其他形式的按钮、导航、占位链接或 iframe。页面、数据与文字等价表只能依赖本形式目录内的静态文件;不得引用 `.output` 内部产物或外部数据来源。
 
 ### 3.2 字体栈
 
@@ -641,6 +641,8 @@ for d in os.listdir(md_dir):
 ### 3.10 公共渲染函数与页面生成模式
 
 每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。所有动态文本必须以 `html.escape(str(value), quote=True)` 转义后进入 HTML 文本节点与带引号的属性值,不得直接拼接未转义的标题、别名或链接。`make_page(title, nav, body, footer="", *, asset_prefix=".")` 接收纯文本 `title` 并自行转义后写入 `<title>`;`nav`、`body` 与 `footer` 必须是已经安全组装/转义的 HTML。文件名与目录名须来自受控的安全别名,不得直接使用原始聊天标题或原始文件名。
+
+**体系内链接约束:** 所有由 `make_page`、索引页与各组件模板生成的链接只能指向当前形式目录内的相对目标;不得生成指向 `chat_stats`、`normalized`、`README.ai.md`、`output_manifest`、`validation`、另一形式或 `md/` 的链接,也不得在页脚或说明块写外部数据来源标注。`footer` 只可包含体系内文本或体系内相对链接;不得有外部链接、跨形式链接或数据来源标注。
 
 以下函数是本节模板的最小可运行依赖。`get_title`、`split_sensitive_blocks`、`md_to_html` 与 `make_page` 均使用 Python 标准库与既有的 `markdown` 库,不新增运行时依赖;动态文本的安全转义仍须由调用方按 [security.md](security.md) 完成,这些函数不是 HTML 净化器。`asset_prefix` 是当前页面目录到所在形式根目录的相对前缀: 形式根页面用 `.`,下一层用 `..`,再深一层用 `../..`,以此类推。
 
@@ -786,6 +788,8 @@ def md_to_html(md_content, include_sensitive=True):
 
 def make_page(title, nav, body, footer="", *, asset_prefix="."):
     """Return a complete page shell. nav, body and footer are trusted, escaped HTML.
+    All links must stay inside this form directory; no internal artifact references or
+    data-source annotations. footer may contain only text or relative links inside this system.
     asset_prefix is "." at form root or "../" repeated once per directory depth.
     """
     if asset_prefix != "." and any(part != ".." for part in asset_prefix.rstrip("/").split("/")):
@@ -926,9 +930,9 @@ def main():
     # ... 写入 index.html
 ```
 
-### 3.14 页脚链接支持
+### 3.14 页脚约束
 
-页脚链接通过 CLI 参数 `--footer-link` 控制(布尔标志,无额外值),用户允许时注入。完整 HTML/CSS 见 `frontend_spec.md` 7.3 节。
+页脚只使用体系内文本或体系内相对链接;不得注入外部链接(含 http(s)、`mailto:` 等),不得提供外部链接开关或默认外部链接,不得写内部产物名、`stats_path` 或数据来源标注。完整约定见 `frontend_spec.md` 7.3 节。
 
 所有 `make_page`、`convert_file`、`generate_index`、`generate_main_index` 都接受 `footer=""` 参数透传。
 
@@ -1049,27 +1053,94 @@ def format_msg(sender, content, kind, media):
 - 媒体用 `<a>` 链接而非 `<img>` 内嵌,避免页面过大
 - 敏感内容用 `<details>` 折叠,与 `.full/` 同逻辑
 - 使用时间合并显示(3.15 节),减少时间戳噪音
-- 页脚链接按用户配置注入
+- 页脚仅使用体系内文本或相对链接,不注入外部链接
 
-**放置位置与相对路径：**
+**放置位置与入口：**
 
-完整聊天记录长页固定输出到 `.output/html/.whole/chat.html`,`.whole/` 是 `html/` 下的一个形式目录,页面与 `.assets/`、`resources/` 均在自身目录内自包含。不生成 `.output/.whole/` 等 `html/` 外的平行目录,整个 `.whole/` 可独立部署。
+完整聊天记录长页固定输出到 `.output/html/.whole/chat.html`,`.whole/` 是 `html/` 下的一个独立可选形式目录,页面、数据与 `.assets/`、`resources/` 均在自身目录内自包含;不生成 `.output/.whole/` 等 `html/` 外的平行目录,整个 `.whole/` 可独立部署。
 
-**受控导航例外与相对路径:** 仅当用户明确要求生成完整聊天记录长页、`.whole/chat.html` 实际生成且允许链接时,`.full`/`.pure` 页面才可放指向它的普通导航 `<a>`。这是唯一允许的跨形式导航,不得用 `<link>`、`<script>`、`<img>`、`<iframe>` 或 CSS `url()` 引用 `.whole` 的资源,不得把 `.whole` 的资源复制或硬链接到其他形式;其他形式之间仍禁止互链,`.whole` 也不得反向链接其他形式。未生成目标或用户未要求时,不得输出入口、占位链接或为提供入口自行生成 `.whole`。
+**禁止跨形式入口:** `.whole/` 与 `.full`、`.pure` 等任何形式之间不得互链、互引或共享资源。其他形式不得放置指向 `.whole/chat.html` 的按钮、导航、占位链接或“查看完整聊天记录”入口,也不得用 `<link>`、`<script>`、`<img>`、`<iframe>` 或 CSS `url()` 引用 `.whole` 的资源;`.whole` 也不得反向链接其他形式。用户要完整长页时按需单独生成 `.whole/`,使用它自身的入口 `html/.whole/chat.html`,单独部署;不得为提供入口自行生成 `.whole`。
 
-链接从当前页面所在目录计算,不能少一级 `../`:
+---
 
-| 当前页面示例 | 指向 `.whole/chat.html` 的相对路径 |
-|:---:|:---|
-| `html/.full/index.html` 或 `html/.pure/index.html` | `../.whole/chat.html` |
-| `html/.full/analyse/index.html` 或 `html/.pure/analyse/index.html` | `../../.whole/chat.html` |
-| `html/.full/analyse/basic/index.html` 或 `html/.pure/analyse/basic/index.html` | `../../../.whole/chat.html` |
+### 3.17 生成后的体系隔离校验
 
-**首页跳转链接:** 仅在上面的条件全部满足时,在形式根首页 `html/.full/index.html` 或 `html/.pure/index.html` 添加入口按钮:
-```html
-<a class="btn-whole-page" href="../.whole/chat.html">查看完整聊天记录</a>
+每次生成完成后,对 `md/` 与每个选中的 `html/<形式>/` 分别检查;不得用整个 `.output/` 或整个 `html/` 的通过结果替代单体系验收。先单独复制该体系目录到全新空目录(无 `.output` 其余文件、无 `data/`、无依赖、无网络、无构建产物),挂到 nginx 任意子路径逐个打开页面;再用下列静态检查确认引用目标均在体系根内。
+
+最低限度的机械检索(命中为候选,必须逐条判断;`../` 在子目录内回指体系根是合法的,解析后越出根才失败):
+
+```bash
+grep -rnE 'chat_stats\.json|normalized\.jsonl|conversion_report\.json|deep_analysis\.json|README\.ai\.md|output_manifest\.json|validation\.json|scripts/|\.cache/|\.\./|file:|[A-Za-z]:[\\/]' md/ html/.full/
 ```
-CSS 见 `frontend_spec.md` 4.7 节。更深层页面的入口必须按上表增加 `../`;VitePress 路线也须遵守 [html_output_routes.md](html_output_routes.md) 1.3 的同一例外,构建无法输出符合相对路径的普通链接时不提供入口。
+
+上面的路径按实际选中的形式目录替换。解析式检查样例:
+
+```python
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+import re
+
+INTERNAL = ("chat_stats.json", "normalized.jsonl", "conversion_report.json",
+            "deep_analysis.json", "README.ai.md", "output_manifest.json",
+            "validation.json", "scripts/", ".cache/", ".output/")
+
+class Refs(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.refs = []
+
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key.lower() in {"href", "src", "poster", "srcset", "data"} and value:
+                for part in (value.split(",") if key.lower() == "srcset" else [value]):
+                    self.refs.append(part.strip().split()[0])
+
+def refs_of(path):
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    refs = []
+    if path.suffix.lower() in {".html", ".htm"}:
+        parser = Refs()
+        parser.feed(text)
+        refs = parser.refs
+    elif path.suffix.lower() == ".md":
+        refs = re.findall(r"!?\[[^\]]*\]\(([^)\s]+)", text)
+    for match in re.finditer(r"url\(\s*[\"']?([^)\"']+)|@import\s+[\"']([^\"']+)", text, re.I):
+        refs.append(match.group(1) or match.group(2))
+    return refs
+
+def check_system(root):
+    root = Path(root).resolve()
+    errors = []
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        if path.suffix.lower() in {".html", ".htm", ".md", ".json", ".css", ".js", ".txt", ".xml"}:
+            errors += [(str(path), "internal:" + name) for name in INTERNAL if name in text]
+        if path.suffix.lower() not in {".html", ".htm", ".md", ".css"}:
+            continue
+        for ref in refs_of(path):
+            if not ref or ref.startswith("#"):
+                continue
+            url = urlsplit(ref)
+            if url.scheme:
+                errors.append((str(path), "external-link:" + ref))
+            elif ref.startswith(("/", "\\")):
+                errors.append((str(path), "absolute-or-protocol:" + ref))
+            else:
+                target = (path.parent / unquote(url.path)).resolve()
+                if target != root and root not in target.parents:
+                    errors.append((str(path), "escapes-system-root:" + ref))
+                elif not target.exists():
+                    errors.append((str(path), "missing-target:" + ref))
+    return errors
+
+for root in ("md", "html/.full", "html/.pure"):
+    print(root, check_system(root))
+```
+
+不设任何外部链接白名单;所有 http(s)、`mailto:` 等协议链接均为错误。此样例覆盖常见静态引用,不替代浏览器网络面板与 JS 源码审查: 由脚本拼接的 URL、`<meta http-equiv="refresh">`、SVG `<use>` 与 CSS 变体仍须人工检查。任何内部产物文件名、数据来源标注、跨形式链接、按钮或占位链接均判失败。
 
 ---
 

@@ -2,6 +2,25 @@
 
 > 本文定义统一的输出契约、目录职责与文件命名。`SKILL.md` 仅保留流程概览;HTML 实现路线的细节见 [html_output_routes.md](html_output_routes.md),设计系统见 [frontend_spec.md](frontend_spec.md)。
 
+## 交付体系隔离与静态自足(硬约束)
+
+> 本节是输出契约的最高优先级硬约束;与后文或其他文档的旧陈述冲突时以本节为准。
+
+**交付体系定义。** 人类可读交付只有两种体系,各自独立成立、互不相通、互不指向:
+
+- **Markdown 体系**: `.output/md/` 整棵目录,含用户要求的子目录与其中被引用的媒体副本。
+- **HTML 静态体系**: 每个选中的形式目录 `.output/html/<形式>/`(如 `.full/`、`.pure/`、`.whole/`、`.sensitive/`、`.parts/`)各自是一个独立可部署站点。一个任务选中的每个形式都是各自的体系,不是同一体系的多个分区。
+
+每个体系必须单独成立,不得链接、引用或标注另一个体系的内容。任何形式之间不得互链或互引,`.whole` 也不得反向链接。用户要完整长页时生成 `.whole/` 作为独立可选体系,单独部署、单独入口;其他形式不得放“查看完整聊天记录”按钮、占位链接或类似入口。
+
+**内部产物(不属于任何交付体系)。** `.output/chat_stats.json`、`.output/normalized/`(含 `normalized.jsonl` 与 `conversion_report.json`)、`deep_analysis.json`、`.output/scripts/`、`.output/README.ai.md`、`.output/output_manifest.json`、`.output/validation.json`、`.output/.cache/`、`.output/vitepress/`(源、`dist`、`node_modules` 与缓存)、`data/` 都是内部产物;`.output/event_timeline/`、`.output/maxims/` 的原始账本同样只作内部数据源。它们不是交付体系的一部分,不得随任一体系部署,不得被任一体系正文、页面、数据文件或页脚引用、链接或标注为数据来源。`.output/README.ai.md` 明确是内部维护说明,不是交付体系,不得被 MD 或 HTML 引用。
+
+**单体系自足验收。** 只把该体系目录复制到一个全新空目录(不含 `.output` 其余文件、`data/`、依赖、网络或构建产物),再挂到 nginx 任意子路径。体系内所有页面、相对链接、CSS/JS/字体/图片/音频/视频、数据文件与下载项都必须解析成功;无悬空引用、无外部请求、无对体系外内容的依赖。HTML 既不得依赖 `.output` 的统计、源文档或脚本,也不得依赖构建环境;Markdown 体系内所有文档链接与媒体引用也必须落在 `md/` 内。
+
+**禁止指向体系外。** 页面与文档不得出现越出体系根的相对路径(`../` 越界)、根绝对路径、盘符、UNC 路径或 `file://`;不得用 `href`、`src`、`link`、`script`、`img`、`audio`、`video`、`iframe`、`poster`、`srcset`、CSS `url()`、`@import` 等指向体系外或外部 URL 作为运行依赖或数据来源。不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。`#` 锚点不属于外部链接。
+
+**不得标注外部数据来源。** 最终 Markdown 报告、HTML 页面、页面数据文件、页脚与说明块不得写“数据来源: chat_stats.json”“详见 ../chat_stats.json”“完整数据见 normalized.jsonl”“原始数据: data/xxx.xlsx”“统计脚本见 scripts/...”“参见 README.ai.md/output_manifest.json/validation.json”,也不得链接或指向另一篇 md 报告、另一个 html 页面或其他形式目录。内部复核记录保留 `stats_path`;交付正文不写 `stats_path`,也不写任何内部产物文件名或路径。需要支撑时必须写清指标定义、分子、分母、样本量、门槛与证据片段。`message_id`、时间、发言人别名、逐字引文属于内容内证据标识,可以出现在交付中。若需随页面携带结构化数据,副本必须放在同一 HTML 形式目录内(例如 `more/event-timeline/events.json`、`more/maxims/maxims.json`)并由页内相对引用;不得链到 `.output/event_timeline/` 等内部原文件。生成期读取与核对不受此限。
+
 ---
 
 ## 1. 统一输出契约
@@ -11,10 +30,10 @@
 | 模式 | 描述 | `md/` 行为 | `html/` 行为 |
 |:---:|:---:|:---:|:---:|
 | `md` | 仅核心输出 | 保留 | 不生成 |
-| `html`(默认,推荐) | 核心 + 渲染 | 保留,作为渲染源,可被后续重渲染覆盖 | 从 `md/` 渲染生成 |
+| `html`(推荐) | 核心 + 渲染 | 保留,作为渲染源,可被后续重渲染覆盖 | 从 `md/` 渲染生成 |
 | `all` | 核心 + 渲染 + 保留 md | 受保护,不被重渲染覆盖或自动清理 | 从 `md/` 渲染生成 |
 
-所有模式都生成 `.output/chat_stats.json`(Phase 1 产物)与 `.output/md/`(Phase 2 核心输出)。`html` 与 `all` 另生成 `.output/html/`;`md` 不生成 HTML。
+所有模式都生成 `.output/chat_stats.json`(Phase 1 产物)与 `.output/md/`(Phase 2 核心输出)。`html` 与 `all` 另生成 `.output/html/`;`md` 不生成 HTML。`chat_stats.json` 等内部产物不属于交付体系,不得被交付正文、页面或数据文件引用;人类可读交付只有 `md/` 整棵目录与每个选中的 `html/<形式>/` 目录。
 
 ### 1.2 HTML 输出实现路线
 
@@ -29,32 +48,40 @@
 
 ### 1.3 必需与可选文件
 
+**交付体系(仅以下两类):**
+
 | 路径 | 必需性 | 说明 |
-|:---:|:---:|:---:|
-| `.output/chat_stats.json` | 必需 | Phase 1 统计数据;字段见 `script_writing_guide.md` 第 6 节 |
-| `.output/md/**/*.md` | 必需 | Phase 2 核心 Markdown 报告 |
-| `.output/event_timeline/events.json` | 仅事件时间线启用时 | 可选玩法事件账本;结构见 [event_timeline.md](event_timeline.md) 第 7 节 |
-| `.output/md/event-timeline.md` | 仅事件时间线启用时 | 可选玩法 Markdown 报告;始终位于 md/ 根目录 |
-| `.output/html/<形式>/more/event-timeline/` | 仅启用且 html / all | 时间轴与事件轴页面及自包含 events.json 副本 |
-| `.output/md/person-cards.md` | 仅人物名片启用时 | 纯文本人物名片报告;页面为 `html/<形式>/more/person-cards/index.html` |
-| `.output/md/chat-poster.md` | 仅聊天数据海报启用时 | 纯文本统计海报报告;页面为 `html/<形式>/more/chat-poster/index.html` |
-| `.output/maxims/maxims.json` 与 `.output/md/maxims.md` | 仅名言提取启用时 | 名言数据与报告;页面为 `html/<形式>/more/maxims/index.html` 并附同目录 maxims.json 副本 |
-| `.output/html/<形式>/` | `html` / `all` 必需 | 至少一个选中的形式目录;默认 `.full/` + `.pure/` |
-| `.output/README.ai.md` | 必需 | Phase 3 生成的 Agent 复用指南 |
-| `.output/output_manifest.json` | 新任务必需 | 机器可读的输出清单与路线记录;校验器默认缺失即报错,仅 `--allow-legacy` 允许旧布局兼容检查 |
-| `.output/validation.json` | 新任务必需 | Agent 按 validation_examples.md 自行校验后保存的最终校验记录;含 `ok`、`stage`、`errors`、`warnings`、`info` 与机器可读 `ui_checks` |
-| `.output/scripts/` | 正式保留 | 运行时生成的解析、统计、渲染脚本,供增量分析复用 |
+|:---:|:---:|:---|
+| `.output/md/` | `md`/`html`/`all` 必需 | Markdown 交付体系;整棵目录自足,含用户要求的子目录与其中被引用的媒体副本 |
+| `.output/html/<形式>/` | `html`/`all` 必需 | 每个选中的形式目录各为一个独立 HTML 静态交付体系;至少一个,默认 `.full/` + `.pure/` |
+
+可选玩法在交付体系内的位置: `md/event-timeline.md`、`md/person-cards.md`、`md/chat-poster.md`、`md/maxims.md` 属于 Markdown 体系;`html/<形式>/more/event-timeline/`(含页面与 `events.json` 副本)、`more/person-cards/`、`more/chat-poster/`、`more/maxims/`(含 `maxims.json` 副本)属于各自形式体系。只在启用且实际生成时存在。
+
+**内部产物(不属于任何交付体系;不得被 MD 或 HTML 正文、页面、数据文件引用或标注为数据来源):**
+
+| 路径 | 必需性 | 说明 |
+|:---:|:---:|:---|
+| `.output/chat_stats.json` | 必需 | Phase 1 统计;只可生成期读取与内部核对,不得被交付引用;字段见 `script_writing_guide.md` 第 6 节 |
+| `.output/normalized/` | 必需 | 标准输入 `normalized.jsonl` 与 `conversion_report.json`;含原始显示名与 ID |
+| `.output/deep_analysis.json` | 按需 | 深度分析中间记录;内部产物 |
+| `.output/README.ai.md` | 必需 | Phase 3 生成的 Agent 内部维护说明,不是交付体系,不得被 MD/HTML 引用 |
+| `.output/output_manifest.json` | 新任务必需 | 机器可读的输出清单与路线记录;仅内部校验与维护使用;校验器默认缺失即报错,仅 `--allow-legacy` 允许旧布局兼容检查 |
+| `.output/validation.json` | 新任务必需 | Agent 按 validation_examples.md 自行校验后保存的最终校验记录;仅内部使用;含 `ok`、`stage`、`errors`、`warnings`、`info` 与机器可读 `ui_checks` |
+| `.output/scripts/` | 正式保留 | 运行时生成的解析、统计、渲染脚本,供增量分析复用;不得被交付引用 |
 | `.output/.cache/` | 任务结束应清理 | 临时文件与中间产物 |
-| `.output/vitepress/` | 仅 VitePress 路线 | 源、依赖、缓存、`dist` 构建产物;不是报告交付目录 |
+| `.output/vitepress/` | 仅 VitePress 路线 | 源、依赖、缓存、`dist` 构建产物;不是交付体系,发布目录也不得引用它 |
+| `.output/event_timeline/`、`.output/maxims/` | 仅对应玩法启用时 | 原始事件账本或名言数据,只作生成期数据源;HTML 形式内的自包含副本才是交付内容 |
+| `data/` | 输入 | 原始数据,只读;不属于任何交付体系 |
 
 ### 1.4 命名与路径规则
 
-- 所有交付路径使用相对路径;输出内禁止文件系统绝对路径、盘符、UNC 路径、`file://`、`javascript:`、`data:` 与硬编码域名。产物 HTML 的所有本地 `href` / `src` 与页面链接必须以相对路径交付,VitePress 1.x 的根绝对路径不再是受控例外。
-- 页面内锚点使用裸 `#id`;跨页面链接使用相对路径。协议外链、`#` 锚点和 `mailto:` 不属于本地资源引用。
-- `.full`/`.pure` 指向 `.whole/chat.html` 的普通导航 `<a>` 是唯一允许的跨形式导航例外。仅当用户明确要求且 `html/.whole/chat.html` 实际生成时才能输出;从形式根首页出发的相对路径是 `../.whole/chat.html`,更深层每增加一级目录再增加一个 `../`。该链接不构成资源依赖,不得引用 `.whole` 的 CSS、JS、图片、数据或用 iframe 嵌入;其他形式之间仍禁止互链,`.whole` 也不得反向链接其他形式。
+- 所有交付路径使用相对路径,且不得越出所在体系根;输出内禁止文件系统绝对路径、盘符、UNC 路径、`file://`、`javascript:`、`data:` 与硬编码域名。产物 HTML 的所有本地 `href` / `src` 与页面链接必须以相对路径交付,根绝对路径不存在例外。
+- 页面内锚点使用裸 `#id`;体系内跨页面链接使用相对路径。不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。
+- **禁止任何跨形式引用**: 每个 `.xxx/` 各自是独立体系,任何形式(包括 `.full`/`.pure`)都不得链接、引用或指向 `.whole` 或其他形式;`.whole` 也不得反向链接。不得输出“查看完整聊天记录”按钮、跨形式导航、占位链接或任何跨形式资源,`.whole` 作为独立可选形式单独生成、单独入口、单独部署。
 - 形式目录固定为 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts`;不得改名或合并。
 - 报告文件名来自报告标题或安全别名,不得直接使用原始昵称、UIN、UID 或原始文件名。
 - 入口固定: 首页为 `html/<形式>/index.html`;完整聊天记录长页为 `html/.whole/chat.html`;精彩/神人发言为 `html/<形式>/more/<module>/index.html`;事件时间线为 `html/<形式>/more/event-timeline/index.html`;三个纯文本可选玩法分别为 `more/person-cards/`、`more/chat-poster/`、`more/maxims/`。
+- 交付正文、页面、数据文件与页脚不得标注外部数据来源或出现内部产物名;内部复核记录保留 `stats_path`,交付正文不写 `stats_path`。
 
 ---
 
@@ -64,16 +91,16 @@
 workdir/                          — 工作目录
 ├── data/                         ← 原始数据(只读,不做任何修改)
 └── .output/                      ← 所有输出(隐藏目录)
-    ├── chat_stats.json           ← Phase 1 统计数据
-    ├── normalized/               ← Phase 1 标准输入(唯一输入契约)
+    ├── chat_stats.json           ← [内部] Phase 1 统计数据
+    ├── normalized/               ← [内部] Phase 1 标准输入(唯一输入契约)
     │   ├── normalized.jsonl      ← chat-analysis.input.v1
     │   └── conversion_report.json← 转换报告与损耗提示
-    ├── README.ai.md              ← Agent 复用指南(Phase 3 生成)
-    ├── output_manifest.json      ← 输出清单(模式、路线、形式、入口)
-    ├── validation.json           ← 最终校验记录(必需)
-    ├── scripts/                  ← 运行时生成的脚本(正式保留)
-    ├── .cache/                   ← 临时文件/中间产物(任务完成后清理)
-    ├── md/                       ← Markdown 报告(Phase 2 核心输出)
+    ├── README.ai.md              ← [内部] Agent 复用指南(不是交付体系)
+    ├── output_manifest.json      ← [内部] 输出清单(模式、路线、形式、入口)
+    ├── validation.json           ← [内部] 最终校验记录(必需)
+    ├── scripts/                  ← [内部] 运行时生成的脚本(正式保留)
+    ├── .cache/                   ← [内部] 临时文件/中间产物(任务完成后清理)
+    ├── md/                       ← Markdown 交付体系(Phase 2 核心输出)
     │   ├── *.md                  ← 扁平模式下所有 .md 直接在此目录
     │   ├── event-timeline.md     ← (可选)事件时间线报告;启用时始终在 md/ 根目录
     │   ├── person-cards.md       ← (可选)人物名片
@@ -87,7 +114,7 @@ workdir/                          — 工作目录
     │   │   └── <user>.md
     │   ├── brilliant.md          ← (可选)精彩发言展示页
     │   └── legendary.md          ← (可选)神人发言展示页
-    └── html/                     ← HTML 输出(Phase 3 从 md/ 渲染)
+    └── html/                     ← HTML 交付体系集合(每个形式目录各自独立)
         ├── .full/                ← 完整版(默认,敏感内容用 <details> 隐藏)
         │   ├── .assets/          ← CSS/JS
         │   ├── resources/        ← 媒体文件
@@ -118,7 +145,7 @@ workdir/                          — 工作目录
         │   ├── .assets/
         │   ├── resources/
         │   └── parts/            ← 分块页面
-        ├── .whole/               ← 完整聊天记录长页(可选,默认不生成)
+        ├── .whole/               ← 独立可选的完整聊天记录长页(默认不生成)
         │   ├── .assets/
         │   ├── resources/
         │   └── chat.html
@@ -139,6 +166,8 @@ workdir/                          — 工作目录
 
 VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发布映射见 [html_output_routes.md](html_output_routes.md) 第 3 节。
 
+树中标记 `[内部]` 的条目不属于任何交付体系,不得随 `md/` 或任一 `html/<形式>/` 部署,也不得被交付引用。`md/` 整棵目录与每个选中的 `html/<形式>/` 目录各自是独立交付体系。
+
 ---
 
 ## 3. 目录职责
@@ -150,7 +179,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 ### .output/ — 输出根目录
 
-- 隐藏目录,所有产出均在此下;`chat_stats.json` 在此根目录,供所有报告引用。
+- 隐藏目录,所有产出均在此下。只有 `md/` 与每个选中的 `html/<形式>/` 属于人类可读交付体系;`chat_stats.json` 等其余条目都是内部产物,只可在生成期读取与内部核对,不得被交付正文、页面或数据文件引用、链接或标注为数据来源。
 - 原始身份到别名的映射不写入 `.output/`;交付前按 `security.md` 扫描。
 
 ### .output/normalized/ — 标准输入与转换报告
@@ -161,6 +190,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 ### .output/md/ — 核心 Markdown 输出
 
+- 整棵 `md/` 是一个独立 Markdown 交付体系: 文档间链接只能指向 `md/` 内目标,被引用的媒体副本必须位于 `md/` 内。不得越出 `md/` 或引用 `.output` 其他目录;生成期可读取内部统计,交付正文不得写其路径或名称。
 - Phase 2 的核心清洗输出,所有分析报告首先以 Markdown 形式写入。
 - 默认扁平放置;用户可在 Phase 0 要求按分类分子目录。
 - 分组模式子目录: `analyse/`、`report/`、`topic/`、`personality/`、`adventures/`。
@@ -172,13 +202,13 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 ### .output/html/ — HTML 输出
 
-- 从 `md/` 渲染生成;`md` 模式不生成。
+- 在生成期从 `md/` 渲染;`md` 模式不生成。每个选中的 `.xxx/` 形式目录都是各自独立的 HTML 交付体系,不得把整个 `html/` 当作一个站点或让形式之间互链、互引。
 - 下含若干 `.xxx/` 形式目录,每个是独立交付单元。
 - `static` 路线内部含 `.assets/` 与 `resources/`;`vitepress` 路线内部含 `assets/`(可带哈希)与 `resources/`,不要求 `.assets/`;两者都须包含完整页面与同一套设计系统产物。
 
 ### 形式目录(.xxx/)
 
-每个 `.xxx/` 形式目录的页面与资源完全自包含,可独立部署。唯一允许的跨形式普通导航是下方 `.full`/`.pure` 指向已生成 `.whole/chat.html` 的可选链接:
+每个 `.xxx/` 形式目录的页面、数据与资源完全自包含,可独立部署,各形式之间不得互链或互引。`.whole` 同样是独立体系,不设例外。
 
 | 形式目录 | 说明 | 派生方式 |
 |:---:|:---:|:---:|
@@ -202,7 +232,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 **独立部署规则:**
 
-- 每个 `.xxx/` 各自包含资源与页面;不跨形式目录引用资源。仅 `.full`/`.pure` 可在目标实际生成时输出指向 `.whole/chat.html` 的普通导航 `<a>`,不得反向或互链其他形式。
+- 每个 `.xxx/` 各自包含资源、页面与数据副本;不跨形式目录引用或链接任何内容。任何形式(含 `.full`/`.pure`)都不得输出指向 `.whole` 或其他形式的导航、按钮或占位链接;`.whole` 也不得反向链接。
 - 迁移时以 `.xxx/` 为单位整体迁移,不丢失依赖文件。
 - 对外分享优先推荐 `.pure/`,并说明它只移除敏感块,不等于已匿名化。
 
@@ -218,6 +248,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 ### .output/event_timeline/ — 可选事件账本
 
+- 该目录是内部数据源,不是交付体系;交付时只能使用 `html/<形式>/more/event-timeline/` 内自包含的副本并由页内相对引用。
 - 仅在用户选择“事件时间线”玩法时生成;默认不存在。
 - `events.json` 为 `chat-analysis.event-timeline.v1` 数据,含 confirmed / candidate 事件、完整片段、coverage 与派生 views;结构见 [event_timeline.md](event_timeline.md) 第 7 节。
 - 含完整聊天文本,敏感级别等同 `.full`;不随 `.pure` 分享包发布。HTML 各形式目录的 `more/event-timeline/events.json` 为自包含副本,`.pure` 必须过滤敏感事件。
@@ -228,6 +259,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 - 人物名片: `.output/md/person-cards.md` 与 `html/<形式>/more/person-cards/index.html`;每张名片顶部须原样出现 [text_plays.md](text_plays.md) 2.1 的完整规范声明,不得省略或改写。
 - 聊天数据海报: `.output/md/chat-poster.md` 与 `html/<形式>/more/chat-poster/index.html`;复用既有统计,未达门槛时为简版数据卡。
 - 名言提取: `.output/maxims/maxims.json`、`.output/md/maxims.md` 与 `html/<形式>/more/maxims/index.html` + 同目录 `maxims.json` 副本;每条含原话、发言人、message_id 与“AI 生成释义”声明。
+- 上述 HTML 页面所附 `events.json` 与 `maxims.json` 副本必须位于对应形式目录内,并由页内相对引用;不得链到 `.output/event_timeline/`、`.output/maxims/` 等内部原文件。交付正文不写内部产物名或 `stats_path`。
 
 ### .output/output_manifest.json — 输出清单
 
@@ -283,13 +315,14 @@ VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记
 
 ### .output/validation.json — 校验记录
 
-交付前由 Agent 按 [validation_examples.md](validation_examples.md) 的验收思路自行编写并运行校验,将结果保存为 `.output/validation.json`。记录含 `ok`、`stage`、`errors`、`warnings`、`info` 与机器可读 `ui_checks`;只记录路径与校验信息,不得包含原始聊天正文或原始身份。`ok: true` 仅在所有错误为空且所有必需的 UI 检查均为 `pass` 时成立;任何 `ui_checks[].status` 为 `fail` 或 `unverified` 时必须 `ok: false`,不得写成“全部通过”。`ui_checks` 的字段、覆盖矩阵与无浏览器时的写法见 [validation_examples.md](validation_examples.md) 第 8 节。存在错误时不得交付为已完成;`ok: false` 的记录必须如实保留并说明未通过项。
+交付前由 Agent 按 [validation_examples.md](validation_examples.md) 的验收思路自行编写并运行校验,将结果保存为 `.output/validation.json`。记录含 `ok`、`stage`、`errors`、`warnings`、`info` 与机器可读 `ui_checks`;只记录路径与校验信息,不得包含原始聊天正文或原始身份。`ok: true` 仅在所有错误为空且所有必需的 UI 检查均为 `pass` 时成立;任何 `ui_checks[].status` 为 `fail` 或 `unverified` 时必须 `ok: false`,不得写成“全部通过”。`ui_checks` 的字段、覆盖矩阵与无浏览器时的写法见 [validation_examples.md](validation_examples.md) 第 7.1 节。存在错误时不得交付为已完成;`ok: false` 的记录必须如实保留并说明未通过项。
 
 生成顺序: `output_manifest.json` 可先写 `validation: null`,运行校验并保存 `.output/validation.json`,再把 manifest 的 `validation` 回填为 `"validation.json"`,最后复跑一次确认。这样避免首次运行就因“引用的 validation.json 尚不存在”而自相矛盾。
 
 ### .output/README.ai.md — 复用指南
 
 - 在 `.output/` 根目录生成,包含分析概况、输出架构、目录结构、数据来源、`chat_stats.json` 关键字段、焦点用户、复用指南。
+- 该文件是内部维护说明,不是交付体系,不得被 MD 或 HTML 引用、链接或标注为数据来源。
 - 说明实际输出模式与 HTML 路线;VitePress 路线写明 Node 版本要求、安装是否获授权、`base`、`dist` 与发布目录、预览命令、自定义主题与设计系统的实现及验收、`design.requested` 与 `design.effective` 的对应,以及 `node_modules/` 不属于交付物。
 - 数据来源不得包含绝对路径或未脱敏原始标识。
 
@@ -299,7 +332,7 @@ VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记
 
 ### 4.1 部署单个形式目录
 
-两条路线都将任意一个 `.xxx/` 目录复制到静态服务器即可正常运行。所有资源依赖(CSS/JS/媒体/页面)均在目录内部。若该形式含指向 `.whole/chat.html` 的可选导航,单独部署时须让同级 `.whole/` 在相同相对位置可达;不部署 `.whole/` 时应在生成或打包阶段移除该可选入口并重新校验,不得交付悬空链接。
+Markdown 体系的部署单元是 `.output/md/` 整棵目录,不是单篇 md;被引用的媒体副本随目录一起迁移,目录内所有文档链接与资源必须可解析。HTML 体系两条路线都以任意一个选中的 `.xxx/` 目录为部署单元: 目录内的页面、CSS、JS、媒体、数据、字体与下载项完全自包含,不依赖 `.output` 其余位置或构建环境。验收时只把该目录复制到全新空目录并挂到 nginx 任意子路径,逐页确认无悬空引用、无外部请求;单个形式不含指向 `.whole` 或其他形式的入口。
 
 ```text
 # 复制 .pure/ 到服务器
@@ -320,34 +353,35 @@ cp -r html/.pure/ /var/www/chat-analysis/
 
 **相对路径保证:** 目录内所有本地 `href` / `src` 均使用相对路径,迁移后无需修改。页面链接按当前页位置计算;`static` 资源引用使用 `.assets/style.css` 等相对形式,`vitepress` 使用 `assets/` 下构建资源的相对引用。上图为 `static` 样例,`vitepress` 以 `assets/` 取代 `.assets/`。
 
-### 4.2 部署整个 html/ 目录
+### 4.2 多形式并存时的部署
 
-将整个 `html/` 目录部署到服务器,包含所有形式目录。除 `.full`/`.pure` 指向 `.whole/chat.html` 的可选普通导航外,各形式目录之间没有交叉引用;该导航不计为资源依赖,但要保留入口则目标 `.whole/` 必须可达。用户可以选择部署哪些形式目录。
+每个选中的形式目录都是独立站点。可在同一台服务器上把多个形式分别部署到不同路径,但它们仍是彼此独立的体系: 不得在形式之间创建链接、资源引用或共享 `resources/`;不得把 `html/` 当作一个站点根来依赖形式间路径。部署与验收按每个形式分别进行。
 
-### 4.3 选择性部署多个形式目录
+### 4.3 选择性部署
 
-用户可以选择部署任意组合的形式目录,例如只部署 `.full/` 与 `.pure/` 到不同路径。每个目录的页面与资源独立运行,互不依赖;含 `.whole` 可选入口的副本需按 4.1 同时提供同级目标或移除入口。
+用户可以选择部署任意单个或任意组合的形式目录,例如只部署 `.full/` 与 `.pure/` 到不同路径。每个目录独立运行、互不依赖,也不包含指向 `.whole` 或其他形式的入口;要部署完整长页就单独部署 `.whole/`,入口为它自身的 `html/.whole/chat.html`。
 
 ### 4.4 迁移检查清单
 
 - [ ] 目标 `.xxx/` 目录包含其路线所需的资源子目录(`static` 为 `.assets/` 与 `resources/`;`vitepress` 为 `assets/` 与 `resources/`)。
-- [ ] 两条路线产出的全部 HTML 中,本地 `href` / `src` 与页面链接均为相对路径,无任何以 `/` 开头的本地引用。
-- [ ] 页面内锚点使用裸 `#id`;协议外链与 `mailto:` 不属于本地资源引用。
-- [ ] 把形式目录部署到 nginx 的任意子路径后,在浏览器中测试首页、分页、CSS、JS、字体、媒体与主题切换。
+- [ ] 只把检验对象目录复制到全新空目录,挂到 nginx 的任意子路径,在浏览器中遍历首页、全部分页、CSS、JS、字体、媒体、数据文件与主题切换;无悬空引用、无外部请求、无对 `.output` 其他文件或构建环境的依赖。`md/` 整棵目录也单独复制到空目录检查全部链接与媒体。
+- [ ] 两条路线产出的全部 HTML 中,本地 `href` / `src` 与页面链接均为相对路径且目标位于该形式根内,无任何以 `/` 开头的本地引用,无 `../` 越界、盘符、UNC 或 `file://`。
+- [ ] 页面内锚点使用裸 `#id`;不得有任何外部链接(含 http(s) 与 `mailto:` 等),也不得把外部链接作为数据来源。`poster`、`srcset` 与 CSS `url()`/`@import` 同样只能使用体系内相对路径。
 - [ ] 两条路线在 `file://` 下都能离线阅读预渲染正文、样式、媒体与相对导航。VitePress 路线在 HTTP(S) 下测试水合、主题切换与交互;若要求 `file://` 下完整交互,核实自定义主题是否真实提供并验证,否则按路线文档重新选择或经确认调整约束,不得降格。
 - [ ] 无文件系统绝对路径、无 `file://` 引用、无越界路径、无未授权外部请求;两条路线的根绝对链接都视为交付失败。
-- [ ] 指向 `.whole/chat.html` 的链接仅出现在 `.full`/`.pure` 的普通导航 `<a>` 中,目标实际存在,路径从形式根首页起为 `../.whole/chat.html` 且每深一级加一个 `../`;未生成 `.whole` 时没有入口或占位链接。
+- [ ] 任一形式(含 `.full`/`.pure`/`.whole`/`.sensitive`/`.parts`)均不得出现指向另一形式的链接、按钮、占位或资源引用;`.whole` 独立、不反向链接。
+- [ ] 扫描交付体系全部文件: 不得出现 `chat_stats.json`、`normalized.jsonl`、`conversion_report.json`、`deep_analysis.json`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`、`.cache/` 等内部产物名或外部数据来源标注;`stats_path` 只留在内部复核记录,交付正文不写。
 - [ ] 已按授权脱敏;交付物无原始标识与未清理的媒体元数据。
 - [ ] 未把 `node_modules/`、构建缓存、原始数据或整个 `.output/` 上传为公开报告。
 
 ### 4.5 VitePress 路线部署要点
-- 部署对象是 `.output/html/<形式>/`,不是 `.output/vitepress/`。
+- 部署对象是单个 `.output/html/<形式>/`,不是 `.output/vitepress/`,也不是整个 `.output/`;每个形式目录各自一个部署单元。
 - 合格产物可直接放到 nginx 根路径或 `/chat-analysis/reports/full/` 这类任意子路径。页面、CSS、JS、字体、媒体与分页链接全部按当前页面位置解析,不要求 `base` 与部署路径一致,也不要求为不同挂载点重复构建。
 - 优先使用 2.x alpha 的 `base: './'` 生成相对路径;稳定 1.x 产生根绝对引用时必须取消资源文件名哈希或后处理全部引用并重新验收,否则不得交付。
 - 两条路线都能在 `file://` 下离线阅读预渲染正文与相对链接;2.x alpha 的 `base: './'` 在 `file://` 下不水合,搜索、主题切换等交互需在 HTTP(S) 验证。若要求 `file://` 下完整交互,必须由自定义主题真实实现并验证。
 - 保持 `cleanUrls: false`;若启用,托管平台必须能把 `/foo` 无重定向映射到 `/foo.html`。
 - 详见 [html_output_routes.md](html_output_routes.md) 3.5 与 3.6 节。
-- VitePress 同样只允许 `.full`/`.pure` 的 `.whole` 可选导航例外;构建产物不能输出符合相对路径的普通 `<a>` 时不提供该入口,也不得引入 `.whole` 的资源。自定义主题与 frontend_spec 全套设计系统的验收见 [html_output_routes.md](html_output_routes.md) 3.7 节。
+- VitePress 路线同样遵守形式隔离: 任一形式都不得链接或引用 `.whole` 或其他形式,也不得输出跨形式入口或资源;发布副本只能依赖本形式目录内的静态文件。自定义主题与 frontend_spec 全套设计系统的验收见 [html_output_routes.md](html_output_routes.md) 3.7 节。
 
 
 ---
@@ -373,7 +407,7 @@ VitePress 路线沿用同一 `md/` 布局,并在 `sites/<name>/` 中镜像报告
 
 ## 6. 形式目录列表与默认入口
 
-所有 `.xxx/` 形式目录在 `html/` 下并列,按字母序排列:
+所有 `.xxx/` 形式目录在 `html/` 下并列,按字母序排列;它们各自是独立交付体系,互不链接、互不引用:
 
 ```text
 html/
@@ -381,10 +415,10 @@ html/
 ├── .parts/         — 分块输出(可选)
 ├── .pure/          — 纯净版
 ├── .sensitive/     — 敏感内容大赏(可选)
-└── .whole/         — 完整聊天记录长页(可选)
+└── .whole/         — 独立可选的完整聊天记录长页(单独入口与部署)
 ```
 
-默认打开 `html/.full/index.html`。若用户只选择 `.pure/`,入口为 `html/.pure/index.html`;实际入口以 `output_manifest.json` 的 `entry` 为准。
+默认打开 `html/.full/index.html`。若用户只选择 `.pure/`,入口为 `html/.pure/index.html`;实际入口以 `output_manifest.json` 的 `entry` 为准。每个形式目录独立访问:`.whole/` 的入口是它自身的 `chat.html`,不设从其他形式到它的入口,任何形式间不互链。
 
 ---
 
@@ -393,6 +427,8 @@ html/
 - [ ] `chat_stats.json` 与 `md/` 完整,统计一致。
 - [ ] 选中的形式目录齐全,入口存在,无孤立文件。
 - [ ] `static` 的 `.assets/`、`resources/` 与相对链接完整;`vitepress` 的 `dist` 与 `html/<形式>/` 文件一致,自定义主题与 frontend_spec 设计系统验收通过,全部本地 HTML 引用为相对路径且目标存在。
+- [ ] 已逐体系做复制验收: `md/` 整棵目录与每个选中的 `html/<形式>/` 分别只复制到全新空目录,挂 nginx 任意子路径后全部页面、相对链接、CSS/JS/字体/图片/音频/视频、数据文件与下载项可解析;无悬空引用、无外部请求、无对 `.output` 其他文件或构建环境的依赖。
+- [ ] 已对每个交付体系 grep 并解析检查: 无 `chat_stats.json`、`normalized.jsonl`、`conversion_report.json`、`deep_analysis.json`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`、`.cache/` 等内部产物名或外部数据来源标注;无 `stats_path`;无 `../` 越界、根绝对路径、盘符、UNC、`file://`;无跨形式链接、按钮或占位链接;无任何外部链接(含 http(s) 与 `mailto:` 等)。
 - [ ] `.full` 的每个敏感标记独立转为 details;`.pure` 只移除敏感块,普通引用、范围声明、名言原话与事件正文未丢失;没有用 `^>` 删除全部引用块。
 - [ ] `validation.json` 的 `ui_checks` 覆盖首页、代表正文、已启用可选页与桌面/移动视口;存在 `fail`/`unverified` 时 `ok` 为 `false` 且交付说明未写“全部通过”。
 - [ ] `output_manifest.json` 与实际输出一致;`entry` 指向存在的文件。

@@ -8,7 +8,7 @@
 - Phase 1 规范化后: 检查标准输入 `normalized.jsonl` 的必需字段、计数、唯一性、时间、引用与排序。
 - Phase 1 统计后: 检查 `chat_stats.json` 的总和、分母与汇总守恒。
 - Phase 2 完成后: 检查报告引用是否可回查、敏感标记是否成对。
-- Phase 3 交付前: 检查链接、自包含资源、相对路径、manifest、形式目录、隐私与验证记录。
+- Phase 3 交付前: 按第 8 节逐个交付体系复制到空目录验收,检查链接、自包含资源、相对路径、manifest、形式目录、隐私与验证记录。
 - 事件时间线、人物名片、聊天数据海报与名言提取启用时,按各自规范追加检查。
 
 ## 2. 标准输入校验样例(Python,仅作改写起点)
@@ -131,3 +131,82 @@ for q in maxims['quotes']:
   ]
 }
 ```
+
+---
+
+## 8. 交付体系隔离验收
+
+交付体系只有两类: `.output/md/` 整棵目录与每个选中的 `.output/html/<形式>/` 目录。每个体系分别验收,不得用整个 `.output/` 或整个 `html/` 通过来替代。
+
+### 8.1 验收清单
+
+- [ ] Markdown 体系: 只把 `.output/md/` 复制到一个全新空目录(无 `.output` 其余文件、无 `data/`、无依赖、无网络、无构建产物),逐个打开报告与用户要求的子目录页面;正文中的文档链接、图片、音频、视频与下载项都解析成功,且目标均在 `md/` 内。
+- [ ] HTML 体系: 对每个选中的形式目录分别只把 `.output/html/<形式>/` 复制到一个全新空目录,再挂到 nginx 任意子路径(如 `/a/b/c/`);从入口开始遍历全部页面,确认所有 a、img、link、script、iframe、audio、video、source 与 CSS `url()`/`@import`、数据文件及下载项均可解析,无悬空引用、无外部请求、无对 `.output` 其他位置或构建环境的依赖。
+- [ ] 任一形式(含 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts`)都不指向另一形式: 无跨形式链接、按钮、占位链接、iframe 或共享资源;`.whole` 独立、不反向链接。
+- [ ] 全部交付文件 grep 不到内部产物名: `chat_stats.json`、`normalized.jsonl`、`conversion_report.json`、`deep_analysis.json`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`、`.cache/` 等;无 `stats_path`,无“数据来源: ...”一类外部数据来源标注,也无指向 `.output` 内部或体系外的数据来源路径。
+- [ ] 全部引用目标均位于该体系根内: 无根绝对路径、盘符、UNC、`file://`、`../` 越界。`../` 在子目录内回指体系根是合法的,逐个解析后越过体系根才判失败。
+- [ ] 无外部资源或外部数据请求: 无 CDN、在线字体、`@import`、第三方脚本或远程数据;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。
+- [ ] 事件时间线的 `events.json` 位于同形式 `more/event-timeline/events.json`,名言的 `maxims.json` 位于同形式 `more/maxims/maxims.json`,均由页内相对引用;不得指向 `.output/event_timeline/`、`.output/maxims/` 等内部原文件。
+- [ ] 用无头浏览器或网络面板复核: 只保留该体系目录时无 404、无失败请求、无外部请求;静态检查不能证明视觉或 JS 动态引用正确。
+
+### 8.2 引用解析与内部名扫描样例
+
+```python
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+import re
+
+FORBIDDEN = ("chat_stats.json", "normalized.jsonl", "conversion_report.json",
+             "deep_analysis.json", "README.ai.md", "output_manifest.json",
+             "validation.json", "scripts/", ".cache/", ".output/")
+
+class Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.refs = []
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key.lower() in {"href", "src", "poster", "srcset", "data"} and value:
+                for part in (value.split(",") if key.lower() == "srcset" else [value]):
+                    self.refs.append(part.strip().split()[0])
+
+def refs_of(path):
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    if path.suffix.lower() in {".html", ".htm"}:
+        parser = Links(); parser.feed(text); refs = parser.refs
+    elif path.suffix.lower() == ".md":
+        refs = re.findall(r"!?\[[^\]]*\]\(([^)\s]+)", text)
+    else:
+        refs = []
+    for m in re.finditer(r"url\(\s*[\"']?([^)\"']+)|@import\s+[\"']([^\"']+)", text, re.I):
+        refs.append(m.group(1) or m.group(2))
+    return refs
+
+def check_system(root):
+    root = Path(root).resolve(); errors = []
+    for p in root.rglob("*"):
+        if not p.is_file(): continue
+        text = p.read_text(encoding="utf-8", errors="ignore")
+        if p.suffix.lower() in {".html", ".htm", ".md", ".json", ".css", ".js", ".txt", ".xml"}:
+            errors += [(str(p), "internal-name:" + n) for n in FORBIDDEN if n in text]
+        if p.suffix.lower() not in {".html", ".htm", ".md", ".css"}: continue
+        for ref in refs_of(p):
+            if not ref or ref.startswith("#"): continue
+            u = urlsplit(ref)
+            if u.scheme:
+                errors.append((str(p), "external-link:" + ref)); continue
+            if ref.startswith(("/", "\\")):
+                errors.append((str(p), "absolute-or-protocol:" + ref)); continue
+            target = (p.parent / unquote(u.path)).resolve()
+            if target != root and root not in target.parents:
+                errors.append((str(p), "escapes-root:" + ref))
+            elif not target.exists():
+                errors.append((str(p), "missing-target:" + ref))
+    return errors
+
+for system in ("md", "html/.full", "html/.pure"):
+    print(system, check_system(system))
+```
+
+此样例是改写起点: 路径按实际选择的形式替换;不设任何外部链接白名单,所有 http(s)、`mailto:` 等协议链接按失败处理。它检查常见 `href`/`src`/`poster`/`srcset`、`object[data]`、Markdown 链接与 CSS `url()`/`@import`,但不覆盖 JS 动态拼接、`<meta http-equiv="refresh">`、SVG `<use>` 等,仍须查看浏览器网络面板并审查脚本。只复制单个体系目录后无论其他形式是否存在,结论都不应受影响。

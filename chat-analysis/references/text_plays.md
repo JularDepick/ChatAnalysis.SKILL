@@ -25,12 +25,12 @@
   - 人物名片: `.output/md/person-cards.md`;html / all 时为 `html/<形式>/more/person-cards/index.html`。
   - 聊天数据海报: `.output/md/chat-poster.md`;html / all 时为 `html/<形式>/more/chat-poster/index.html`。
   - 名言提取: `.output/md/maxims.md` 与 `.output/maxims/maxims.json`;html / all 时为 `html/<形式>/more/maxims/index.html`,并附同目录 `maxims.json` 副本。
-- `output_manifest.json` 可在启用时增加对应的可选块(键名 `person_cards`、`chat_poster`、`maxims`);未启用时省略。建议结构: `{"enabled": true, "md": "md/person-cards.md", "pages": {".full": "html/.full/more/person-cards/index.html"}}`;`chat_poster` 同理;`maxims` 另含 `"data": "maxims/maxims.json"`。任何形式目录均自包含,不跨目录引用。
+- `output_manifest.json` 可在启用时增加对应的可选块(键名 `person_cards`、`chat_poster`、`maxims`);未启用时省略。建议结构: `{"enabled": true, "md": "md/person-cards.md", "pages": {".full": "html/.full/more/person-cards/index.html"}}`;`chat_poster` 同理;`maxims` 另含 `"data": "maxims/maxims.json"`。任何形式目录均自包含,不跨目录引用;HTML 侧的数据副本(如 `more/maxims/maxims.json`)必须放在同一形式目录内并由页内相对引用,不得指向 `.output` 内部原文件、其他形式或外部来源。
 - 三个玩法均不改变已有统计、报告、前缀或入口。未启用时不得生成文件或增加占位。
 
 ### 1.3 统计与隐私底线
 
-- 所有数字由脚本从标准输入重算或复用已有 `chat_stats.json`,模型不得手算;每个比例写 `k/n`,分母为 0 写 `null` 或“不适用”。
+- 所有数字由脚本从标准输入重算或复用内部已有 `chat_stats.json`,模型不得手算;每个比例写 `k/n`,分母为 0 写 `null` 或“不适用”。内部统计读取仅用于生成期;交付正文不写内部文件名、外部数据来源标注或 `stats_path`,只写指标定义、分子、分母、样本量与门槛。
 - 三个玩法的总体与分母使用 `N_T`/`N_T_i`,排除规则沿用 [play_statistics.md](play_statistics.md) 第 2.2 节;文中的数值门槛(如 30 条、3 个活跃日、100 条等)均为参考默认值,不是统计显著性或人格结论;应依据输入文本体量、分布与缺失情况按 [play_statistics.md](play_statistics.md) 第 2.5.1 节调整;若调整会改变玩法生成、排名/分层或结论方向,应先给用户带推荐的选项请其决策并记录理由。
 - 词频口径: `k_i/N_T_i` 是含候选的消息覆盖率;若采用词项出现次数/全部词项次数的词项份额,必须明确标注,两者不得混称。
 - 所有发送者使用同一脱敏别名;可为匿名代号或用户选定的聊天昵称、指定昵称,别名不得由真实 ID 哈希得到;不写真实账号/UID、手机号、邮箱、真实姓名、头像或绝对路径;原始身份到别名的映射不进入交付物。
@@ -125,7 +125,7 @@
 
 ### 2.6 复核与限制
 
-- 所有统计量由脚本计算,并与 `chat_stats.json` 对账;代表片段回链 message_id 与原文逐字一致。
+- 所有统计量由脚本计算,并与内部 `chat_stats.json` 对账;代表片段回链 message_id 与原文逐字一致。
 - 只有文本证据;未做情绪识别、心理诊断、人格测评;不得使用“典型人格”“性格类型”等标签。
 - 语言词频受分词、停用词、n-gram 选择影响;候选选择会随阈值变化,应报告所用词表与参数。
 
@@ -135,7 +135,7 @@
 
 ### 3.1 定位
 
-把纯文本聊天统计做成一张可打印、可浏览的静态信息海报。它是展示层玩法,不新增统计口径;所有数字复用 `chat_stats.json` 或由标准输入脚本重算。本玩法是统计信息海报,不是未接受的“聊天数据艺术海报”;不使用词云、日时太阳图、星期雷达等装饰性艺术组件,也不新增媒体图形。上文列出的统计组件之外的词(如“等”)不构成新增组件授权。
+把纯文本聊天统计做成一张可打印、可浏览的静态信息海报。它是展示层玩法,不新增统计口径;所有数字复用内部 `chat_stats.json` 或由标准输入脚本重算。本玩法是统计信息海报,不是未接受的“聊天数据艺术海报”;不使用词云、日时太阳图、星期雷达等装饰性艺术组件,也不新增媒体图形。上文列出的统计组件之外的词(如“等”)不构成新增组件授权。
 
 ### 3.2 内容与口径
 
@@ -180,7 +180,7 @@
 
 ### 3.6 复核与限制
 
-- 所有视觉数字必须可回到统计数据源并由脚本重算核对;可另抽查 3-5 个数字与 chat_stats.json 一致。
+- 所有视觉数字必须可回到统计数据源并由脚本重算核对;可另抽查 3-5 个数字与内部 chat_stats.json 一致。
 - 不同导出覆盖、时间范围、时区与 Bot 处理方式会改变图形;须在数据说明列明。
 - 海报是描述性展示,不做显著性检验,不做因果或人格推断。
 
@@ -260,7 +260,7 @@
 **确定性**: medium;可能受反讽影响;原文前文未提供更多背景。
 ````
 
-`.output/maxims/maxims.json` 顶层为 `schema_version: chat-analysis.maxim.v1`、`source`、`disclaimer`、`coverage`(含 `review_method`、`seed`、已审阅/未审阅范围)、`quotes[]`;每条 quote 含上表字段(含 status)。HTML 页面使用同样内容,每条名言带 `id=q-...`,释义标注“AI 生成释义”;文本渲染必须转义。
+`.output/maxims/maxims.json` 顶层为 `schema_version: chat-analysis.maxim.v1`、`source`、`disclaimer`、`coverage`(含 `review_method`、`seed`、已审阅/未审阅范围)、`quotes[]`;每条 quote 含上表字段(含 status)。HTML 页面使用同样内容,每条名言带 `id=q-...`,释义标注“AI 生成释义”;文本渲染必须转义。HTML 页面的 `maxims.json` 副本必须位于同目录 `more/maxims/maxims.json`,由页内相对引用;不得指向 `.output/maxims/maxims.json` 等内部原文件、其他形式或外部来源;页面与数据文件不得标注外部数据来源或内部产物路径。
 
 ### 4.7 复核与限制
 
@@ -280,3 +280,5 @@
 - [ ] 聊天数据海报复用既有统计,门槛未达时降级为简版数据卡。
 - [ ] 名言提取每条有发言人、原话、message_id 与 AI 生成释义声明;原话逐字可回查。
 - [ ] 数字可回链统计,分母/门槛/未达项/局限性已披露;无敏感隐私泄露。
+- [ ] HTML 形式内自足: 三个玩法的页面与 `maxims.json` 等同形式数据副本均在同一个形式目录内,由页内相对引用;不指向 `.output` 内部产物、其他形式或外部来源,无跨形式按钮或占位链接。Markdown 报告只引用 `md/` 内文档与媒体副本。
+- [ ] 仅复制该形式目录到全新空目录并挂到 nginx 子路径后,全部页面、数据与资源可解析;对体系目录 grep 无内部产物名与 `../` 越界,无外部数据来源标注;`stats_path` 不在交付正文。

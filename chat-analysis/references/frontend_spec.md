@@ -37,8 +37,9 @@
 本节设计系统同时适用于 **`static` 与 `vitepress` 两条路线**,是同一份报告型静态网站的同一套验收标准: 五套主题色板、四套布局、排行榜、统计大数带、证据边注、全部玩法组件、可访问性、打印、响应式、离线阅读与相对路径对两条路线同样成立。`vitepress` 必须用自定义 Vue 主题、组件或等价扩展实现本节全部内容;VitePress 默认主题只是可用的构建骨架,仅启用它、只调品牌色或只改导航与侧栏都不是合格交付。若无法实现到同等标准,应告知用户并重新选择路线或经用户确认回退,不得降格验收。两条路线的源布局、构建、`base` 与实现映射见 [html_output_routes.md](html_output_routes.md);安全、可访问性与脱敏要求为两条路线共用。
 
 - **技术栈：** `static` 为纯 HTML + CSS + JS,运行时零外部依赖(无框架、无 CDN、无字体服务);`vitepress` 在构建期使用 Node.js、VitePress 与自定义 Vue 主题/组件,产物同样是预渲染静态文件,不得引入外部运行时服务。
-- **独立部署：** 每个 `.xxx/` 形式目录的页面与资源完全自包含(`static` 为 `.assets/` + `resources/` + 页面;`vitepress` 为 `assets/` + `resources/` + 页面),可单独部署到任意静态服务器。唯一允许的跨形式导航是 `.full`/`.pure` 指向实际生成 `.whole/chat.html` 的可选普通 `<a>` 链接,不得因此引用 `.whole` 的任何资源;详见 4.7 与 [html_output_routes.md](html_output_routes.md)。
-- **相对路径硬门槛:** 两条路线产出的 HTML 内所有本地 `href` / `src` 与页面链接必须使用相对路径,目标是脱离构建路径与部署路径后仍可解析。禁止根绝对路径、`file://` 协议和硬编码域名;VitePress 优先用 `base: './'`,根绝对产物必须重建或后处理,不得交付。协议外链、`#` 锚点与 `mailto:` 不属于本地资源引用。
+- **交付体系独立：** 本设计系统产出的是独立静态体系: 每个选中的 `.xxx/` 形式目录各自是一个可单独部署的站点,页面、CSS、JS、字体、图片、音频、视频、数据文件与下载项都在该形式目录内;所有数据、数字、引文与文字等价表都必须在同一体系内取得或渲染。不同形式之间不得互链、互引或共享资源;`.whole` 同样是独立体系,不设跨形式入口或反向链接。不得在页面、数据文件或页脚标注外部数据来源或内部产物路径(如 `.output/chat_stats.json`、`normalized.jsonl`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`);指标需写清定义、分子、分母、样本量与门槛,证据用 `message_id`、时间、别名与逐字引文。
+- **无外部资源：** 仅使用本形式目录内的相对资源。无 CDN、无在线字体、无 `@import`、无第三方脚本、无外部数据请求;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接也不得作为数据来源。`href`、`src`、`srcset`、`poster`、`<link>`、`<script>`、`<img>`、`<audio>`、`<video>`、`<iframe>` 与 CSS `url()` 等均不得以外部 URL 或体系外路径为运行依赖。
+- **相对路径硬门槛:** 两条路线产出的 HTML 内所有本地 `href` / `src` 与页面链接必须使用相对路径,目标是脱离构建路径与部署路径后仍可解析,且不得以 `../` 越出形式根。禁止根绝对路径、`file://` 协议、盘符、UNC 与硬编码域名;VitePress 优先用 `base: './'`,根绝对产物必须重建或后处理,不得交付。`#` 锚点不属于本地资源引用。
 - **浏览器存储：** 允许使用 `localStorage` 持久化用户偏好(主题切换)。`static` 使用 `theme` 键;`vitepress` 自定义主题使用自身状态与存储键(可为 `vitepress-theme-appearance` 或自定义键),但两者都须实现同一主题切换语义、首次绘制前避免明暗闪烁,并对存储读写做 `try/catch`。
 - **路线与设计记录:** 两条路线使用同一张 Phase 0.3 设计配置与同一取值范围,主题与布局选择不随路线降级。`design.requested` 记录用户最终明确选定的布局与主题,`design.effective` 必须等于请求;若用户明确同意变更,先更新 `requested` 为变更后值;真正未实现即不合格,应修复或经用户同意换路线,不得用 `design.differences` 为默认主题、缺少主题或未实现组件开脱。`vitepress` 须有真实自定义主题源码与浏览器证据,`design.custom_theme` 才可为 `true`。清单字段按 [html_output_routes.md](html_output_routes.md) 3.9 统一记录。
 
@@ -757,28 +758,9 @@ summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 .msg .card { color: var(--text-muted); font-style: italic; }
 ```
 
-### 4.7 完整聊天记录入口按钮
+### 4.7 不跨体系提供入口
 
-仅当用户明确要求生成完整聊天记录长页且 `html/.whole/chat.html` 实际生成时,才可输出本入口。`.full`/`.pure` 页面是唯一允许链接 `.whole` 的形式,且只允许普通导航 `<a>`;不得引用 `.whole` 的 CSS、JS、图片、数据或用 iframe 嵌入,其他形式之间仍禁止互链,`.whole` 也不得反向链接其他形式。未生成目标时不得输出按钮、占位链接或为提供入口自行生成 `.whole`。
-
-下面是形式根首页的写法(当前文件位于 `.full/index.html` 或 `.pure/index.html`):
-
-```html
-<a class="btn-whole-page" href="../.whole/chat.html">查看完整聊天记录</a>
-```
-
-从页面所在目录计算相对路径:形式根首页为 `../.whole/chat.html`,更深层每增加一级目录再增加一个 `../`。例如 `.full/analyse/index.html` 用 `../../.whole/chat.html`,`.full/analyse/basic/index.html` 用 `../../../.whole/chat.html`;`.pure` 同理。不得使用少一级的 `../` 或把入口写成相对形式根的 `.whole/chat.html`。
-
-```css
-.btn-whole-page {
-    display: inline-flex; align-items: center; justify-content: center;
-    min-height: var(--tap-min); padding: 10px 22px; margin: var(--space-md) 0;
-    background: var(--accent); color: var(--on-accent); border-radius: var(--radius-md);
-    text-decoration: none; font-size: var(--font-small); font-weight: 500;
-    transition: background-color var(--motion-fast) var(--ease-out);
-}
-.btn-whole-page:hover { background: var(--accent-hover); }
-```
+每个形式目录各自是独立静态体系,互不相通、互不指向。任何形式页面(包括 `.full`/`.pure`)都不得放置指向 `.whole` 或其他形式的按钮、导航、占位链接、iframe 或资源引用,也不得输出“查看完整聊天记录”入口;`.whole` 也不得反向链接其他形式。用户要完整长页时按需生成 `.whole/` 作为独立可选形式,单独部署、使用它自身的入口;不得为提供跨形式入口自行生成 `.whole`。
 
 ### 4.8 事件时间线(可选)
 
@@ -794,6 +776,8 @@ summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 
 **敏感内容**: 沿用 4.3 与 4.4 的警告块;`.pure` 不生成敏感事件节点或数据副本。
 
+**数据自足**: 页面所需的 `events.json` 副本必须位于同目录 `more/event-timeline/events.json`,由页内相对引用;不得指向 `.output/event_timeline/` 等内部原文件或其他形式。
+
 ### 4.9 纯文本玩法页面(人物名片、聊天数据海报、名言提取)
 
 仅当用户启用对应玩法时生成: `more/person-cards/index.html`、`more/chat-poster/index.html`、`more/maxims/index.html`。三个页面均为静态、非交互输出,沿用既有主题、面包屑与安全渲染规则;完整口径见 [text_plays.md](text_plays.md)。
@@ -802,6 +786,7 @@ summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 - **聊天数据海报**: 一张可打印的静态信息页,采用总览数字卡、表格、CSS 柱状或 SVG 热力矩阵;每个图形必须有文字等价的表格或列表;颜色不是唯一区分;不新增玩法交互控件(按钮、输入框、滑块、投票等);既有主题切换按钮与 theme.js 除外;不依赖 JS 展示核心数据。
 - **名言提取**: 每条名言一个 `<article>`,依次呈现原话(逐字,`<blockquote>` 或 `<pre>`)、发言人别名、时间、message_id、语境、“AI 生成释义”独立块、确定性与边界。原话与释义必须视觉上明确分开;释义块要带可见的“AI 生成”标签与规范声明,不得伪装成原意。
 - 三个页面均只用文本字段,不嵌入媒体资源;禁用 `v-html` 与原始聊天 HTML;动态值必须转义。打印时保持可读。首页入口仅启用时出现,指向对应相对路径。
+- **数据副本**: 名言页的 `maxims.json` 副本必须位于同目录 `more/maxims/` 并由页内相对引用;三个页面不得引用内部产物或外部数据源。
 
 ### 4.10 数据可视化与文字等价物
 
@@ -1016,31 +1001,17 @@ DEFAULT_CAT_NAMES = {
 
 运行时扫描目录,未知分类名直接用目录名。
 
-### 7.3 页脚链接
+### 7.3 页脚
 
-通过 CLI 参数 `--footer-link`(布尔标志,无额外值)控制。用户在 Phase 0.3 允许时注入页脚：
+页脚只使用体系内文本或体系内相对链接,不得配置任何外部链接(含 http(s)、`mailto:` 等),也不得提供外部链接开关或默认外部链接。页脚不得指向其他形式目录、`.output` 内部产物或外部数据来源,也不得写 `stats_path` 或数据来源标注。
 
 ```html
 <footer>
-    <a href="https://github.com/JularDepick/ChatAnalysis.SKILL" target="_blank" rel="noopener noreferrer nofollow">
-        SKILL技术支持·ChatAnalysis
-    </a>
+    <p>报告说明文本,或指向本体系页面的相对链接。</p>
 </footer>
 ```
 
-```css
-footer {
-    margin-top: var(--space-xl); padding: var(--space-md) 0;
-    border-top: 1px solid var(--border);
-    text-align: center; font-size: var(--font-caption); color: var(--text-muted);
-}
-footer a {
-    display: inline-flex; align-items: center; justify-content: center;
-    min-width: var(--tap-min); min-height: var(--tap-min);
-    padding-inline: var(--space-sm); color: var(--text-muted);
-}
-footer a:hover { color: var(--link); }
-```
+页脚沿用普通正文链接的样式与 44px 目标要求;无链接时仅使用可见文本。不得在页脚用 URL 文本、自动链接或二维码暗示外部地址。
 
 ---
 
@@ -1093,7 +1064,7 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 └── theme.js     ← 主题初始化、切换与 beforeprint/afterprint 处理
 ```
 
-**默认做法：** `.assets/theme.js` 在 `<head>` 中**同步**引用,`style.css` 通过 `<link>` 引用,两者都从当前形式目录的 `.assets/` 取。同级目录页面引用 `".assets/style.css"`,子目录页面引用 `"../.assets/style.css"`,按页面深度调整相对路径。所有页面共用同一份 `theme.js`,不再为每页内联复制;只有在宿主不能外链资源时才允许内联,且必须使用同一段代码、同一初始化次序与同一按钮语义,并在交付说明写明限制。
+**默认做法：** `.assets/theme.js` 在 `<head>` 中**同步**引用,`style.css` 通过 `<link>` 引用,两者都从当前形式目录的 `.assets/` 取。同级目录页面引用 `".assets/style.css"`,子目录页面引用 `"../.assets/style.css"`,按页面深度调整相对路径。所有页面共用同一份 `theme.js`,不再为每页内联复制;只有在宿主不能引用独立资源文件时才允许内联,且必须使用同一段代码、同一初始化次序与同一按钮语义,并在交付说明写明限制。
 
 多个页面生成时,把 `style.css` 与 `theme.js` 复制到每个选中的形式目录各自的 `.assets/` 下;不要把资源跨形式目录硬链接或使用绝对路径。
 
@@ -1202,8 +1173,11 @@ VitePress 路线与 `static` 交付同一份报告型静态网站,完整共用�
 ### 路线、文件与依赖
 
 - [ ] 路线与用户所选一致且不存在默认路线: `static` 不依赖 Node,手写全部产物;选择 `vitepress` 时按 [html_output_routes.md](html_output_routes.md) 完成源、自定义主题、构建与发布。
-- [ ] 两条路线抽样页面都没有外部请求: 无 CDN、无在线字体、无 `@import`、无第三方脚本;CSS、JS 与媒体都在当前形式目录内使用相对路径,不跨形式目录引用;无绝对路径与 `file://` 字符串。
+- [ ] 两条路线抽样页面都没有外部请求: 无 CDN、无在线字体、无 `@import`、无第三方脚本、无外部数据请求;CSS、JS 与媒体都在当前形式目录内使用相对路径,不跨形式目录引用;无绝对路径、`../` 越界与 `file://` 字符串。页面、数据文件、页脚与说明块不出现内部产物名或外部数据来源标注;`stats_path` 不在交付正文。
 - [ ] 入口与资源齐全: `static` 含 `.assets/style.css`、`.assets/theme.js` 与 `resources/`;`vitepress` 含自定义主题生成并生效的 `assets/` 与 `resources/`;已启用的 `more/` 页面齐全并可从首页到达;只为已启用玩法生成入口;纯文本玩法页没有媒体、头像、图片或 OCR。
+- [ ] 仅复制该形式目录到全新空目录(无 `.output` 其余文件、无 `data/`、无依赖、无网络、无构建产物),再挂到 nginx 任意子路径,逐页核对全部 `href`/`src`/`srcset`/`poster`、`<link>`/`<script>`/`<img>`/`<audio>`/`<video>`/`<iframe>` 与 CSS `url()`/`@import` 的目标均在形式根内且存在;无悬空引用、无外部请求;所有数据、数字、引文与文字等价表来自同一体系。
+- [ ] 生成后对体系目录 grep 并解析检查: `chat_stats.json`、`normalized.jsonl`、`conversion_report.json`、`deep_analysis.json`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`、`.cache/` 等内部产物名零命中;`../` 候选逐个 resolve 后不得越出体系根;`../` 在子目录内回指根是允许的,越界才是失败。
+- [ ] 没有任何外部链接(含 http(s) 与 `mailto:` 等,含页脚);`.full`、`.pure`、`.whole` 等任何形式之间没有链接、按钮、占位或资源引用。
 - [ ] 每页共用 3.2 的页面外壳: `<!doctype html>`、实际 `lang`、`meta charset`、viewport、唯一 `h1`、`header`/`main#main-content`/`footer`;skip link 是首个可聚焦元素且聚焦时可见。
 - [ ] 面包屑是 `<nav class="breadcrumb" aria-label="面包屑">`;当前页带 `aria-current="page"`;分隔符 `aria-hidden="true"`;页面内 id 唯一,TOC 目标全部存在。
 
@@ -1234,7 +1208,7 @@ VitePress 路线与 `static` 交付同一份报告型静态网站,完整共用�
 
 - [ ] 只有 4.2/4.10 允许的量值条 `scaleX` 与颜色过渡,时长使用 `--motion-fast`/`--motion-measure`;不存在 `width`/`height` 过渡、入场 stagger、视差、数字滚动或卡片悬停上移。
 - [ ] `prefers-reduced-motion: reduce` 下过渡与动画关闭,量值条与折叠状态仍以最终样式立即可见。
-- [ ] 浏览器打印预览: 隐藏主题按钮、skip link、面包屑、TOC;为白底深墨(暗色主题也一样);表格与代码不横向裁切,`thead` 跨页重复,行/引文/图表不裂开;外链 URL 可读。
+- [ ] 浏览器打印预览: 隐藏主题按钮、skip link、面包屑、TOC;为白底深墨(暗色主题也一样);表格与代码不横向裁切,`thead` 跨页重复,行/引文/图表不裂开;页脚仅体系内文本或相对链接,无外部 URL。
 - [ ] 打印前 `details` 被展开,打印后恢复;不依赖 JS 的核心正文与数据在无脚本时仍可读。
 
 ### 路线实现与交付说明

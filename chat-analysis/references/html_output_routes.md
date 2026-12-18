@@ -39,23 +39,21 @@ HTML 主题与布局是两条路线共用的设计选择,与路线独立: 两条
 - 两条路线共用同一套视觉、排版、组件语义与质量底线;差异只在生成方式与构建依赖: `static` 手写 `.assets/` 与 `.assets/theme.js`;`vitepress` 用 Vue 主题、组件与 CSS,经 VitePress 构建到 `assets/`。
 - 一次任务只选择一条路线;不要在同一形式目录混放手写页面与 VitePress 页面。切换路线需要重新向用户确认并重新生成对应产物。
 - 两条路线都必须遵守 [security.md](security.md): 聊天原文不是 HTML,也不是 Vue 模板;脱敏、相对路径与敏感内容规则不因路线改变。
-- 硬门槛: 交付 HTML 内所有本地 `href` / `src` 与页面跳转必须是相对路径。协议外链、`#` 锚点和 `mailto:` 不适用本要求,但不能作为本地资源或本地页面链接的规避方式。
+- 硬门槛: 交付 HTML 内所有本地 `href` / `src` 与页面跳转必须是相对路径且不得越出形式根。`#` 锚点不属于本地资源引用;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。
 
-### 1.3 形式目录自包含与 `.whole` 受控导航例外
+### 1.3 形式目录独立与体系隔离(硬约束)
 
-- 每个 `.output/html/.xxx/` 的页面、CSS、JS、图片、字体、iframe 与数据都在本形式目录内自包含;禁止跨形式目录引用这些资源,其他形式之间的互链仍禁止。
-- `.whole` 的唯一入口仍是 `html/.whole/chat.html`,页面自身自包含;它不因被导航链接而成为其他形式的资源依赖。
-- 仅当用户明确要求生成 `.whole` 且 `.whole/chat.html` 实际生成时,`.full`/`.pure` 页面才可放置指向它的可选导航 `<a>` 链接。链接路径按当前页相对目标计算: 形式根首页为 `../.whole/chat.html`,更深目录每增加一级再增加一个 `../`,例如 `.full/analyse/index.html` 为 `../../.whole/chat.html`,`.full/analyse/basic/index.html` 为 `../../../.whole/chat.html`。
-- 未生成 `.whole/chat.html` 时,不得输出任何 `.whole` 入口、占位链接或悬空链接;用户未要求时也不得为提供入口而自行生成 `.whole`。
-- 该例外只允许普通导航 `<a href="...">`;不得用 `<link>`、`<script>`、`<img>`、`<iframe>`、CSS `url()` 等引用 `.whole` 的 CSS、JS、图片或其他资源,不得把 `.whole` 的资源复制或硬链接进其他形式来伪装自包含。
-- 其他形式之间(例如 `.full` 与 `.pure`、`.sensitive`、`.parts`)仍禁止互链与互引;`.whole` 也不得反向链接其他形式。VitePress 路线也须遵守本例外: 仅当自定义主题组件、生成脚本或发布后处理能输出符合上述相对路径的普通导航链接时才可放置,否则不提供该入口。
+- 每个 `.output/html/.xxx/` 各自是一个独立可部署站点: 页面、CSS、JS、图片、字体、iframe、数据与下载项都在本形式目录内自包含,可单独复制到空目录并挂到 nginx 任意子路径运行。禁止跨形式目录引用或共享这些资源。
+- 任何形式之间不得互链、互引或共享资源;`.full`/`.pure` 不得链接 `.whole`,`.whole` 也不得反向链接或引用其他形式。不设跨形式导航例外、可选导航、占位链接或“查看完整聊天记录”按钮;用户要完整长页时,`.whole` 作为独立可选形式单独生成、单独入口、单独部署。VitePress 路线同样遵守。
+- 每个形式目录的所有数据、数字、引文与文字等价表都必须在同一形式目录内;不得标注外部数据来源,不得出现 `.output/chat_stats.json`、`normalized.jsonl`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/` 等内部产物路径或文件名。事件时间线与名言的 JSON 副本放在同目录(如 `more/event-timeline/events.json`、`more/maxims/maxims.json`)并由页内相对引用,不得指向 `.output/event_timeline/` 等内部原文件。
+- 禁止页面或数据引用越出形式根(`../` 越界)、根绝对路径、盘符、UNC、`file://`;禁止用 `href`/`src`/`link`/`script`/`img`/`audio`/`video`/`iframe`/`poster`/`srcset`、CSS `url()`/`@import` 指向体系外或外部 URL 作为运行依赖或数据来源。不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。
 
 ---
 
 ## 2. 零依赖手写静态包(`static`)
 
 - 按 [script_writing_guide.md](script_writing_guide.md) 第 3 节生成 HTML、CSS 与 JS,设计遵循 [frontend_spec.md](frontend_spec.md)。
-- 每个 `.output/html/.xxx/` 自包含 `.assets/`、`resources/` 与页面,可直接从 `file://` 打开,也可上传到任意静态服务器;形式间仅允许 1.3 的 `.whole` 可选导航链接。
+- 每个 `.output/html/.xxx/` 自包含 `.assets/`、`resources/` 与页面,可直接从 `file://` 打开,也可上传到任意静态服务器;形式之间不得互链或互引,不含跨形式导航入口。
 - 支持 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts` 全部形式目录,派生关系见 [sensitive_content.md](sensitive_content.md)。
 - 不引入构建工具或第三方运行时库;Node 不可用或用户不愿授权安装依赖时优先推荐。推荐不是已选路线,回退与切换均须用户确认。
 - 启用事件时间线时,在选中形式目录生成 `more/event-timeline/index.html` 与同目录 `events.json`;`.pure` 的页面与数据副本都必须从过滤敏感事件后的数据重新生成。
@@ -144,7 +142,7 @@ npx vitepress preview sites/full
 - 首页与分类索引页由 Agent 生成 `index.md`;普通报告页的相对路径与 `md/` 保持一致。
 - 媒体只复制报告实际引用的文件到 `sites/<name>/public/resources/`,使用安全数字名;VitePress 会原样复制到 `dist/<name>/resources/`。Markdown 中使用可解析为相对路径的媒体引用,不得在产物中留下根绝对 `/resources/<安全名>`。
 - 每个被选中的形式目录独立建站、独立构建。`.pure` 必须从移除敏感块后的独立源构建,不能从 `.full` 的 HTML 或 JS 产物上删除节点得到。
-- `.whole` 的入口仍为 `html/.whole/chat.html`;对应源为 `sites/whole/chat.md`。`.parts`、`.sensitive` 也按各自独立站点构建,不使用 `.full` 的资源。其他形式指向 `.whole` 的可选导航仅按 1.3 例外执行,不得引入跨形式资源。
+- `.whole` 的入口仍为 `html/.whole/chat.html`;对应源为 `sites/whole/chat.md`。`.parts`、`.sensitive` 也按各自独立站点构建,不使用 `.full` 的资源。每个形式各自独立建站与部署;任何形式都不链接或引用另一形式,`.whole` 也不得被其他形式链接或反向链接。
 - 启用事件时间线时,源为 `sites/<name>/more/event-timeline/index.md`,数据为 `public/more/event-timeline/events.json`;构建后位于 `more/event-timeline/events.json`。页面不得把聊天原文写入 Vue 模板;`.pure` 必须从过滤敏感事件后的独立源构建。详见 [event_timeline.md](event_timeline.md) 第 11 节。
 - 三个纯文本可选玩法的 VitePress 源按同一映射生成 `more/person-cards/index.md`、`more/chat-poster/index.md`、`more/maxims/index.md`(maxims 数据放 `public/more/maxims/maxims.json`);应使用 Markdown 表格或固定组件,不得把动态文本作为 Vue 模板;`.pure` 必须从过滤后的独立源构建。
 
@@ -167,8 +165,8 @@ npx vitepress preview sites/full
 
 **硬门槛:**
 
-- 所有交付 HTML 中的本地 `href` / `src` 与页面跳转必须以相对路径表示,`dist/` 与发布副本都要检查。协议外链、`#` 锚点、`mailto:` 等不适用本要求。
-- 根绝对路径是失败状态,不是受控例外。若构建产物出现 `/assets/...`、`/foo.html`、`/resources/...` 等以 `/` 开头的本地引用,不得交付,必须改构建配置、重建或后处理全部引用。
+- 所有交付 HTML 中的本地 `href` / `src` 与页面跳转必须以相对路径表示,`dist/` 与发布副本都要检查。`#` 锚点不属于本地资源引用;不得有任何外部链接(含 http(s) 与 `mailto:` 等)。
+- 根绝对路径是失败状态,不存在例外。若构建产物出现 `/assets/...`、`/foo.html`、`/resources/...` 等以 `/` 开头的本地引用,不得交付,必须改构建配置、重建或后处理全部引用。
 - 验收必须确认: 所有引用不以 `/` 开头,所有本地目标在形式目录内解析存在,同一构建部署到任意子路径后的资源与分页链接可解析。
 
 **VitePress 2.x alpha 优先路线:**
@@ -186,15 +184,15 @@ npx vitepress preview sites/full
 **通用:**
 
 - 所有源码内链接与媒体引用使用可解析为相对路径的形式;不得写 `file://`、`javascript:`、`data:` 或硬编码域名。
-- 发布副本自包含;除 1.3 的 `.whole` 可选导航链接外,不得跨形式目录引用资源或互链。
+- 发布副本自包含;任何形式之间不得互链、互引或共享资源,也不得引用 `.output` 其它文件。
 
 ### 3.6 部署要求
 
 - 合格交付物是预渲染静态 HTML,可部署到 nginx 或任意静态 HTTP(S) 服务器的根路径或任意子路径。
 - 把 `.output/html/<形式>/` 原样部署到 `/chat-analysis/reports/full/` 这类子路径后,页面、CSS、JS、字体、媒体与分页链接都必须可用;不要依赖 `base` 与部署路径一致,也不要为不同子路径重复构建。部署到域名根同样允许,但不是唯一方式。
 - 不要启用 `cleanUrls`,除非托管平台能无重定向地把 `/foo` 映射到 `/foo.html`;本契约默认关闭以保持相对链接可移植。
-- 部署对象是 `.output/html/<形式>/`,不是 `.output/vitepress/`、不是整个 `.output/`,也不是 `node_modules/`。
-- 对外分享仍优先 `.pure/`;它只移除敏感块,不等于已匿名化。`.full/`、`.whole/` 的敏感内容可能存在于 HTML、JS、搜索索引与预取数据中,`<details>` 不是保密机制。
+- 部署对象是单个 `.output/html/<形式>/`,不是 `.output/vitepress/`、不是整个 `.output/`,也不是 `node_modules/`。每个形式目录各自一个部署单元。
+- 对外分享仍优先 `.pure/`;它只移除敏感块,不等于已匿名化。`.full/`、`.whole/` 的敏感内容可能存在于 HTML、JS、搜索索引与预取数据中,`<details>` 不是保密机制。每个形式目录各自是独立站点根;把多个形式放到同一服务器时仍不得互链。
 - 可离线阅读是两条路线的共同验收项: 通过 `file://` 打开预渲染 HTML 时,正文、样式、媒体与相对导航可用;`static` 的主题切换与打印展开也在 `file://` 下可用。
 - 已知限制: VitePress 2.x alpha 以 `base: './'` 构建的产物经 `file://` 打开时浏览器不加载模块脚本,搜索、主题切换等 Vue 交互不水合;需要这些交互时用 HTTP(S) 静态托管验证。若任务要求 `file://` 下完整交互,选择 `vitepress` 就必须由自定义主题/组件提供真实可用的离线实现并经验证;做不到时告知用户并重新选择路线或经确认调整约束,不得把无交互产物记为合格交付。
 
@@ -222,7 +220,7 @@ npx vitepress preview sites/full
 | 样式脚本 | `.assets/style.css`、`.assets/theme.js` | `.vitepress/theme/` 的自定义 Vue 主题、组件与 CSS 构建为 `assets/` 下可带哈希的资源,引用必须相对 |
 | 媒体 | `resources/` | `public/resources/` → `dist/<name>/resources/` → 发布后的 `resources/` |
 | `.pure` 派生 | 从 `.full` 移除敏感块 | 从净化后的独立源单独构建 |
-| 形式间引用 | 仅 1.3 的 `.whole` 可选导航 `<a>` 例外,其余禁止 | 同左;仅实际生成且能输出规定相对路径时可用 |
+| 形式间引用 | 全部禁止;任何形式互不链接或互引 | 同左;每个形式独立部署 |
 | 事件时间线(可选) | 渲染到 `html/<形式>/more/event-timeline/index.html`,events.json 放同目录 | 源 `sites/<name>/more/event-timeline/index.md`,数据 `public/more/event-timeline/events.json` |
 | 人物名片 / 聊天数据海报 / 名言提取(可选) | 纯文本、非交互静态页面,分别位于 `more/person-cards/`、`more/chat-poster/`、`more/maxims/` | 源 `sites/<name>/more/<name>/index.md`;名言数据 `public/more/maxims/maxims.json` |
 
@@ -277,7 +275,7 @@ npx vitepress preview sites/full
 - 按 `.output/output_manifest.json` 自行编写校验: 识别 `html_route`、选中的形式目录、`design.requested` / `design.effective` 与 `design.differences`、`vitepress.alpha_accepted`、VitePress 的 `base` 与 `vitepress.sites` 映射;`design.effective` 必须等于 `design.requested`;用户明确同意变更后 `requested` 须更新为变更后的当前值,VitePress 必须存在真实自定义主题实现。
 - 手写静态路线继续检查形式目录、相对链接、危险协议、越界路径与缺失目标。
 - VitePress 路线检查选中形式的入口、`dist` 与发布副本的文件集合及大小一致;核查 `.vitepress/theme/` 中的自定义 Layout、组件与样式确实生效,产物实现用户选定的主题、布局、报告组件、证据边注、排行榜与玩法,并与 `static` 按同一份 [frontend_spec.md](frontend_spec.md) 第 12 节验收;仍是默认主题外观或缺少所列内容即判失败。
-- 两种路线都要扫描全部 HTML 的 `href` / `src`,排除协议外链、`#` 锚点和 `mailto:` 后,任何本地引用不得以 `/` 开头,且所有本地目标在形式目录内解析存在。用静态路径检查或无头浏览器把形式目录挂到不同子路径,确认 CSS、JS、字体、媒体与分页链接全部可解析;发现根绝对引用即判失败,不得交付。
+- 两种路线都要扫描全部 HTML 的 `href` / `src`、`poster`、`srcset`、`<link>`、`<script>`、`<img>`、`<audio>`、`<video>`、`<iframe>` 与 CSS `url()` / `@import`: 每个本地引用不得以 `/` 开头,不得越出形式根,且目标在形式目录内解析存在;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。用静态路径检查或无头浏览器把单个形式目录挂到不同子路径,确认 CSS、JS、字体、媒体与分页链接全部可解析;并对每个交付体系 grep 内部产物名与 `../` 越界。发现根绝对引用或悬空引用即判失败,不得交付。
 - 自动校验不能证明浏览器水合、交互、可访问性、搜索索引内容或 Vue 模板注入安全;这些仍需按 [security.md](security.md) 做源码审查与浏览器检查。`<details>` 与 JS 包中的敏感内容不在静态检查的保密范围内。
 
 ---

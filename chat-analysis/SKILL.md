@@ -24,6 +24,7 @@ metadata:
 - **脚本需确认**: 运行时脚本只能在用户确认后执行,只读 `data/`,只写 `.output/`,默认不联网、不执行 git 操作。
 - **隐私默认脱敏**: 默认使用别名/代号或用户指定昵称(不含账号/UID),昵称本身即脱敏;真实身份须明确授权。详见 [安全、隐私与不可信输入](references/security.md#隐私与数据最小化)。
 - **相对路径硬门槛**: HTML 产物所有本地 `href` / `src` 与页面链接必须相对,禁止根绝对路径、`file://` 与硬编码域名;页面锚点用裸 `#id`;路线实现差异见 [路线文档](references/html_output_routes.md)。
+- **交付体系独立**: 人类可读交付只有 `md/` 整棵目录与每个选中的 `html/<形式>/`;各自独立、互不指向,不得有外部链接,不得引用 `.output` 其他内部文件或外部数据来源;HTML 只能依赖本形式目录内静态文件。
 - **统计口径**: 量化结论给分子、分母、纳入排除和不确定性;数值门槛与展示上限均为参考默认值,只作分诊,不是统计显著性;据聊天体量与情况调整或请用户决策。不设最低行数、固定引文或固定配额。详见 [统计规范](references/play_statistics.md)。
 - **HTML 路线**: `html`/`all` 必须在 Phase 0.3 由用户明确选择 `static` 或 `vitepress`,不得代选;缺失时重问。static 与 vitepress 只是同一份报告型静态网站的实现形式,交付的设计、玩法与验收标准完全一致;详见 [html_output_routes.md](references/html_output_routes.md)。
 - **不负责导出**: 本 SKILL 只负责 输入 → 分析 → 输出,最多附加数据清洗;不负责聊天记录导出、抓取、解密或平台 API 调用。
@@ -97,7 +98,7 @@ QCE v6 含单文件 JSON、`manifest.json` + chunks 与多行 TXT;检测须带�
 先发启动确认卡(TOKEN+AI 声明),取得明确答复后再发配置卡。每项独立字段,按已选路线/模式条件展开;未答不得以默认补缺,已答不重问。字段与问题卡模板见 [startup_flow.md](references/startup_flow.md)。
 
 - **通用字段** — 平台、模式、输出目录与输出模式(`md`/`html`/`all`)、时区、身份脱敏、并行子代理上限、叙述人称、敏感内容范围,以及时间线、纯文本玩法是否启用;敏感内容大赏仅用户主动要求时开启。
-- **仅 html/all** — HTML 路线(明确选 `static`/`vitepress`,不得代选,两路线等价,见 [html_output_routes.md](references/html_output_routes.md))、`theme` 与 `layout`(可建议 Apple/Standard,以用户选择为准)、完整长页、页脚链接、头像嵌入。
+- **仅 html/all** — HTML 路线(明确选 `static`/`vitepress`,不得代选,两路线等价,见 [html_output_routes.md](references/html_output_routes.md))、`theme` 与 `layout`(可建议 Apple/Standard,以用户选择为准)、完整长页、头像嵌入。
 - **仅群聊** — TOP N(默认 10,最大 20);more/ 精彩、神人发言逐项确认;群聊历险记。后二者不设固定条数或最低条数,按 [play_statistics.md](references/play_statistics.md) P5、P7、P8、P10 与证据决定;历险记至少 3 个有证据事件。
 - **焦点用户(可选)** — 默认客观双向(私聊)或全体分析(群聊);仅用户要第一人称或指定焦点分析时询问,不得设为必答;第一人称才需指定“我”对应哪个账号。
 - **时区** — 优先用导出元数据时区;缺失时必须询问用户确认,不得假定或使用运行机器时区;确认结果写入 header 的 `report_timezone` 与 `source_timezone`,如实记录状态。
@@ -118,7 +119,7 @@ QCE v6 含单文件 JSON、`manifest.json` + chunks 与多行 TXT;检测须带�
 
 本 SKILL 不提供固定平台解析器。运行时按数据格式编写适配器,输出 `.output/normalized/normalized.jsonl` 与 `conversion_report.json`;下游只读标准文件。按 [data_adapters.md](references/data_adapters.md) 容器优先规则选择适配器,按 [input_format.md](references/input_format.md) 映射字段。参阅:
 
-[input_format.md](references/input_format.md)、[input_conversion_json.md](references/input_conversion_json.md)、[input_conversion_excel.md](references/input_conversion_excel.md)、[input_conversion_text.md](references/input_conversion_text.md)、[script_writing_guide.md](references/script_writing_guide.md)、[methodology.md](references/methodology.md)、[topic_patterns.md](references/topic_patterns.md);各文件用途见下方[参考文档索引](#参考文档索引)。
+输入、转换、统计、渲染与话题文档见下方[参考文档索引](#参考文档索引)。
 
 流程: 读取实际数据 20-50 行 → 输出带置信度的检测报告 → 改写参考适配器并写入 `.output/scripts/` → 生成标准文件与转换报告 → 按 [校验样例](references/validation_examples.md) 自行编写并运行标准输入校验 → 迭代修正 → 统计。
 
@@ -155,7 +156,7 @@ Phase 1 完成后向用户报告数据扫描结果与校验结论,并请其明�
 
 ### 2.1 输出结构
 
-完整目录结构见 [output_structure.md](references/output_structure.md)。关键约定: `md/` 是核心,`html/` 从 `md/` 渲染并默认扁平;每个 `.xxx/` 页面与资源自包含,仅路线文档 1.3 的 `.whole` 导航例外;临时文件写 `.cache/`,清单为 `.output/output_manifest.json`。
+完整目录结构见 [output_structure.md](references/output_structure.md)。关键约定: `md/` 与每个选中的 `html/<形式>/` 各自是独立、互不指向的交付体系;`html/` 在生成期从 `md/` 渲染,交付后不依赖 `md/`;临时文件写 `.cache/`,清单为内部 `.output/output_manifest.json`。
 
 ### 2.2 子代理调度策略
 
@@ -243,14 +244,14 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 | 模式 | 描述 | md/ 行为 | html/ 行为 |
 |:---:|:---:|:---:|:---:|
 | `md` | 仅核心输出 | 保留 | 不生成 |
-| `html`(默认,推荐) | 核心 + 渲染 | 保留,可被后续重渲染覆盖 | 从 md/ 渲染生成 |
+| `html`(推荐) | 核心 + 渲染 | 保留,可被后续重渲染覆盖 | 从 md/ 渲染生成 |
 | `all` | 核心 + 渲染 + 保留 md | 受保护,不被重渲染覆盖或自动清理 | 从 md/ 渲染生成 |
 
 ### 3.2 HTML 渲染
 
 static 与 vitepress 只是同一份报告型静态网站的实现形式,交付的设计、玩法与验收标准完全一致;详见 [html_output_routes.md](references/html_output_routes.md)。两条路线均按 [安全、隐私与不可信输入](references/security.md#安全渲染) 做输出编码、白名单与路径校验,设计系统见 [frontend_spec.md](references/frontend_spec.md)。
 
-**static:** 按 [script_writing_guide.md](references/script_writing_guide.md) 第 3 节渲染;敏感标记转 `<details>`,页面与资源自包含;`.whole` 仅按路线文档 1.3 导航。
+**static:** 按 [script_writing_guide.md](references/script_writing_guide.md) 第 3 节渲染;敏感标记转 `<details>`;页面、数据与资源仅在本形式目录内自包含,不跨形式。
 
 **vitepress:** 按 [html_output_routes.md](references/html_output_routes.md) 构建并发布;`.pure` 从独立净化源构建,聊天原文禁入 Vue 模板/原始 HTML/`{{ }}`。
 
@@ -260,11 +261,11 @@ static 与 vitepress 只是同一份报告型静态网站的实现形式,交付�
 
 ### 3.3 可移植性
 
-所有 HTML 本地 `href` / `src` 与页面链接必须相对且可解析,部署到 nginx 任意子路径均可用;禁止根绝对路径与硬编码域名,仅路线文档 1.3 的 `.whole` 导航例外。详见 [output_structure.md](references/output_structure.md)。
+所有 HTML 本地 `href` / `src` 与页面链接必须相对且可解析,部署到 nginx 任意子路径均可用;禁止根绝对路径、硬编码域名、`../` 越界与任何跨形式或外部数据引用。详见 [output_structure.md](references/output_structure.md)。
 
 ### 3.4 验证
 
-按 [校验样例](references/validation_examples.md) 与 [html_output_routes.md](references/html_output_routes.md) 自行校验: Markdown 完整、媒体路径、统计一致、敏感标记与链接;两条 HTML 路线按同一设计、玩法与验收标准检查导航、主题持久化、排行、响应式与发布副本一致性;均须扫描 HTML 引用,排除外链、锚点与 `mailto:` 后不得有 `/` 开头链接,并在不同 nginx 子路径验证资源与分页。自动校验不替代浏览器复核;验证不通过不得交付。
+按 [校验样例](references/validation_examples.md) 与 [html_output_routes.md](references/html_output_routes.md) 自行校验: Markdown 完整、媒体路径、统计一致、敏感标记与链接;两条 HTML 路线按同一设计、玩法与验收标准检查导航、主题持久化、排行、响应式与发布副本一致性;仅复制各交付体系到空目录并挂 nginx 子路径,扫描全部链接(含 CSS `url()`/`@import`),确认无悬空、无越界、无外部请求、无内部产物名或外部数据来源。自动校验不替代浏览器复核;验证不通过不得交付。
 
 ### 3.5 文件清理与输出清单
 
@@ -280,8 +281,8 @@ static 与 vitepress 只是同一份报告型静态网站的实现形式,交付�
 - **报告质量:** 每个重要论断有可回查证据、覆盖范围明确、画像含局限性声明、无敏感个人数据泄露、无最低行数凑数。
 - **统计口径:** 每个量化结论有分子/分母、排除规则、不确定性、门槛与敏感性;排名并列与覆盖率清楚;不设固定条数、固定引文数或证据配额;阈值未写成统计显著性。
 - **评分与复核:** 编辑评分有 rubric;双评一致;未人工复核时如实披露;关键引文与数值可重算、可回链。
-- **输出质量:** md 完整、媒体路径有效;两条 HTML 路线按同一设计、玩法与验收标准核对渲染、主题、排行、响应式与发布副本一致性,缓存已清理;所有 HTML 引用相对且在子路径可解析;不得以路线为由降低设计、玩法或验收标准。
-- **安全与隐私:** 动态内容已转义、无危险协议或越界路径、已按授权脱敏、无原始身份与绝对路径泄露;VitePress 源无未转义原文进入 Vue 模板,无未授权外部搜索或 CDN,`.pure` 为独立构建。
+- **输出质量:** md 完整、媒体路径有效;两条 HTML 路线按同一设计、玩法与验收标准核对渲染、主题、排行、响应式与发布副本一致性,缓存已清理;各交付体系独立自足、互不指向,所有 HTML 引用相对且在子路径可解析;不得以路线为由降低设计、玩法或验收标准。
+- **安全与隐私:** 动态内容已转义、无危险协议或越界路径、已按授权脱敏、无原始身份与绝对路径泄露;交付无外部数据来源、内部产物名或 `stats_path`;VitePress 源无未转义原文进入 Vue 模板,无未授权外部搜索或 CDN,`.pure` 为独立构建。
 - **纯文本玩法(启用时):** 只用文本字段;人物名片含规范声明;名言有逐字原话与 AI 生成释义声明;无媒体依赖或玩法交互控件。
 - **文件组织:** 目录结构正确、`chat_stats.json` 有效、`output_manifest.json` 与实际一致、`README.ai.md` 存在、`.cache/` 已清理、无孤立文件、校验记录已保存。
 
@@ -312,6 +313,6 @@ static 与 vitepress 只是同一份报告型静态网站的实现形式,交付�
 | [sensitive_content.md](references/sensitive_content.md) | 处理敏感内容与形式目录时 | 敏感内容定义、处置流程、形式目录派生、可选模块 |
 | [output_structure.md](references/output_structure.md) | 设计输出目录与交付前检查时 | 完整输出目录结构、各目录职责、扁平/分组模式 |
 | [校验样例](references/validation_examples.md) | 编写校验或交付检查时 | 校验样例与验收思路,供 Agent 按实际数据改写 |
-| [html_output_routes.md](references/html_output_routes.md) | 选路线、构建或回退时 | 路线选择、相对路径硬门槛、nginx 子路径、VitePress 自定义主题、构建与回退、.whole 例外 |
+| [html_output_routes.md](references/html_output_routes.md) | 选路线、构建或回退时 | 路线选择、相对路径硬门槛、nginx 子路径、VitePress 自定义主题、构建与回退、体系隔离 |
 | [security.md](references/security.md) | 任务开始、渲染前、交付前 | 不可信输入边界、隐私与数据最小化、安全渲染、分享注意事项 |
 | [handbook.md](references/handbook.md) | 需要设计理念、示例、限制、性能与规模建议时 | 使用示例、最佳实践、限制、常见陷阱、性能与规模指南 |

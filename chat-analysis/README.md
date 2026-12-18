@@ -51,12 +51,12 @@ chat-analysis/
 - 零依赖手写静态包(`static`): 运行时手写 HTML + CSS + JS,无框架、无 CDN、无外部依赖,支持 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts` 全部形式目录与 `file://` 离线浏览;实现 [references/frontend_spec.md](references/frontend_spec.md) 全套设计系统。只有用户明确选择后使用,不是默认路线。
 - VitePress 自定义主题构建(`vitepress`): 源在 `.output/vitepress/sites/<name>/`,构建到 `.output/vitepress/dist/<name>/`,再发布到 `.output/html/<形式>/`;需要 Node.js 与用户授权的依赖安装。必须用自定义 Vue 主题、组件或等价扩展实现 [references/frontend_spec.md](references/frontend_spec.md) 的完整设计系统与报告组件;VitePress 默认主题只是构建骨架,仅启用默认主题、只调品牌色或只改导航不合格。优先用 2.x alpha 的 `base: './'`;稳定 1.x 产生根绝对引用时必须取消资源哈希或后处理全部引用并重新验收,否则不得交付。`alpha_accepted: true` 只可由明确肯定选项得出。
 - 新任务生成 `.output/output_manifest.json`,记录模式、实际生效路线、形式、入口、回退与 `design.requested` / `design.effective`。两条路线都必须真实实现用户选定的布局与主题,`effective` 必须等于用户最终同意的 `requested`(变更须先更新 `requested` 再验收);不得预设 VitePress 的 effective 为默认主题值。`design.custom_theme` 仅在实际实现 VitePress 自定义主题并有源码与浏览器证据时为 `true`;`design.differences` 只记录用户明确同意变更后的实际差异,不得用作默认主题降格或未实现设计的挡箭牌。请求与生效不同且无用户明确同意时不得交付。兼容旧顶层 `layout`/`theme` 只视为请求值,不代表已实现。可按 references/validation_examples.md 的验收思路自行编写校验并保存校验记录。
-- `.whole` 仍在 `html/.whole/chat.html` 且自身自包含。仅用户明确要求且实际生成时,`.full`/`.pure` 才可放指向它的可选导航 `<a>` 链接: 形式根首页为 `../.whole/chat.html`,更深目录按层级增加 `../`;未生成不得输出入口。只允许这一导航链接,不得跨形式引用 CSS/JS/图片/iframe 等资源,其他形式互链仍禁止。
-- 两条路线的合格形式目录都可直接放到 nginx 根路径或任意子路径,例如 `/chat-analysis/reports/full/`;页面、CSS、JS、字体、媒体与分页链接全部按当前页面位置解析,不要求 `base` 与部署路径一致。完整契约见 [references/output_structure.md](references/output_structure.md);路线细节见 [references/html_output_routes.md](references/html_output_routes.md)。
+- **交付体系独立:** 人类可读交付只有 `md/` 整棵目录与每个选中的 `html/<形式>/` 目录;每个体系各自独立成立、互不相通、互不指向。不得引用 `.output` 的任何内部文件(`chat_stats.json`、`normalized/`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/` 等)或外部数据来源;HTML 只能依赖本形式目录内静态文件,验收时只复制该体系目录到空目录并挂 nginx 任意子路径。`.whole` 只是独立可选形式:页面在 `html/.whole/chat.html`,须单独生成、单独入口、单独部署;任何形式(含 `.full`/`.pure`)都不得放指向 `.whole` 或其他形式的按钮、导航、占位链接或资源引用。
+- 两条路线的合格形式目录都可直接放到 nginx 根路径或任意子路径,例如 `/chat-analysis/reports/full/`;页面、CSS、JS、字体、媒体与分页链接全部按当前页面位置解析,不要求 `base` 与部署路径一致。每个形式目录各自是独立部署单元,互不依赖、互不指向。完整契约见 [references/output_structure.md](references/output_structure.md);路线细节见 [references/html_output_routes.md](references/html_output_routes.md)。
 
 ## 可选玩法: 事件时间线
 
-- 默认关闭;仅 Phase 0.3 用户选择后启用,私聊与群聊均可。启用时生成 `.output/event_timeline/events.json`、`.output/md/event-timeline.md` 与 `html/<形式>/more/event-timeline/` 页面及 events.json 副本,并在 `output_manifest.json` 增加可选 `event_timeline` 块。
+- 默认关闭;仅 Phase 0.3 用户选择后启用,私聊与群聊均可。启用时生成 `.output/event_timeline/events.json`、`.output/md/event-timeline.md` 与 `html/<形式>/more/event-timeline/` 页面及 events.json 副本,并在 `output_manifest.json` 增加可选 `event_timeline` 块。events.json 副本必须位于该形式目录内并由页内相对引用,不得链到 `.output/event_timeline/`。
 - 双轴: 时间轴记录事件首尾、持续、重叠与空档;事件轴记录同一事件的多个活跃区间。每个 confirmed 事件含稳定 event_id、中性标题、证据简述、完整未截断片段、参与者、证据角色、置信度与不确定性。
 - 完整规范见 [references/event_timeline.md](references/event_timeline.md),数据结构见 [references/event-timeline.v1.schema.json](references/event-timeline.v1.schema.json),合成示例见 [examples/event_timeline.example.json](examples/event_timeline.example.json)。
 
@@ -65,7 +65,7 @@ chat-analysis/
 - 默认关闭;仅 Phase 0.3 用户选择后启用;仅使用 `kind: text` 的合格人类文本,不依赖图片、头像、媒体或 OCR,无交互控件。
 - 人物名片: `.output/md/person-cards.md` 与 `html/<形式>/more/person-cards/index.html`;由口头禅名片扩展,每张须带规范声明。
 - 聊天数据海报: `.output/md/chat-poster.md` 与 `html/<形式>/more/chat-poster/index.html`;复用既有统计,未达门槛为简版数据卡。
-- 名言提取: `.output/maxims/maxims.json`、`.output/md/maxims.md` 与 `html/<形式>/more/maxims/index.html` + maxims.json 副本;每条有发言人、逐字原话与 AI 生成释义声明。
+- 名言提取: `.output/maxims/maxims.json`、`.output/md/maxims.md` 与 `html/<形式>/more/maxims/index.html` + maxims.json 副本;每条有发言人、逐字原话与 AI 生成释义声明。maxims.json 副本必须位于该形式目录内并由页内相对引用,不得链到 `.output/maxims/`。
 - 完整规范见 [references/text_plays.md](references/text_plays.md);统计口径见 P12-P14。
 
 ## 开发校验(仅仓库开发)
@@ -75,4 +75,4 @@ chat-analysis/
 - 仓库开发校验命令与说明见 [scripts/README.md](../scripts/README.md)。
 - 评测资产与夹具见 [evals/README.md](evals/README.md)。
 
-自动校验不能替代语义复核;浏览器水合、Vue 模板注入与 JS 搜索索引仍需人工检查。验收时扫描 `dist` 与发布副本全部 HTML,排除协议外链、`#` 锚点和 `mailto:` 后,本地 `href` / `src` 不得不以 `/` 开头,本地目标须在形式目录内解析存在,并用无头浏览器或静态校验确认 nginx 子路径等价。两条路线按同一套设计系统、组件、可访问性与离线阅读验收;VitePress 的自定义主题必须真实实现 frontend_spec 全套设计,不得按未实现设计验收。
+自动校验不能替代语义复核;浏览器水合、Vue 模板注入与 JS 搜索索引仍需人工检查。验收时按 [references/validation_examples.md](references/validation_examples.md) 的交付体系隔离验收执行: 对 `md/` 整棵目录与每个选中的 `html/<形式>/` 分别只复制到全新空目录并挂 nginx 任意子路径,确认全部页面、相对链接、CSS/JS/字体/媒体、数据文件与下载项可解析,无悬空引用、无外部请求、无对 `.output` 其余文件或构建环境的依赖。扫描全部交付文件: 无 `chat_stats.json`、`normalized.jsonl`、`conversion_report.json`、`deep_analysis.json`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`、`.cache/` 等内部产物名或外部数据来源标注;无 `../` 越界、根绝对路径、`file://` 或跨形式链接;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。两条路线按同一套设计系统、组件、可访问性与离线阅读验收;VitePress 的自定义主题必须真实实现 frontend_spec 全套设计,不得按未实现设计验收。
