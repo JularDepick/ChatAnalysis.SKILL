@@ -36,7 +36,7 @@ def load_normalized(path=NORMALIZED):
 HEADER, MESSAGES = load_normalized()
 REPORT_TZ = ZoneInfo(HEADER["report_timezone"])
 
-# 对外统计只用匿名别名;原始 sender_id/display_name 仅保留在内部 normalized 与受控内存映射中。
+# 脱敏别名示例(默认生成 用户A/用户B);也可改用用户选定的聊天昵称或指定昵称,须全链路一致。原始 sender_id 不对外。
 def build_alias_map(senders):
     aliases = {}
     for index, sender in enumerate(senders):
@@ -63,14 +63,14 @@ def classify_message(message):
     return message["kind"]
 ```
 
-后续示例默认 `MESSAGES` 已载入,`REPORT_TZ` 为 header 的 `report_timezone`。`SENDER_ALIASES` 是由 header 的发送者顺序生成的匿名别名映射,只存在受控内存;`sender_of()` 返回对外统计与展示共用的匿名键(示例中的“用户A”“用户B”就是别名,不是真实显示名)。原始 `sender_id`/`display_name` 不得写入交付物。时间统计使用 `parse_timestamp` 返回的 `REPORT_TZ` 本地时间,不依赖运行机器时区。
+后续示例默认 `MESSAGES` 已载入,`REPORT_TZ` 为 header 的 `report_timezone`。`SENDER_ALIASES` 是由 header 的发送者顺序生成的脱敏别名映射,只存在受控内存;`sender_of()` 返回对外统计与展示共用的别名键(示例中的“用户A”“用户B”是脱敏别名)。若用户明确选择聊天昵称或指定昵称作为别名,应改用该昵称并全链路一致,不得同时输出真实账号/UID。原始 `sender_id` 与未选作别名的 `display_name` 只留在内部 normalized 与受控内存映射中。时间统计使用 `parse_timestamp` 返回的 `REPORT_TZ` 本地时间,不依赖运行机器时区。
 
 ### 1.2 字段速查
 
 | 需求 | 标准字段 |
 |:---:|:---:|
 | 时间 | `timestamp_ms`;展示时用 `timestamp_utc` 或按 `report_timezone` 格式化 |
-| 发送者 | 内部关联用 `sender_id`;对外统计键与展示用 `sender_of()` 的匿名别名;原始 `display_name` 只作内部核对,不进入交付物 |
+| 发送者 | 内部关联用 `sender_id`;对外统计键与展示用 `sender_of()` 的一致脱敏别名(匿名代号或用户选定的昵称);未选作别名的 `display_name` 只作内部核对,不进入交付物 |
 | 文本 | `text`;富文本展示用可选 `rich_text` |
 | 类型 | `kind` 枚举;不要从文本猜测 |
 | 媒体 | `media[]`;`availability` 与 `path` |
@@ -94,7 +94,7 @@ def classify_message(message):
 ### 1.4 常见错误
 
 - 把 `timestamp_ms` 直接当本地时间或用运行机器时区格式化;必须用 `REPORT_TZ`。
-- 用显示名当稳定键或对外键;内部关联用 `sender_id`,对外 `chat_stats`/报告/HTML 统一用匿名别名,原始 `sender_id`/`display_name` 只留在内部 normalized 与受控内存映射。
+- 用显示名当稳定键或对外键;内部关联用 `sender_id`,对外 `chat_stats`/报告/HTML 统一用一致脱敏别名(匿名代号或用户选定的昵称);原始 `sender_id` 与未选作别名的 `display_name` 只留在内部 normalized 与受控内存映射。
 - 把 `[图片]` 等占位符留在 `text` 中参与词频;媒体已入 `media` 时应清空占位符。
 - 把回复或转发当作 `kind`;它们是关系字段,`kind` 描述正文类型。
 - 把未知类型默认归为 `text`;应写 `unknown` 并在报告说明。
@@ -104,7 +104,7 @@ def classify_message(message):
 
 ## 2. 统计计算模式
 
-> 以下示例中的 `messages` 即 `MESSAGES`(从 `normalized.jsonl` 读取的 message 记录)。先按 [play_statistics.md](play_statistics.md) 第 2.1、2.2 节建立官方总体,再做任何指标。`N_all` = `len(N_ALL_MSGS)`,`N_V` = `len(N_V_MSGS)`,`N_H` = `len(N_H_MSGS)`,`N_T` = `len(N_T_MSGS)`,`N_E` = `len(N_E_MSGS)`。对外计数键和展示名一律用 `sender_of()` 返回的匿名别名。
+> 以下示例中的 `messages` 即 `MESSAGES`(从 `normalized.jsonl` 读取的 message 记录)。先按 [play_statistics.md](play_statistics.md) 第 2.1、2.2 节建立官方总体,再做任何指标。`N_all` = `len(N_ALL_MSGS)`,`N_V` = `len(N_V_MSGS)`,`N_H` = `len(N_H_MSGS)`,`N_T` = `len(N_T_MSGS)`,`N_E` = `len(N_E_MSGS)`。对外计数键和展示名一律用 `sender_of()` 返回的一致脱敏别名(匿名代号或用户选定的昵称)。
 >
 > `chat_stats.json` 的记账口径: `total_messages` 与 `basic.senders` 按 `N_all`;`valid_messages` 与 `basic.message_types` 按 `N_V`;`basic.dates`/`active_days` 按至少有可定日期消息的 `N_H`;长度、词频等文本指标按 `N_T`,时间分布与切换间隔按 `N_H`,媒体与文本比的分母是 `N_T`。`system`/`recall` 只计 `total_messages`,不计 `valid_messages`/`message_types`。
 
@@ -505,7 +505,7 @@ def cluster_bootstrap_ci(rows, stat_fn, unit_key, B=2000, seed=20261217):
 
 ## 3. HTML 渲染模式
 
-> 本节适用于手写静态路线(默认)。VitePress 路线使用 `.output/vitepress/sites/<name>/` 源与 VitePress 构建,源生成、构建、`base`、`dist` 与发布见 [html_output_routes.md](html_output_routes.md);两条路线都必须遵守 [security.md](security.md) 的安全渲染规则。
+> 本节的手写模板与代码以 `static` 零依赖手写静态包为例;两条路线是同一份报告型静态网站的两种实现形式,共用设计系统、玩法与验收标准,没有默认路线,由用户在配置卡明确选择。`vitepress` 路线使用 `.output/vitepress/sites/<name>/` 源与 VitePress 自定义主题构建,源生成、构建、`base`、`dist` 与发布见 [html_output_routes.md](html_output_routes.md);两条路线都必须遵守 [security.md](security.md) 的安全渲染规则。
 
 ### 3.1 CSS 设计系统
 
@@ -516,7 +516,7 @@ def cluster_bootstrap_ci(rows, stat_fn, unit_key, B=2000, seed=20261217):
 - 页面结构统一取 `frontend_spec.md` 3.2 的页面外壳;`theme.js` 在 `<head>` 中同步加载(不要 `defer`/`async`),由它处理主题初始化、按钮绑定与打印前后的 `details` 展开。
 - 不在脚本中另造主题色、字族、字号、圆角、断点或 aria 文案;数值与规则从规范引用。
 
-`.assets/` 资源必须在各形式目录内自包含;仅 `.full`/`.pure` 可按 [html_output_routes.md](html_output_routes.md) 1.3 的受控例外输出指向已生成 `.whole/chat.html` 的普通导航 `<a>`,不得引用 `.whole` 的 CSS、JS、图片或数据。
+`.assets/` 资源必须在各形式目录内自包含;仅 `.full`/`.pure` 可按 [html_output_routes.md](html_output_routes.md) 1.3 的唯一允许跨形式导航例外输出指向已生成 `.whole/chat.html` 的普通导航 `<a>`,不得引用 `.whole` 的 CSS、JS、图片或数据。
 
 ### 3.2 字体栈
 
@@ -1356,9 +1356,7 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
         "report_timezone": "Asia/Shanghai",
         "report_timezone_status": "user_confirmed",
         "completeness": "unknown",
-        "focus_users": [
-            "用户A"
-        ],
+        "focus_users": [],
         "parsed_at": "2026-05-30T14:00:00Z",
         "analysis": {
             "protocol": "play-statistics-2026-12-17",
@@ -1387,7 +1385,7 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
 
 > 示例中的 `reply_latency` 仅表示显式 `reply_to` 的回复延迟;没有显式回复目标时只能用 `adjacent_turn_gap`,两者不得混用。区间、阈值与敏感性字段按 [play_statistics.md](play_statistics.md) 第 2 节和 P1 记录;不得把示例数值当作已校验的真实统计。
 
-> 示例按官方总体记账: `N_all=100`,`N_V=90`,`N_H=90`,`N_T=70`,`N_E=20`,`segments=12`。`basic.senders` 与 `user_stats.*.total_messages` 覆盖全部消息(用户A 60、用户B 40),`valid_messages`/`message_types` 按 `N_V`(text 70 + image 15 + other 5 = 90),`dates`/`active_days` 与 `time` 按 `N_H`(本例 90 条均有可定日期);`content` 与 `user_stats.text_messages` 的长度/词频按 `N_T`,媒体 `total_text` 及 `image_text_ratio=15/70=0.2143` 的分母是 `N_T`。示例没有 Bot 或未知发送者;system 7 条、recall 3 条只在 `meta.analysis.exclusions` 和总数记账中体现,不计入 `message_types`。本例是私聊且 `N_H=90` 未达 P5 的群聊排行门槛,因此 `top_users` 留空;该字段仍需存在。所有键与显示名均为匿名别名,原始 `sender_id`/`display_name` 不进入 `chat_stats.json`。
+> 示例按官方总体记账: `N_all=100`,`N_V=90`,`N_H=90`,`N_T=70`,`N_E=20`,`segments=12`。`basic.senders` 与 `user_stats.*.total_messages` 覆盖全部消息(用户A 60、用户B 40),`valid_messages`/`message_types` 按 `N_V`(text 70 + image 15 + other 5 = 90),`dates`/`active_days` 与 `time` 按 `N_H`(本例 90 条均有可定日期);`content` 与 `user_stats.text_messages` 的长度/词频按 `N_T`,媒体 `total_text` 及 `image_text_ratio=15/70=0.2143` 的分母是 `N_T`。示例没有 Bot 或未知发送者;system 7 条、recall 3 条只在 `meta.analysis.exclusions` 和总数记账中体现,不计入 `message_types`。本例是私聊且 `N_H=90` 未达 P5 的群聊排行门槛,因此 `top_users` 留空;该字段仍需存在。所有键与显示值均为一致的脱敏别名(匿名代号或用户选定的昵称);原始 `sender_id` 与未选作别名的 `display_name` 不进入 `chat_stats.json`。`focus_users` 可为空数组;未指定焦点时可省略,本示例按默认客观双向分析写为空。
 
 ### 6.1 控制台摘要输出
 
@@ -1422,7 +1420,7 @@ stats["meta"] = {
     "report_timezone": HEADER["report_timezone"],              # 统计使用目标时区
     "report_timezone_status": HEADER["report_timezone_status"],
     "completeness": HEADER["completeness"]["status"],
-    "focus_users": focus_users,                                # 焦点用户的匿名别名列表,不是原始 sender_id
+    "focus_users": focus_users,                                # 可选:焦点用户的脱敏别名列表;未指定时为 [] 或省略
     "parsed_at": datetime.now(timezone.utc).isoformat(),       # UTC 解析时间
 }
 ```

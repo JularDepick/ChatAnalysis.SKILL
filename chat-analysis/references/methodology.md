@@ -30,8 +30,8 @@
 ### 1.3 发送者识别
 
 - 发送者目录来自 header 的 `senders[]`: `id`、`display_name`、`aliases`、`identity_stability`。
-- 稳定 ID 优先于显示名。私聊识别“我”和“对方”并统一焦点用户的 `sender_id`;群聊用 `sender_id` 作为稳定键。
-- 同名不同 ID 是不同发送者;展示时用 `显示名(sender_id 后 4 位)` 消歧。改名不改 ID,旧名进入 `aliases`。
+- 稳定 ID 优先于显示名。默认客观分析私聊双方或群聊全体,不设焦点用户;仅当用户要求第一人称或指定焦点分析时,才识别并统一焦点用户的 `sender_id`。
+- 同名不同 ID 是不同发送者;输出中不得用账号/UID 或 `sender_id` 片段消歧,应以一致的脱敏别名区分同名发送者并注明同名不同人。改名不改 ID,旧名进入 `aliases`。
 - 只有显示名时使用 `identity_stability: "display_name_only"`,报告要说明无法确认同名是否同人。
 - Bot 状态须有导出元数据(`is_bot` 标志)、平台官方系统账号、预先声明的清单或明确自动回复证据;高消息量、固定句式或深夜发言本身不是 Bot 证据。状态分为 confirmed_bot、suspected_bot、human、unknown;已确认 Bot 排除出人类分析,疑似 Bot 保留在主分析并做剔除敏感性检查。
 
@@ -285,14 +285,14 @@
 | 模式 | 描述 | 适用场景 |
 |:---:|:---:|:---:|
 | `md` | 核心 Markdown 输出(始终生成) | 核心分析、进一步编辑 |
-| `html`(默认,推荐) | 核心 + 样式化 HTML 渲染(推荐) | 大多数场景——精美、可分享 |
+| `html` | 核心 + 样式化 HTML 渲染 | 大多数场景——精美、可分享 |
 | `all` | 核心 + 渲染 + 保留 md | md/ 受保护,不被后续重渲染覆盖或自动清理 |
 
-HTML 输出实现路线在 Phase 0.3 选择: `static`(手写静态,默认)或 `vitepress`。两条路线的目录、Node 依赖、构建与限制见 [html_output_routes.md](html_output_routes.md) 与 [output_structure.md](output_structure.md)。
+输出模式与 HTML 输出实现路线均在进入 Phase 1 前由用户在配置卡明确选择;`html` 与任一实现路线都只是可建议项,没有默认路线,不得代选或按默认继续。HTML 路线为 `static`(零依赖手写静态包)或 `vitepress`(VitePress 自定义主题构建),两者是同一份报告型静态网站的两种实现形式,共用设计、玩法与验收标准,差异只在生成方式与构建依赖。目录、Node 依赖、构建、相对路径硬门槛与回退见 [html_output_routes.md](html_output_routes.md) 与 [output_structure.md](output_structure.md);交付 HTML 内所有本地 `href` / `src` 与页面跳转必须相对,VitePress 1.x 的根绝对产物必须经后处理或取消哈希并验收,否则不得交付。
 
 ### 5.2 HTML 设计原则
 
-以下为手写静态路线的设计摘要;完整设计方向、token、组件与验收以 [frontend_spec.md](frontend_spec.md) 为准,VitePress 路线限制见 [html_output_routes.md](html_output_routes.md) 3.7 节。
+以下为两条路线共用的设计摘要;完整设计方向、token、组件与验收以 [frontend_spec.md](frontend_spec.md) 为准。`vitepress` 必须用自定义 Vue 主题/组件实现同一套设计系统,默认主题只是构建骨架,不存在较低的 VitePress 视觉标准;详见 [html_output_routes.md](html_output_routes.md) 3.7 节。
 
 - **主题与布局:** 五套主题(各含浅色/暗色)、四种布局;主题与布局在 Phase 0.3 选择,明暗由页面按钮切换
 - **设计方向:** “边注卷宗”——以可读长文、真实证据边注、细线排版和等宽数字呈现分析;装饰不压过数据与限制
@@ -300,7 +300,7 @@ HTML 输出实现路线在 Phase 0.3 选择: `static`(手写静态,默认)或 `v
 - **CSS 变量:** 颜色、圆角、动效与层级使用 token;浅色/暗色由 `data-theme` 切换
 - **存储:** `localStorage` 只在同源下尽力保持,`file://` 下可能按页面隔离
 - **响应式:** 375 / 768 / 1024 / 1440px 四档验收;Wide 的 TOC 在窄屏改用同源折叠目录
-- **无外部依赖:** 手写静态路线使用原生 CSS 与 JS,无框架、无在线字体
+- **无外部依赖:** 两条路线均不引入在线字体、CDN 或第三方运行时脚本;`static` 使用手写原生 CSS 与 JS,`vitepress` 的交互由自定义主题与组件实现
 - **导航与排行榜:** 子页面显示面包屑,首页可省略;群聊首页的排行榜可点击跳转画像(静态排名,不是筛选控件)
 
 ```
