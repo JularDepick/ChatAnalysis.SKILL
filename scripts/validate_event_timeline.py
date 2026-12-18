@@ -91,6 +91,11 @@ def check_views(data: dict, events: list[dict], report: Report) -> None:
     if not isinstance(time_axis, dict) or not isinstance(event_axis, dict):
         report.error("views.time_axis and views.event_axis must be objects")
         return
+    for key in ("basis", "events", "overlaps", "gaps"):
+        if key not in time_axis:
+            report.error(f"views.time_axis.{key} is required")
+    if time_axis.get("basis") != "evidence_span":
+        report.error("views.time_axis.basis must be evidence_span")
 
     expected_events = []
     overlaps = []
@@ -155,6 +160,8 @@ def check_views(data: dict, events: list[dict], report: Report) -> None:
                     report.error(
                         f"views.time_axis event {expected['event_id']} field {key} is {actual.get(key)!r}, expected {value!r}"
                     )
+            if not isinstance(actual.get("overlaps"), list):
+                report.error(f"views.time_axis event {expected['event_id']} overlaps must be a list")
     actual_overlaps = time_axis.get("overlaps")
     if not isinstance(actual_overlaps, list):
         report.error("views.time_axis.overlaps must be a list")
@@ -235,6 +242,9 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
             report.error("method.interval_gap_minutes must be a positive integer")
         if not isinstance(method.get("protocol"), str):
             report.error("method.protocol is required")
+        for key in ("codebook_version", "interval_gap_sensitivity_minutes", "sampling", "llm", "reviewer"):
+            if key not in method:
+                report.error(f"method.{key} is required")
     events = data.get("events")
     if not isinstance(events, list):
         report.error("events must be a list")
@@ -247,6 +257,12 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
     if not isinstance(coverage, dict):
         report.error("coverage must be an object")
         coverage = {}
+    else:
+        for key in ("review_scope", "sampling"):
+            if key not in coverage:
+                report.error(f"coverage.{key} is required")
+        if coverage.get("review_scope") not in {"full_scan", "sample"}:
+            report.error("coverage.review_scope must be full_scan or sample")
     omissions = data.get("omissions")
     if not isinstance(omissions, list):
         report.error("omissions must be a list")
@@ -495,6 +511,9 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
                     if not isinstance(item, dict) or item.get("message_id") != mid:
                         report.error(f"{label}/{fid}: messages must follow message_ids order")
                         continue
+                    for field in ("message_id", "timestamp_ms", "timestamp_utc", "timestamp_local", "sender_alias", "kind", "text"):
+                        if field not in item:
+                            report.error(f"{label}/{fid}: messages entry missing {field} for {mid}")
                     if not isinstance(item.get("sender_alias"), str) or not item["sender_alias"]:
                         report.error(f"{label}/{fid}: sender_alias is required for {mid}")
                     if item.get("kind") not in {"text", "image", "video", "audio", "file", "sticker", "location", "card", "system", "recall", "other", "unknown"}:

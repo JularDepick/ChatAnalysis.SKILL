@@ -226,7 +226,9 @@ def check_maxims(output: Path, report: Report, block: dict[str, object], forms: 
             report.error(f"{label}: certainty must be high, medium or low")
         text = quote.get("quote_text")
         mid = quote.get("message_id")
-        if isinstance(text, str) and isinstance(mid, str) and messages:
+        if not isinstance(text, str) or not text.strip():
+            report.error(f"{label}: quote_text must be a non-empty string")
+        if isinstance(text, str) and text.strip() and isinstance(mid, str) and messages:
             message = messages.get(mid)
             if message is None:
                 report.error(f"{label}: message_id not found in normalized input: {mid}")

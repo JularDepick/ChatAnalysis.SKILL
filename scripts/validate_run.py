@@ -286,10 +286,13 @@ def validate_vitepress_manifest(output: Path, report: Report, forms: list[str], 
     return valid_sites
 
 
-def validate_manifest(output: Path, report: Report) -> dict[str, object] | None:
+def validate_manifest(output: Path, report: Report, allow_legacy: bool = False) -> dict[str, object] | None:
     path = output / "output_manifest.json"
     if not path.is_file():
-        report.warn("missing .output/output_manifest.json; using legacy layout checks")
+        if allow_legacy:
+            report.warn("missing .output/output_manifest.json; using legacy layout checks")
+        else:
+            report.error("missing .output/output_manifest.json (new tasks require it; pass --allow-legacy only for legacy outputs)")
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -351,8 +354,10 @@ def validate_manifest(output: Path, report: Report) -> dict[str, object] | None:
         if data.get("vitepress") is not None:
             report.error("output_manifest.json: vitepress must be null for md mode")
     validation = data.get("validation")
-    if validation is None:
-        report.warn("output_manifest.json: no validation record is referenced")
+    if "validation" not in data:
+        report.error("output_manifest.json: validation is required (use null only before the record exists)")
+    elif validation is None:
+        report.warn("output_manifest.json: validation is null; record the final validation before delivery")
     elif not is_safe_relative(validation):
         report.error("output_manifest.json: validation must be a safe relative path or null")
     elif not (output / str(validation)).is_file():
@@ -596,10 +601,15 @@ def validate_optional_blocks(output: Path, report: Report, manifest: dict[str, o
                     report.error(f"output_manifest.json: {key}.pages[{form}] does not exist: {relative}")
         elif isinstance(mode, str) and mode in {"html", "all"}:
             report.warn(f"output_manifest.json: {key}.pages is missing; page checks skipped")
+        if key == "event_timeline" and isinstance(mode, str) and mode in {"html", "all"}:
+            for form in forms:
+                copy_rel = f"html/{form}/more/event-timeline/events.json"
+                if not (output / copy_rel).is_file():
+                    report.error(f"output_manifest.json: event_timeline missing self-contained data copy: {copy_rel}")
     report.info["optional_blocks"] = [key for key in ("event_timeline", "person_cards", "chat_poster", "maxims") if isinstance(manifest.get(key), dict)]
 
 
-def validate_output(output: Path, stage: str) -> Report:
+def validate_output(output: Path, stage: str, allow_legacy: bool = False) -> Report:
     report = Report()
     if not output.is_dir():
         report.error(f"output directory not found: {output}")
@@ -609,7 +619,7 @@ def validate_output(output: Path, stage: str) -> Report:
     if stage in {"reports", "all"}:
         validate_markdown(output, report)
     if stage == "all":
-        manifest = validate_manifest(output, report)
+        manifest = validate_manifest(output, report, allow_legacy)
         validate_optional_blocks(output, report, manifest)
         validate_html(output, report, manifest)
         if manifest and manifest.get("html_route") == "vitepress":
@@ -633,8 +643,9 @@ def main() -> int:
     parser.add_argument("--stage", choices=("stats", "reports", "all"), default="all")
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
     parser.add_argument("--report", type=Path, help="write the result JSON to this path")
+    parser.add_argument("--allow-legacy", action="store_true", help="allow outputs without output_manifest.json (legacy layout only)")
     args = parser.parse_args()
-    report = validate_output(args.output.resolve(), args.stage)
+    report = validate_output(args.output.resolve(), args.stage, args.allow_legacy)
     payload = {"ok": not report.errors, "stage": args.stage, "errors": report.errors, "warnings": report.warnings, "info": report.info}
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)

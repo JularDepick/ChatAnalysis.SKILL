@@ -26,4 +26,8 @@ python -B scripts/validate_text_plays.py --output .output --normalized .output/n
 
 `validate_skill.py` 默认检查仓库根下的 `chat-analysis/`,可用 `--skill-dir` 指定其他路径。`validate_run.py`、`validate_event_timeline.py` 与 `validate_text_plays.py` 也可用于检查合成夹具或样例;它们不替代语义复核与浏览器验证。
 
-`validate_run.py` 会检查 output_manifest 的 `event_timeline`、`person_cards`、`chat_poster`、`maxims` 可选块的路径和文件存在性;`validate_text_plays.py` 进一步检查纯文本玩法的规范声明、名言 `quote_text` 逐字子串与原话回链、HTML 副本一致性等。纯文本玩法校验只在对应块 `enabled: true` 时检查;未启用时跳过。
+`validate_run.py` 默认要求新任务存在 `output_manifest.json`,缺失会报错;只有检查旧布局时才显式加 `--allow-legacy`(给出告警并按旧路径继续)。`--stage all` 还会核对事件时间线启用时每个选中形式目录的 `more/event-timeline/events.json` 自包含副本。`validate_event_timeline.py` 会检查 method、coverage、views 与片段消息的必填字段。
+
+`validate_run.py` 会检查 output_manifest 的 `event_timeline`、`person_cards`、`chat_poster`、`maxims` 可选块的路径和文件存在性;`validate_text_plays.py` 进一步检查纯文本玩法的规范声明、名言 `quote_text` 非空且逐字子串、原话回链、HTML 副本一致性等。纯文本玩法校验只在对应块 `enabled: true` 时检查;未启用时跳过。
+
+使用 `--report .output/validation.json` 时,校验先执行、结果后写入。如果 manifest 的 `validation` 已指向尚不存在的文件,首次会报缺失;可先把 `validation` 写为 `null`,运行一次生成 `validation.json`,回填 `validation: "validation.json"` 后再跑一次确认。
