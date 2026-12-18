@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from datetime import date
@@ -19,6 +20,11 @@ REQUIRED_TOP = ("meta", "basic", "time", "content", "interaction", "media", "key
 ALLOWED_MODES = {"md", "html", "all"}
 ALLOWED_ROUTES = {"static", "vitepress"}
 ALLOWED_FORMS = (".full", ".pure", ".parts", ".whole", ".sensitive")
+STATIC_LAYOUTS = {"Standard", "Wide", "Magazine", "Compact"}
+STATIC_THEMES = {"Apple", "Nord", "Dracula", "Gruvbox", "Solarized"}
+VP_DEFAULT_LAYOUT = "vitepress-default-docs"
+VP_DEFAULT_THEME = "vitepress-default"
+DANGEROUS_URL_SCHEMES = {"javascript", "data", "vbscript", "file", "blob"}
 
 
 class Report:
@@ -171,20 +177,172 @@ def validate_stats(stats_path: Path, report: Report) -> None:
     if isinstance(senders, dict) and user_stats and set(senders) != set(user_stats):
         report.warn("basic.senders and user_stats have different user keys")
     top_users = stats.get("top_users")
-    if isinstance(top_users, list) and isinstance(user_stats, dict):
-        unknown = [item for item in top_users if item not in user_stats]
-        if unknown:
-            report.error(f"top_users contains unknown user keys: {unknown}")
+    if "top_users" in stats and not isinstance(top_users, list):
+        report.error("top_users must be an array")
+    elif isinstance(top_users, list):
+        seen_top_users: set[str] = set()
+        for index, item in enumerate(top_users):
+            if isinstance(item, str):
+                report.warn(f"top_users[{index}] uses the legacy string form; prefer an object with alias, messages and share_pct")
+                alias: object = item
+            elif isinstance(item, dict):
+                alias = item.get("alias")
+                if not isinstance(alias, str) or not alias.strip():
+                    report.error(f"top_users[{index}].alias must be a non-empty string")
+                    alias = None
+                messages = item.get("messages")
+                if "messages" not in item:
+                    report.error(f"top_users[{index}].messages is required")
+                elif not isinstance(messages, int) or isinstance(messages, bool) or messages < 0:
+                    report.error(f"top_users[{index}].messages must be a non-negative integer")
+                share = item.get("share_pct")
+                if "share_pct" not in item:
+                    report.error(f"top_users[{index}].share_pct is required")
+                elif not is_number(share) or not math.isfinite(float(share)) or not 0 <= float(share) <= 100:
+                    report.error(f"top_users[{index}].share_pct must be a finite number from 0 to 100")
+            else:
+                report.error(f"top_users[{index}] must be an object with alias, messages and share_pct")
+                continue
+            if isinstance(alias, str) and alias.strip():
+                if isinstance(user_stats, dict) and alias not in user_stats:
+                    report.error(f"top_users[{index}].alias references an unknown user_stats key: {alias!r}")
+                if alias in seen_top_users:
+                    report.error(f"top_users[{index}].alias is duplicated: {alias!r}")
+                seen_top_users.add(alias)
     report.info["stats"] = {"total_messages": total, "valid_messages": valid, "users": len(user_stats)}
+
+
+class HtmlNode:
+    __slots__ = ("tag", "attrs", "parent", "children", "text_parts", "in_head", "in_body")
+
+    def __init__(self, tag: str, attrs: dict[str, str | None], parent: "HtmlNode | None", in_head: bool, in_body: bool) -> None:
+        self.tag = tag
+        self.attrs = attrs
+        self.parent = parent
+        self.children: list[HtmlNode] = []
+        self.text_parts: list[str] = []
+        self.in_head = in_head
+        self.in_body = in_body
+
+
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 
 
 class HtmlCollector(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.tags: list[tuple[str, dict[str, str | None]]] = []
+        self.nodes: list[HtmlNode] = []
+        self.comments: list[str] = []
+        self.doctype: str | None = None
+        self._stack: list[HtmlNode] = []
+        self._in_head = False
+        self._in_body = False
+
+    def _add_node(self, tag: str, attrs: list[tuple[str, str | None]]) -> HtmlNode:
+        attr_dict = dict(attrs)
+        parent = self._stack[-1] if self._stack else None
+        node = HtmlNode(tag, attr_dict, parent, self._in_head, self._in_body)
+        if parent is not None:
+            parent.children.append(node)
+        self.nodes.append(node)
+        self.tags.append((tag, attr_dict))
+        return node
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.tags.append((tag, dict(attrs)))
+        node = self._add_node(tag, attrs)
+        if tag == "head":
+            self._in_head = True
+        elif tag == "body":
+            self._in_body = True
+        if tag not in VOID_TAGS:
+            self._stack.append(node)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._add_node(tag, attrs)
+
+    def handle_endtag(self, tag: str) -> None:
+        for index in range(len(self._stack) - 1, -1, -1):
+            if self._stack[index].tag == tag:
+                del self._stack[index:]
+                break
+        if tag == "head":
+            self._in_head = False
+        elif tag == "body":
+            self._in_body = False
+
+    def handle_data(self, data: str) -> None:
+        if self._stack:
+            self._stack[-1].text_parts.append(data)
+
+    def handle_comment(self, data: str) -> None:
+        self.comments.append(data)
+
+    def handle_decl(self, decl: str) -> None:
+        if decl.lower().startswith("doctype"):
+            self.doctype = decl
+
+
+def node_text(node: HtmlNode, skip_tags: tuple[str, ...] = ("script", "style")) -> str:
+    if node.tag in skip_tags:
+        return ""
+    parts = list(node.text_parts)
+    for child in node.children:
+        parts.append(node_text(child, skip_tags))
+    return "".join(parts)
+
+
+def has_class(node: HtmlNode, class_name: str) -> bool:
+    value = node.attrs.get("class")
+    return isinstance(value, str) and class_name in value.split()
+
+
+def has_ancestor(node: HtmlNode, tag: str | None = None, class_name: str | None = None) -> bool:
+    current = node.parent
+    while current is not None:
+        if tag is not None and current.tag != tag:
+            current = current.parent
+            continue
+        if class_name is not None and not has_class(current, class_name):
+            current = current.parent
+            continue
+        return True
+    return False
+
+
+def descendants(node: HtmlNode) -> list[HtmlNode]:
+    result: list[HtmlNode] = []
+    for child in node.children:
+        result.append(child)
+        result.extend(descendants(child))
+    return result
+
+
+def content_roots(collector: HtmlCollector) -> list[HtmlNode]:
+    roots = [node for node in collector.nodes if has_class(node, "vp-doc")]
+    if not roots:
+        roots = [node for node in collector.nodes if node.tag == "main"]
+    if roots:
+        return roots
+    return [node for node in collector.nodes if node.parent is None]
+
+
+def content_nodes(collector: HtmlCollector) -> list[HtmlNode]:
+    roots = content_roots(collector)
+    if roots and any(root.in_body or has_class(root, "vp-doc") for root in roots):
+        result: list[HtmlNode] = []
+        for root in roots:
+            result.append(root)
+            result.extend(descendants(root))
+        return result
+    return [node for node in collector.nodes if node.in_body]
+
+
+def content_text(collector: HtmlCollector) -> str:
+    roots = content_roots(collector)
+    if roots:
+        return "\n".join(node_text(root) for root in roots)
+    return "\n".join(node_text(node) for node in collector.nodes if node.parent is None)
 
 
 def validate_markdown(output: Path, report: Report) -> None:
@@ -216,6 +374,251 @@ def is_safe_relative(value: object) -> bool:
     return ".." not in Path(text).parts
 
 
+def css_has_reduced_motion(css: str) -> bool:
+    pattern = re.compile(r"@media[^{]*prefers-reduced-motion\s*:\s*reduce[^{]*\{", re.IGNORECASE)
+    for match in pattern.finditer(css):
+        index = match.end() - 1
+        depth = 0
+        end = index
+        while end < len(css):
+            if css[end] == "{":
+                depth += 1
+            elif css[end] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            end += 1
+        block = css[index:end + 1]
+        if re.search(r"(?:animation|transition)(?:-duration)?\s*:", block, re.IGNORECASE):
+            return True
+    return False
+
+
+def css_has_focus_visible_outline(css: str) -> bool:
+    for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", css, re.DOTALL):
+        selector, body = match.groups()
+        if ":focus-visible" not in selector:
+            continue
+        for declaration in body.split(";"):
+            outline = re.match(r"\s*outline(?:-color|-style|-width)?\s*:\s*(.*)", declaration, re.IGNORECASE | re.DOTALL)
+            if outline and not re.match(r"(?:none|0(?:\s|!|$)|transparent)", outline.group(1).strip(), re.IGNORECASE):
+                return True
+    return False
+
+
+def css_has_danger_title_pseudo_content(css: str) -> bool:
+    for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", css, re.DOTALL):
+        selector, body = match.groups()
+        if re.search(r"\.danger-title(?:::?before|:::?after)", selector, re.IGNORECASE) and re.search(r"content\s*:", body, re.IGNORECASE):
+            return True
+    return False
+
+
+def is_focusable(node: HtmlNode) -> bool:
+    attrs = node.attrs
+    if "disabled" in attrs:
+        return False
+    if node.tag in {"button", "select", "textarea", "summary"}:
+        return True
+    if node.tag == "input":
+        return str(attrs.get("type") or "").lower() != "hidden"
+    if node.tag in {"a", "area"} and attrs.get("href") is not None:
+        return True
+    if node.tag in {"iframe", "object", "embed"}:
+        return True
+    if node.tag in {"audio", "video"} and "controls" in attrs:
+        return True
+    tabindex = attrs.get("tabindex")
+    if tabindex is not None:
+        try:
+            return int(str(tabindex)) >= 0
+        except ValueError:
+            return False
+    return False
+
+
+def is_sensitive_details(node: HtmlNode) -> bool:
+    if node.tag != "details":
+        return False
+    for child in descendants(node):
+        if child.tag == "summary" and "敏感" in node_text(child):
+            return True
+        if has_class(child, "danger-block"):
+            return True
+    return False
+
+
+def count_sensitive_details(collector: HtmlCollector) -> int:
+    return sum(1 for node in content_nodes(collector) if is_sensitive_details(node))
+
+
+def count_ordinary_blockquotes(collector: HtmlCollector) -> int:
+    return sum(1 for node in content_nodes(collector) if node.tag == "blockquote" and not has_ancestor(node, tag="details"))
+
+
+def _ui_issue(report: Report, strict: bool, message: str) -> None:
+    if strict:
+        report.error(message)
+    else:
+        report.warn(message)
+
+
+def validate_page_ui(page: Path, rel_page: str, form_root: Path, collector: HtmlCollector, route: str, strict_static: bool, report: Report) -> None:
+    label = str(rel_page).replace(chr(92), "/")
+    if not collector.doctype:
+        _ui_issue(report, strict_static, f"{label}: missing <!doctype html>")
+    viewport = [node for node in collector.nodes if node.tag == "meta" and str(node.attrs.get("name") or "").lower() == "viewport"]
+    if not viewport:
+        _ui_issue(report, strict_static, f"{label}: missing viewport meta")
+    elif "width=device-width" not in str(viewport[0].attrs.get("content") or "").lower():
+        _ui_issue(report, strict_static, f"{label}: viewport meta must include width=device-width")
+    if route == "static":
+        skip_links = [node for node in collector.nodes if node.tag == "a" and has_class(node, "skip-link")]
+        if not skip_links:
+            _ui_issue(report, strict_static, f"{label}: missing <a class=\"skip-link\">")
+        else:
+            skip = skip_links[0]
+            if skip.attrs.get("href") != "#main-content":
+                _ui_issue(report, strict_static, f"{label}: skip-link must target #main-content")
+            if not skip.in_body:
+                _ui_issue(report, strict_static, f"{label}: skip-link must be inside body")
+            first_focusable = next((node for node in collector.nodes if node.in_body and is_focusable(node)), None)
+            if first_focusable is not skip:
+                _ui_issue(report, strict_static, f"{label}: skip-link must be the first focusable element in body")
+        mains = [node for node in collector.nodes if node.tag == "main"]
+        main_targets = [node for node in mains if node.attrs.get("id") == "main-content"]
+        if not main_targets:
+            _ui_issue(report, strict_static, f"{label}: missing <main id=\"main-content\">")
+        elif main_targets[0].attrs.get("tabindex") != "-1":
+            _ui_issue(report, strict_static, f"{label}: <main id=\"main-content\"> must have tabindex=\"-1\"")
+        if len(main_targets) > 1:
+            _ui_issue(report, strict_static, f"{label}: multiple <main id=\"main-content\"> elements")
+        style_links = []
+        theme_scripts = []
+        for node in collector.nodes:
+            if node.tag == "link" and "stylesheet" in str(node.attrs.get("rel") or "").lower().split() and node.attrs.get("href"):
+                href = str(node.attrs.get("href"))
+                parsed_href = urlparse(href)
+                if not parsed_href.scheme and not parsed_href.path.startswith("/"):
+                    target = (page.parent / unquote(parsed_href.path)).resolve()
+                    if target == (form_root / ".assets" / "style.css").resolve():
+                        style_links.append(node)
+            if node.tag == "script" and node.attrs.get("src"):
+                src = str(node.attrs.get("src"))
+                parsed_src = urlparse(src)
+                if Path(unquote(parsed_src.path)).name == "theme.js":
+                    theme_scripts.append(node)
+                    if parsed_src.scheme or parsed_src.path.startswith("/") or parsed_src.path.startswith(chr(92)) or re.match(r"^[A-Za-z]:", parsed_src.path):
+                        _ui_issue(report, strict_static, f"{label}: theme.js must use a relative path")
+                    else:
+                        target = (page.parent / unquote(parsed_src.path)).resolve()
+                        if target != (form_root / ".assets" / "theme.js").resolve():
+                            _ui_issue(report, strict_static, f"{label}: theme.js must resolve to this form's .assets/theme.js")
+                    if not node.in_head:
+                        _ui_issue(report, strict_static, f"{label}: theme.js must be loaded in head")
+                    if "defer" in node.attrs or "async" in node.attrs:
+                        _ui_issue(report, strict_static, f"{label}: theme.js must be synchronous, without defer or async")
+        if not style_links:
+            _ui_issue(report, strict_static, f"{label}: missing stylesheet link to this form's .assets/style.css")
+        elif not any(node.in_head for node in style_links):
+            _ui_issue(report, strict_static, f"{label}: .assets/style.css should be linked in head")
+        if len(theme_scripts) != 1:
+            _ui_issue(report, strict_static, f"{label}: expected exactly one theme.js script, found {len(theme_scripts)}")
+    else:
+        for node in collector.nodes:
+            for attr_name in node.attrs:
+                if attr_name.lower() == "data-theme":
+                    report.error(f"{label}: VitePress must not inject a data-theme attribute")
+            if node.tag == "script":
+                src = str(node.attrs.get("src") or "")
+                if src and Path(unquote(urlparse(src).path)).name == "theme.js":
+                    report.error(f"{label}: VitePress must not load the static theme.js script")
+                if not src and "data-theme" in "".join(node.text_parts):
+                    report.error(f"{label}: VitePress must not inject data-theme initialization")
+        skip_links = [node for node in collector.nodes if node.tag == "a" and (has_class(node, "skip-link") or has_class(node, "VPSkipLink"))]
+        if not skip_links:
+            report.warn(f"{label}: VitePress page has no skip link")
+        else:
+            href = str(skip_links[0].attrs.get("href") or "")
+            if href.startswith("#") and href[1:]:
+                target = next((node for node in collector.nodes if node.attrs.get("id") == href[1:]), None)
+                if target is None:
+                    report.warn(f"{label}: VitePress skip link target {href} is missing")
+                elif not is_focusable(target) and target.attrs.get("tabindex") != "-1":
+                    report.warn(f"{label}: VitePress skip link target {href} is not focusable; keyboard users may not reach main content")
+        if not any(node.tag == "main" for node in collector.nodes):
+            report.warn(f"{label}: VitePress page has no <main> landmark")
+    for table in [node for node in content_nodes(collector) if node.tag == "table"]:
+        table_issue = report.error if strict_static else report.warn
+        captions = [node for node in descendants(table) if node.tag == "caption" and node_text(node).strip()]
+        if not captions:
+            table_issue(f"{label}: table is missing a non-empty <caption>")
+        for header in [node for node in descendants(table) if node.tag == "th"]:
+            if str(header.attrs.get("scope") or "").lower() not in {"col", "row", "colgroup", "rowgroup"}:
+                table_issue(f"{label}: <th> is missing a valid scope")
+        wrappers = []
+        current = table.parent
+        while current is not None:
+            if has_class(current, "table-scroll"):
+                wrappers.append(current)
+            current = current.parent
+        if not wrappers:
+            table_issue(f"{label}: table is not wrapped in .table-scroll")
+        else:
+            wrapper = wrappers[0]
+            if wrapper.attrs.get("tabindex") != "0":
+                table_issue(f"{label}: .table-scroll must have tabindex=\"0\"")
+            if not (str(wrapper.attrs.get("aria-label") or "").strip() or str(wrapper.attrs.get("aria-labelledby") or "").strip()):
+                table_issue(f"{label}: .table-scroll needs aria-label or aria-labelledby")
+    for node in content_nodes(collector):
+        if has_class(node, "danger-block"):
+            visible = any((has_class(child, "danger-title") or child.tag == "summary") and node_text(child).strip() for child in descendants(node))
+            if not visible:
+                current = node.parent
+                while current is not None and not visible:
+                    if current.tag == "details":
+                        visible = any(child.tag == "summary" and node_text(child).strip() for child in current.children)
+                    current = current.parent
+            if not visible:
+                report.error(f"{label}: .danger-block lacks visible .danger-title or summary text")
+        if has_class(node, "danger-title") and not node_text(node).strip():
+            report.error(f"{label}: .danger-title must contain visible text")
+
+
+def validate_form_assets(report: Report, form: str, form_root: Path, pages: list[tuple[Path, str, HtmlCollector]], route: str, strict_static: bool) -> None:
+    css_parts: list[str] = []
+    for path in sorted(form_root.rglob("*.css")):
+        if path.is_file():
+            try:
+                css_parts.append(path.read_text(encoding="utf-8", errors="replace"))
+            except OSError as exc:
+                report.warn(f"{form}: cannot read stylesheet {path.name}: {exc}")
+    for _, _, collector in pages:
+        for node in collector.nodes:
+            if node.tag == "style":
+                css_parts.append("".join(node.text_parts))
+    css = "\n".join(css_parts)
+    if not css_has_reduced_motion(css):
+        _ui_issue(report, strict_static, f"{form}: CSS has no @media (prefers-reduced-motion: reduce) rule disabling animation or transition")
+    if not css_has_focus_visible_outline(css):
+        _ui_issue(report, strict_static, f"{form}: CSS has no visible :focus-visible outline")
+    if css_has_danger_title_pseudo_content(css):
+        report.error(f"{form}: .danger-title text must be a real text node, not generated by CSS ::before/::after content")
+    if route == "static":
+        theme_path = form_root / ".assets" / "theme.js"
+        if theme_path.is_file():
+            try:
+                theme_text = theme_path.read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                report.warn(f"{form}: cannot read theme.js: {exc}")
+                theme_text = ""
+            if theme_text:
+                required = ("data-theme", "prefers-color-scheme", "localStorage", "beforeprint", "afterprint")
+                missing = [token for token in required if token not in theme_text]
+                if missing:
+                    _ui_issue(report, strict_static, f"{form}: theme.js is missing required behavior hooks: {', '.join(missing)}")
+
+
 def validate_vitepress_manifest(output: Path, report: Report, forms: list[str], vp: object) -> list[dict[str, object]]:
     if not isinstance(vp, dict):
         report.error("output_manifest.json: vitepress must be an object for the vitepress route")
@@ -224,16 +627,24 @@ def validate_vitepress_manifest(output: Path, report: Report, forms: list[str], 
     if not isinstance(version, str) or not version.strip():
         report.error("output_manifest.json: vitepress.version is required")
     base = vp.get("base")
-    if not isinstance(base, str) or not base:
-        report.error("output_manifest.json: vitepress.base must be a string")
-        base = "/"
-    elif base != "./" and not (base.startswith("/") and base.endswith("/")):
-        report.error("output_manifest.json: vitepress.base must start and end with / or be ./")
+    base_is_relative = base == "./"
+    if not base_is_relative:
+        if isinstance(base, str) and base.startswith("/"):
+            detail = f"vitepress.base {base!r} is root-absolute, root-absolute output fails the relative-path gate"
+        else:
+            detail = f"vitepress.base must be './' (got {base!r})"
+        report.error(
+            f"output_manifest.json: {detail}; "
+            "root-absolute output fails the relative-path gate; "
+            "use base './' or disable build-time hash/post-processing"
+        )
     relocatable = vp.get("relocatable")
     if not isinstance(relocatable, bool):
         report.error("output_manifest.json: vitepress.relocatable must be a boolean")
-    elif relocatable != (base == "./"):
+    elif base_is_relative and not relocatable:
         report.error("output_manifest.json: vitepress.relocatable must be true exactly when base is ./")
+    elif not base_is_relative and relocatable:
+        report.warn("output_manifest.json: vitepress.relocatable should be false when base is not './'")
     if vp.get("clean_urls") is True:
         report.warn("output_manifest.json: VitePress clean_urls is true; server rewrite support is required and link checks may be incomplete")
     if not isinstance(vp.get("install_authorized"), bool):
@@ -284,6 +695,302 @@ def validate_vitepress_manifest(output: Path, report: Report, forms: list[str], 
         if form not in seen:
             report.error(f"output_manifest.json: selected form {form} has no VitePress site mapping")
     return valid_sites
+
+
+def markdown_sensitive_marker_count(output: Path) -> int:
+    md_dir = output / "md"
+    if not md_dir.is_dir():
+        return 0
+    total = 0
+    for md in md_dir.rglob("*.md"):
+        try:
+            text = md.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        total += len(re.findall(r"<!--\s*sensitive-start\b", text))
+    return total
+
+
+def has_substantive_content(collector: HtmlCollector) -> bool:
+    for node in content_nodes(collector):
+        if node.tag in {"p", "blockquote", "pre", "td", "th", "li", "figcaption", "caption"} and node_text(node).strip():
+            return True
+        if node.tag in {"svg", "canvas"}:
+            return True
+    return False
+
+
+def json_list_length(path: Path, key: str) -> int | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if isinstance(data, dict) and isinstance(data.get(key), list):
+        return len(data[key])
+    return None
+
+
+def validate_content_invariants(output: Path, report: Report, manifest: dict[str, object] | None, pages_by_form: dict[str, list[tuple[Path, str, HtmlCollector]]], route: str) -> None:
+    markers = markdown_sensitive_marker_count(output)
+    full_pages = pages_by_form.get(".full", [])
+    pure_pages = pages_by_form.get(".pure", [])
+    issue = report.error if manifest is not None else report.warn
+    for _, rel, collector in full_pages:
+        if any(re.search(r"sensitive-(?:start|end)\b", comment, re.IGNORECASE) for comment in collector.comments):
+            issue(f"html/.full/{rel}: controlled sensitive marker remains an HTML comment; convert each marker to an independent <details>")
+    for _, rel, collector in pure_pages:
+        if any(re.search(r"sensitive-(?:start|end)\b", comment, re.IGNORECASE) for comment in collector.comments):
+            issue(f"html/.pure/{rel}: sensitive marker comment remains after filtering")
+    if markers > 0:
+        if full_pages:
+            sensitive_details = sum(count_sensitive_details(collector) for _, _, collector in full_pages)
+            if sensitive_details < markers:
+                issue(f"html/.full: found {sensitive_details} sensitive <details> block(s) for {markers} Markdown marker(s); every marker needs its own visible <details> block")
+        else:
+            report.warn("Markdown has sensitive markers but html/.full is absent; HTML conversion was not checked")
+        if pure_pages:
+            leaked = sum(count_sensitive_details(collector) for _, _, collector in pure_pages)
+            if leaked:
+                issue(f"html/.pure: found {leaked} sensitive <details> block(s); .pure must remove every sensitive block")
+    full_by_rel = {rel: collector for _, rel, collector in full_pages if rel != "404.html"}
+    for _, rel, pure_collector in pure_pages:
+        if rel == "404.html" or rel not in full_by_rel:
+            continue
+        full_quotes = count_ordinary_blockquotes(full_by_rel[rel])
+        pure_quotes = count_ordinary_blockquotes(pure_collector)
+        if full_quotes > 0 and pure_quotes == 0:
+            issue(f"html/.pure/{rel}: all {full_quotes} ordinary blockquote(s) from the same .full page were removed; evidence quotes or scope statements may have been lost")
+        elif pure_quotes < full_quotes:
+            report.warn(f"html/.pure/{rel}: {pure_quotes} ordinary blockquote(s) versus {full_quotes} in .full; verify that no evidence quote or scope statement was removed")
+
+
+def validate_optional_html(output: Path, report: Report, manifest: dict[str, object] | None, pages_by_form: dict[str, list[tuple[Path, str, HtmlCollector]]], route: str) -> None:
+    if not manifest:
+        return
+    raw_forms = manifest.get("forms")
+    forms = [form for form in raw_forms if isinstance(form, str)] if isinstance(raw_forms, list) else []
+    defaults = {"event_timeline": "event-timeline", "person_cards": "person-cards", "chat_poster": "chat-poster", "maxims": "maxims"}
+    for key, slug in defaults.items():
+        block = manifest.get(key)
+        if not isinstance(block, dict) or block.get("enabled") is not True:
+            continue
+        pages_map = block.get("pages") if isinstance(block.get("pages"), dict) else {}
+        for form in forms:
+            entries = pages_by_form.get(form, [])
+            if not entries:
+                continue
+            chosen: tuple[Path, str, HtmlCollector] | None = None
+            mapped = pages_map.get(form)
+            if is_safe_relative(mapped):
+                target = (output / str(mapped)).resolve()
+                chosen = next((entry for entry in entries if entry[0].resolve() == target), None)
+            if chosen is None:
+                default_rel = f"more/{slug}/index.html"
+                chosen = next((entry for entry in entries if entry[1] == default_rel), None)
+            if chosen is None:
+                continue
+            _, rel, collector = chosen
+            label = f"html/{form}/{rel}"
+            nodes = content_nodes(collector)
+            text = content_text(collector)
+            if not has_substantive_content(collector):
+                report.error(f"{label}: {key} is enabled but the page has no substantive content beyond headings")
+            if key == "event_timeline":
+                event_count = json_list_length(output / "html" / form / "more" / "event-timeline" / "events.json", "events")
+                require_structure = event_count is None or event_count > 0
+                if route == "static" and require_structure:
+                    missing: list[str] = []
+                    if not any(node.tag == "article" for node in nodes):
+                        missing.append("per-event <article>")
+                    if not any(node.tag == "time" and node.attrs.get("datetime") for node in nodes):
+                        missing.append("<time datetime>")
+                    if not any(node.tag == "ol" and has_class(node, "event-intervals") for node in nodes):
+                        missing.append("<ol class=\"event-intervals\">")
+                    if not any(node.tag in {"details", "pre"} for node in nodes):
+                        missing.append("<details> or <pre> fragment")
+                    if missing:
+                        report.error(f"{label}: event_timeline enabled but event structure is incomplete; missing {', '.join(missing)}")
+                elif route == "vitepress" and require_structure:
+                    structured = any(node.tag in {"table", "ol", "ul", "article", "time", "details", "pre", "blockquote"} and node_text(node).strip() for node in nodes)
+                    if not structured:
+                        report.error(f"{label}: event_timeline enabled but page has no table, list, time, article or fragment structure")
+            elif key == "maxims":
+                quote_count = json_list_length(output / "html" / form / "more" / "maxims" / "maxims.json", "quotes")
+                require_quotes = quote_count is None or quote_count > 0
+                if require_quotes:
+                    missing = []
+                    if not any(node.tag in {"blockquote", "pre"} and node_text(node).strip() for node in nodes):
+                        missing.append("original quote in <blockquote> or <pre>")
+                    if "AI 生成" not in text:
+                        missing.append("visible AI 生成 label")
+                    if "语境" not in text:
+                        missing.append("语境 field")
+                    if "确定性" not in text:
+                        missing.append("确定性 field")
+                    if route == "static" and not any(node.tag == "article" for node in nodes):
+                        missing.append("per-quote <article>")
+                    if missing:
+                        report.error(f"{label}: maxims enabled but key content is missing: {', '.join(missing)}")
+            elif key == "person_cards":
+                if route == "static" and ("参与概况" in text or "边界与缺口" in text):
+                    missing = []
+                    if not any(node.tag == "article" and has_class(node, "person-card") for node in nodes):
+                        missing.append("<article class=\"person-card\">")
+                    if "本名片仅基于本次提供的聊天记录文本数据生成" not in text:
+                        missing.append("required visible scope statement")
+                    if missing:
+                        report.error(f"{label}: person_cards enabled but key content is missing: {', '.join(missing)}")
+            elif key == "chat_poster":
+                structured = any(node.tag in {"table", "ul", "ol", "svg", "figure", "canvas"} and (node.tag in {"svg", "figure", "canvas"} or node_text(node).strip()) for node in nodes)
+                if not structured:
+                    for node in nodes:
+                        classes = str(node.attrs.get("class") or "").lower().split()
+                        if any("stat" in token or "bar" in token or "heat" in token or "poster" in token or "metric" in token for token in classes):
+                            structured = True
+                            break
+                if not structured:
+                    report.error(f"{label}: chat_poster enabled but page has no table, list, SVG, figure, stat card or CSS chart structure")
+
+
+def _theme_source_texts(output: Path, sites: list[object]) -> list[tuple[Path, str]]:
+    results: list[tuple[Path, str]] = []
+    for site in sites:
+        if not isinstance(site, dict):
+            continue
+        source = site.get("source")
+        if not is_safe_relative(source):
+            continue
+        theme_dir = output / str(source) / ".vitepress" / "theme"
+        if not theme_dir.is_dir():
+            continue
+        for path in sorted(theme_dir.rglob("*")):
+            if not path.is_file() or path.suffix.lower() not in {".ts", ".js", ".mts", ".cts", ".tsx", ".jsx", ".vue", ".css", ".scss", ".sass"}:
+                continue
+            try:
+                results.append((path, path.read_text(encoding="utf-8", errors="replace")))
+            except OSError:
+                continue
+    return results
+
+
+def vitepress_custom_theme_evidence(output: Path, sites: list[object]) -> bool:
+    for path, text in _theme_source_texts(output, sites):
+        suffix = path.suffix.lower()
+        name = path.name.lower()
+        if suffix == ".vue":
+            return True
+        if suffix in {".ts", ".js", ".mts", ".cts", ".tsx", ".jsx"}:
+            if name.startswith("index."):
+                if re.search(r"\bLayout\s*[:=]", text) or re.search(r"from\s+['\"]\./", text) or "defineComponent" in text or "createApp" in text:
+                    return True
+            elif re.search(r"defineComponent|<template|\bh\(|\bLayout\b|data-layout|magazine-grid|wide-layout|person-card|stat-band|event-detail|margin-note", text, re.IGNORECASE):
+                return True
+        if suffix in {".css", ".scss", ".sass"}:
+            if re.search(r"data-layout|magazine-grid|wide-layout|\.stat-band|\.margin-note|\.event-detail|\.person-card|\.danger-title|\.table-scroll", text, re.IGNORECASE):
+                return True
+            if name != "custom.css" and len(text.strip()) > 200:
+                return True
+    return False
+
+
+def vitepress_layout_evidence(output: Path, sites: list[object], layout: str) -> bool:
+    if layout == VP_DEFAULT_LAYOUT:
+        return True
+    combined = "\n".join(text for _, text in _theme_source_texts(output, sites)).lower()
+    tokens = {
+        "magazine": ("magazine-grid", "magazine-card", "data-layout=\"magazine\"", "data-layout='magazine'", "magazine-layout"),
+        "wide": ("wide-layout", "data-layout=\"wide\"", "data-layout='wide'", "toc-sidebar"),
+        "compact": ("data-layout=\"compact\"", "data-layout='compact'", "compact-layout", ".compact"),
+        "standard": ("data-layout=\"standard\"", "data-layout='standard'", "standard-layout"),
+    }
+    expected = tokens.get(layout.lower(), (layout.lower(),))
+    return any(token.lower() in combined for token in expected)
+
+
+def validate_design_manifest(output: Path, report: Report, manifest: dict[str, object]) -> None:
+    route = manifest.get("html_route")
+    design = manifest.get("design")
+    if design is None:
+        if route == "vitepress":
+            if manifest.get("layout") is not None or manifest.get("theme") is not None:
+                report.warn("output_manifest.json: legacy top-level layout/theme are not effective declarations; add design.requested, design.effective and design.differences to verify the VitePress design")
+            else:
+                report.warn("output_manifest.json: design is missing; VitePress effective layout/theme was not verified")
+        return
+    if not isinstance(design, dict):
+        report.error("output_manifest.json: design must be an object")
+        return
+    requested = design.get("requested")
+    effective = design.get("effective")
+    if not isinstance(requested, dict):
+        report.error("output_manifest.json: design.requested must be an object")
+        requested = {}
+    if not isinstance(effective, dict):
+        report.error("output_manifest.json: design.effective must be an object")
+        effective = {}
+    req_layout = requested.get("layout")
+    req_theme = requested.get("theme")
+    if req_layout is not None and not isinstance(req_layout, str):
+        report.error("output_manifest.json: design.requested.layout must be a string or null")
+        req_layout = None
+    if req_theme is not None:
+        if isinstance(req_theme, list):
+            if not req_theme or not all(isinstance(item, str) and item.strip() for item in req_theme):
+                report.error("output_manifest.json: design.requested.theme must be a non-empty string, a non-empty string array, or null")
+                req_theme = None
+        elif not isinstance(req_theme, str):
+            report.error("output_manifest.json: design.requested.theme must be a string, a string array, or null")
+            req_theme = None
+    eff_layout = effective.get("layout")
+    eff_theme = effective.get("theme")
+    if not isinstance(eff_layout, str) or not eff_layout.strip():
+        report.error("output_manifest.json: design.effective.layout must be a non-empty string")
+        eff_layout = None
+    if not isinstance(eff_theme, str) or not eff_theme.strip():
+        report.error("output_manifest.json: design.effective.theme must be a non-empty string")
+        eff_theme = None
+    custom_present = "custom_theme" in design
+    custom_claim = design.get("custom_theme")
+    if custom_present and not isinstance(custom_claim, bool):
+        report.error("output_manifest.json: design.custom_theme must be a boolean")
+        custom_claim = False
+    custom = custom_claim is True
+    vp = manifest.get("vitepress")
+    sites = vp.get("sites") if isinstance(vp, dict) and isinstance(vp.get("sites"), list) else []
+    if route == "vitepress" and eff_layout is not None and eff_theme is not None:
+        if not custom:
+            if eff_layout != VP_DEFAULT_LAYOUT or eff_theme != VP_DEFAULT_THEME:
+                report.error(f"output_manifest.json: without design.custom_theme=true, VitePress design.effective must be layout={VP_DEFAULT_LAYOUT!r} and theme={VP_DEFAULT_THEME!r}; got layout={eff_layout!r}, theme={eff_theme!r}")
+        else:
+            if not vitepress_custom_theme_evidence(output, sites):
+                report.error("output_manifest.json: design.custom_theme is true but no custom VitePress theme implementation was found; the default theme entry or variable-only CSS is not a custom theme")
+            if eff_layout != VP_DEFAULT_LAYOUT and not vitepress_layout_evidence(output, sites, eff_layout):
+                report.error(f"output_manifest.json: design.effective.layout {eff_layout!r} has no matching custom theme layout evidence")
+            if eff_theme != VP_DEFAULT_THEME:
+                combined = "\n".join(text for _, text in _theme_source_texts(output, sites)).lower()
+                if eff_theme.lower() not in combined:
+                    report.warn(f"output_manifest.json: design.effective.theme {eff_theme!r} is not named in custom theme sources; verify the palette is actually implemented")
+    if route != "vitepress" and custom:
+        report.warn("output_manifest.json: design.custom_theme only applies to the VitePress route")
+    different = False
+    if isinstance(req_layout, str) and eff_layout is not None and req_layout != eff_layout:
+        different = True
+    if isinstance(req_theme, str) and eff_theme is not None and req_theme != eff_theme:
+        different = True
+    if isinstance(req_theme, list) and eff_theme is not None and (len(req_theme) != 1 or req_theme[0] != eff_theme):
+        different = True
+    differences = design.get("differences")
+    if differences is not None:
+        if not isinstance(differences, list) or not all(isinstance(item, str) and item.strip() for item in differences):
+            report.error("output_manifest.json: design.differences must be an array of non-empty strings")
+        elif different and not differences:
+            report.error("output_manifest.json: design.requested differs from design.effective; design.differences must be non-empty")
+    elif different:
+        report.error("output_manifest.json: design.requested differs from design.effective; design.differences is required and must be non-empty")
+    if different:
+        report.warn("output_manifest.json: requested design differs from the effective design; disclose each difference in README.ai.md and the delivery notes")
 
 
 def validate_manifest(output: Path, report: Report, allow_legacy: bool = False) -> dict[str, object] | None:
@@ -365,6 +1072,8 @@ def validate_manifest(output: Path, report: Report, allow_legacy: bool = False) 
     md_layout = data.get("md_layout")
     if md_layout not in (None, "flat", "grouped"):
         report.warn(f"output_manifest.json: unknown md_layout: {md_layout!r}")
+    if "design" in data or route == "vitepress":
+        validate_design_manifest(output, report, data)
     report.info["manifest"] = {"output_mode": mode, "html_route": route, "forms": forms_list}
     return data
 
@@ -404,19 +1113,24 @@ def validate_vitepress_trees(output: Path, report: Report, sites: list[dict[str,
         report.info.setdefault("vitepress_sites", []).append({"form": form, "dist_files": len(dist_files), "published_files": len(published_files)})
 
 
-def map_base_path(path_part: str, base: str) -> str | None:
-    if base == "./":
-        return None
-    if not base.startswith("/"):
-        return None
-    trimmed = base.rstrip("/")
-    if trimmed == "":
-        return path_part[1:] if path_part.startswith("/") else None
-    if path_part == trimmed or path_part == trimmed + "/":
-        return ""
-    if path_part.startswith(trimmed + "/"):
-        return path_part[len(trimmed) + 1:]
-    return None
+def classify_reference(value: object) -> tuple[str, str, str]:
+    if not isinstance(value, str) or not value.strip():
+        return "empty", "", ""
+    target = value.strip()
+    if target.startswith("#"):
+        return "anchor", "", ""
+    if target.startswith("/") or target.startswith(chr(92)) or re.match(r"^[A-Za-z]:", target):
+        return "absolute", target, ""
+    parsed = urlparse(target)
+    scheme = parsed.scheme.lower()
+    if scheme in DANGEROUS_URL_SCHEMES:
+        return "dangerous", scheme, ""
+    if scheme:
+        return "external", target, ""
+    path_part = unquote(parsed.path)
+    if not path_part:
+        return "empty", target, ""
+    return "local", target, path_part
 
 
 def has_vitepress_generator(raw: str) -> bool:
@@ -445,14 +1159,13 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
     route = raw_route if isinstance(raw_route, str) and raw_route in ALLOWED_ROUTES else "static"
     vp = manifest.get("vitepress") if manifest else None
     vp = vp if isinstance(vp, dict) else {}
-    base = vp.get("base") if isinstance(vp.get("base"), str) else "/"
     clean_urls = bool(vp.get("clean_urls"))
     sites = vp.get("sites") if isinstance(vp.get("sites"), list) else []
     if manifest is None:
         for candidate in (html_dir / ".full" / "index.html", html_dir / ".pure" / "index.html"):
             if candidate.is_file() and has_vitepress_generator(candidate.read_text(encoding="utf-8", errors="replace")):
                 route = "vitepress"
-                report.warn("VitePress HTML detected without output_manifest.json; assuming base /")
+                report.warn("VitePress HTML detected without output_manifest.json; relative href/src are required")
                 break
     if manifest is None and route == "static":
         full_index = html_dir / ".full" / "index.html"
@@ -469,6 +1182,9 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
         report.error("no HTML files found under .output/html")
         return
     vitepress_generator_found = False
+    strict_static = manifest is not None and route == "static"
+    nginx_subpath_ok = True
+    pages_by_form: dict[str, list[tuple[Path, str, HtmlCollector]]] = {}
     for page in html_files:
         rel_page = page.relative_to(html_dir)
         form_root = None
@@ -491,49 +1207,52 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
         html_tags = [attrs for tag, attrs in collector.tags if tag == "html"]
         if not html_tags or not html_tags[0].get("lang"):
             report.error(f"{page.relative_to(output)}: html lang attribute missing")
+        pages_by_form.setdefault(form_root.name, []).append((page, page.relative_to(form_root).as_posix(), collector))
         for tag, attrs in collector.tags:
             for name, value in attrs.items():
                 if name.lower().startswith("on"):
                     report.error(f"{page.relative_to(output)}: event handler attribute {name} on <{tag}>")
                 if name.lower() not in {"href", "src"} or not value:
                     continue
-                target = value.strip()
-                if target.startswith("#"):
+                kind, detail, path_part = classify_reference(value)
+                if kind == "dangerous":
+                    report.error(f"{page.relative_to(output)}: unsafe URL scheme {detail} in <{tag} {name}>")
                     continue
-                parsed = urlparse(target)
-                scheme = parsed.scheme.lower()
-                if scheme in {"javascript", "data", "vbscript", "file", "blob"}:
-                    report.error(f"{page.relative_to(output)}: unsafe URL scheme {scheme} in <{tag} {name}>")
-                    continue
-                if scheme in {"http", "https"}:
+                if kind == "external":
                     if name.lower() == "src":
-                        report.error(f"{page.relative_to(output)}: external resource {target} in <{tag} src>")
+                        report.error(f"{page.relative_to(output)}: external resource {detail} in <{tag} src>")
                     else:
-                        report.warn(f"{page.relative_to(output)}: external link {target}")
+                        report.warn(f"{page.relative_to(output)}: external link {detail}")
                     continue
-                if scheme:
+                if kind in {"anchor", "empty"}:
                     continue
-                path_part = unquote(parsed.path)
-                if not path_part:
+                if kind == "absolute":
+                    report.error(
+                        f"{page.relative_to(output)}: root-absolute path {detail} is not allowed; "
+                        "nginx subpath deployment requires relative href/src"
+                    )
+                    nginx_subpath_ok = False
                     continue
-                if path_part.startswith("/"):
-                    if route != "vitepress":
-                        report.error(f"{page.relative_to(output)}: absolute path {target}")
-                        continue
-                    mapped = map_base_path(path_part, base)
-                    if mapped is None:
-                        report.error(f"{page.relative_to(output)}: root-absolute path outside VitePress base {base}: {target}")
-                        continue
-                    candidate = (form_root / mapped).resolve()
-                else:
-                    if path_part.startswith(chr(92)) or re.match(r"^[A-Za-z]:", path_part):
-                        report.error(f"{page.relative_to(output)}: absolute path {target}")
-                        continue
-                    candidate = (page.parent / path_part).resolve()
+                target = detail
+                candidate = (page.parent / path_part).resolve()
+                in_form = True
                 try:
                     candidate.relative_to(form_root.resolve())
                 except ValueError:
+                    in_form = False
+                whole_entry = html_dir.resolve() / ".whole" / "chat.html"
+                whole_nav = (
+                    not in_form
+                    and form_root.name in {".full", ".pure"}
+                    and tag == "a"
+                    and name.lower() == "href"
+                    and not detail.startswith("/")
+                    and "download" not in attrs
+                    and candidate == whole_entry
+                )
+                if not in_form and not whole_nav:
                     report.error(f"{page.relative_to(output)}: path escapes its form directory: {target}")
+                    nginx_subpath_ok = False
                     continue
                 if candidate.is_dir():
                     candidate = candidate / "index.html"
@@ -544,6 +1263,19 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
                             candidate = alt
                 if not candidate.exists():
                     report.error(f"{page.relative_to(output)}: broken {name} target {target}")
+                    nginx_subpath_ok = False
+    report.info["nginx_subpath_equivalence"] = (
+        "passed: all local href/src are relative and resolve within their form"
+        if nginx_subpath_ok
+        else "failed: see root-absolute, escaping or broken local href/src errors"
+    )
+    for form_name, entries in pages_by_form.items():
+        form_root = html_dir / form_name
+        validate_form_assets(report, form_name, form_root, entries, route, strict_static)
+        for page, _, collector in entries:
+            validate_page_ui(page, page.relative_to(output).as_posix(), form_root, collector, route, strict_static, report)
+    validate_content_invariants(output, report, manifest, pages_by_form, route)
+    validate_optional_html(output, report, manifest, pages_by_form, route)
     if route == "vitepress":
         if not vitepress_generator_found:
             report.warn("manifest says vitepress but no VitePress generator meta tag was found")

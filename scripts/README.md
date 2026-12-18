@@ -31,3 +31,18 @@ python -B scripts/validate_text_plays.py --output .output --normalized .output/n
 `validate_run.py` 会检查 output_manifest 的 `event_timeline`、`person_cards`、`chat_poster`、`maxims` 可选块的路径和文件存在性;`validate_text_plays.py` 进一步检查纯文本玩法的规范声明、名言 `quote_text` 非空且逐字子串、原话回链、HTML 副本一致性等。纯文本玩法校验只在对应块 `enabled: true` 时检查;未启用时跳过。
 
 使用 `--report .output/validation.json` 时,校验先执行、结果后写入。如果 manifest 的 `validation` 已指向尚不存在的文件,首次会报缺失;可先把 `validation` 写为 `null`,运行一次生成 `validation.json`,回填 `validation: "validation.json"` 后再跑一次确认。
+
+### validate_run.py 规则补充
+
+本节说明 `validate_run.py` 的验收规则,不替代 `chat-analysis/` 中的 SKILL 文档。
+
+
+- `chat_stats.json` 的 `top_users` 接受文档对象列表,例如 `[{"alias": "用户A","messages": 60,"share_pct": 60.0}]`。逐项校验 `alias` 为非空字符串且属于 `user_stats`,`messages` 为非负整数,`share_pct` 为 0 到 100 的有限数值,并检查 `alias` 不重复;旧字符串列表只保留兼容告警,不再触发 `TypeError`。
+- 链接检查允许 `.full`、`.pure` 页面中相对 `<a href>` 指向解析后精确等于 `html/.whole/chat.html` 的导航,路径深度不限且可带锚点,但目标必须真实存在。资源标签、根绝对路径、其他跨形式路径和错误深度仍报错;未生成 `.whole/chat.html` 按断链报错。
+- 产物 HTML 硬门槛: 所有本地 `href`/`src` 必须是相对路径,不得根绝对路径,才能在 nginx 任意子路径直接访问。根绝对路径(含 `/`、Windows 盘符或反斜杠)报错,VitePress 的 `map_base_path` 例外已取消。`http`/`https` 等协议外链仍按原规则处理:`href` 外链告警,`src` 外链报错;`#` 锚点跳过,`data`/`javascript`/`blob` 等危险协议报错。所有本地链接解析后必须位于当前形式目录内,`.whole` 的 `<a href>` 导航例外保留;目标不存在仍按断链报错。构建期哈希不触发路径错误,但引用带哈希的文件而产物缺失仍按断链报错。
+- VitePress 的 `vitepress.base` 仅接受 `'./'`,`relocatable` 必须为 true。`base` 为 `'/'` 或 `'/xxx/'` 等旧构建会报明确错误,指出根绝对路径产物不符合相对路径硬门槛,并提示改用 `base: './'` 或取消哈希/后处理。
+- 内容不变量: `.full` 中 `md` 的受控 `sensitive-start` 标记必须转成独立敏感 `<details>` 且不得残留标记注释; `.pure` 不得保留敏感 `<details>`。同路径 `.full`/`.pure` 正文页中,不在 `details` 内的普通 `blockquote` 全量归零报错,部分减少告警,提示可能误删证据引文或范围声明。启用 `event_timeline`、`maxims`、`person_cards`、`chat_poster` 时还检查关键结构或内容未被清空。
+- 手写静态路线的严格检查(存在 `output_manifest.json` 且 `html_route=static`)覆盖每页 `skip-link` 与 `main#main-content`/`tabindex`,`theme.js` 在 `head` 同步加载且包含主题与打印钩子,`style.css` 链接,`:focus-visible` 与 `prefers-reduced-motion`,表格 `caption`/`th scope`/`.table-scroll` 的可访问名称与 `tabindex`,以及 `.danger-block` 的真实可见警告文字。VitePress 路线禁止注入 `data-theme`/`theme.js`;其默认主题不足项以告警报告。
+- VitePress 的 `design.requested`/`design.effective` 契约: `requested.layout`/`requested.theme` 可为 `null`; `effective.layout`/`effective.theme` 必须是非空字符串。未声明 `design.custom_theme: true` 时,`effective.layout` 必须为 `vitepress-default-docs`,`effective.theme` 必须为 `vitepress-default`;声称 Magazine/Wide/Compact/Apple 等却只有默认主题或变量 CSS 时报错。`custom_theme` 为 true 时要求主题源码中有自定义布局或组件证据,具体布局声明还需对应选择器或 `data-layout` 证据。`requested` 非 `null` 且与 `effective` 不同时,`design.differences` 必须是非空字符串数组,并提醒在 `README.ai.md` 与交付说明中披露。旧清单缺少 `design` 时仅告警。
+- 兼容说明: 旧 `temp/validate-fixture/.output` 没有 `output_manifest.json`,且缺少新增 UI 标记与敏感 `details`。使用 `--allow-legacy` 时这些新增项按告警输出,旧正例仍返回 0;新任务存在清单时同样问题按错误处理。新增合成正反例位于 `temp/fix-playbook/validator-tests/test_validate_run.py`,可运行 `python -B -m unittest discover -s temp/fix-playbook/validator-tests -p "test_*.py" -v`。
+- 相对路径回归测试位于 `temp/relpath-fix/validator-tests/test_validate_relpath.py`,覆盖根绝对路径被拒、`base: './'` 通过、相对资源在 nginx 子路径模拟目录下仍可解析,可运行 `python -B -m unittest discover -s temp/relpath-fix/validator-tests -p test_validate_relpath.py`。
