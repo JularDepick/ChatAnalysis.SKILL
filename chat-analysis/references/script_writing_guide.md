@@ -511,10 +511,12 @@ def cluster_bootstrap_ci(rows, stat_fn, unit_key, B=2000, seed=20261217):
 
 设计 token、字体、色板、布局、组件、可访问性与界面验收以 [frontend_spec.md](frontend_spec.md) 为唯一事实源。本节只保留脚本流程与模板,不复制视觉数值、完整 CSS 或 aria 文案;发现不一致时按规范实现并回写本节。
 
-- 按选定主题调用 `build_css(theme_name)` **一次**,生成一份同时包含浅色 `:root` 与 `[data-theme="dark"]` 变量的完整 `style.css`;运行时只切换 `data-theme`,不在浏览器中重新调用 Python 或重建 CSS。
+- 按选定主题调用 `build_css(theme_name, theme_tables, base_css)` **一次**,生成一份同时包含浅色 `:root` 与 `[data-theme="dark"]` 变量的完整 `style.css`;运行时只切换 `data-theme`,不在浏览器中重新调用 Python 或重建 CSS。
 - 把同一份 `style.css` 与 `theme.js` 写入每个选中的 `.xxx/.assets/`;每个形式目录自包含,不跨目录引用。
 - 页面结构统一取 `frontend_spec.md` 3.2 的页面外壳;`theme.js` 在 `<head>` 中同步加载(不要 `defer`/`async`),由它处理主题初始化、按钮绑定与打印前后的 `details` 展开。
 - 不在脚本中另造主题色、字族、字号、圆角、断点或 aria 文案;数值与规则从规范引用。
+
+`.assets/` 资源必须在各形式目录内自包含;仅 `.full`/`.pure` 可按 [html_output_routes.md](html_output_routes.md) 1.3 的受控例外输出指向已生成 `.whole/chat.html` 的普通导航 `<a>`,不得引用 `.whole` 的 CSS、JS、图片或数据。
 
 ### 3.2 字体栈
 
@@ -555,6 +557,15 @@ html = re.sub(
 
 该替换只处理受控的内部 Markdown 约定,不是 HTML 净化器。所有动态文本仍须按 [security.md](security.md#安全渲染) 转义。
 
+**敏感块与纯净版内容不变量:**
+
+- `.full` 的每个 `<!-- sensitive-start: ... -->` 与 `<!-- sensitive-end -->` 对都必须独立转为一个 `<details class="sensitive-block" data-sensitive="true">`;`M` 个标记对对应 `M` 个 details,不得把多个标记合并,也不得把标记留作注释或普通引用块。
+- `.pure` 只能移除完整敏感块;普通证据引文、范围声明、方法限制、名言逐字原话与事件正文必须保留。不得用 `^>` 正则或任何全局删除引用块的规则生成 `.pure`。
+- 可检查不变量: 对两种形式都生成的对应页面,`.pure` 的敏感 details 与敏感原文为 0;普通引用块的数量与规范化文本序列、标题序列、普通表格数均与 `.full` 一致。负例包括普通引用数从 `Q` 变成 0、名言只剩释义、事件只剩标题、`.full` 把 marker 留成普通引用,以及 VitePress 在 `.full` 构建产物上删节点得到 `.pure`。
+- 参考实现 `md_to_html` 使用下一节的 `split_sensitive_blocks` 先切分受控标记,再只渲染非敏感段或为每个敏感段独立包 `<details>`;`.full` 调用 `include_sensitive=True`, `.pure` 调用 `include_sensitive=False`。详细定义见 [sensitive_content.md](sensitive_content.md)。
+
+**表格源约定:** Markdown 表格前必须紧邻一行受控指令 `<!-- table-caption: 成员消息量统计(前 10 名;分母 N_H=...) -->`。`md_to_html` 在 Python-Markdown 渲染后按该指令给每张表加 `caption`、给 `thead` 的 `th` 加 `scope="col"`、给 `tbody` 的 `th` 加 `scope="row"`,并用可聚焦且有可读名称的 `.table-scroll` 包裹整张表。缺少 caption 指令或残留未处理的 `<table>` 时直接报错,不得生成无 caption 的表。
+
 ### 3.7 媒体嵌入
 
 报告正文引用媒体时,**必须使用 HTML 标签**(`<img>`、`<audio>`、`<video>`),不能用 Markdown 图片语法或纯文本占位符。使用相对路径与资源白名单;具体尺寸、圆角 token、横图/竖图、音频/视频与纯文本玩法例外的完整规则和示例见 [frontend_spec.md](frontend_spec.md) 6 节(本指南不复制数值)。
@@ -566,8 +577,44 @@ html = re.sub(
 
 完整的 5 种预设主题(Apple、Nord、Dracula、Gruvbox、Solarized)的 Python 字典(含 `on-accent`)见 [frontend_spec.md](frontend_spec.md) 2.3 节。
 
-**实现要点：**
-- 用 Python 字典定义主题色值;`build_css(theme_name)` 在生成期一次输出浅色 `:root` 与 `[data-theme="dark"]` 两套变量,写入 `style.css`。
+**实现责任与接口:** `build_css(theme_name, theme_tables, base_css)` 只负责把选定主题的浅色与暗色 token 序列化并拼到完整基础 CSS 前,不会替代 Agent 按 [frontend_spec.md](frontend_spec.md) 编写其余设计系统。`theme_tables` 必须包含规范 2.3 的五套主题,每套有 `light` 与 `dark` 两个字典且含全部 `THEME_KEYS`;`base_css` 必须包含规范 2.1 至第 10 节的 token、排版、布局、组件、响应式与打印规则。二者由运行时 Agent 在渲染脚本中提供,不新增第三方依赖。最小可运行定义如下:
+
+```python
+THEME_KEYS = (
+    "bg", "surface", "surface2", "text", "text-muted", "accent", "accent-hover",
+    "on-accent", "link", "link-hover", "border", "border-strong", "code-bg",
+    "code-color", "pre-color", "table-header-bg", "hover-bg", "shadow", "shadow-lg",
+    "blockquote-bg", "blockquote-border", "success", "warning", "danger",
+)
+
+def build_css(theme_name, theme_tables, base_css):
+    """Return complete style.css text for one selected theme.
+    theme_tables: {name: {"light": {...}, "dark": {...}}}; values come from frontend_spec 2.3.
+    base_css: complete static CSS assembled by the Agent from frontend_spec 2.1-10.
+    """
+    pair = theme_tables.get(theme_name)
+    if not isinstance(pair, dict) or not isinstance(pair.get("light"), dict) or not isinstance(pair.get("dark"), dict):
+        raise ValueError(f"unknown or incomplete theme: {theme_name}")
+    if not isinstance(base_css, str) or not base_css.strip():
+        raise ValueError("base_css must contain the complete static design system")
+
+    def block(selector, tokens):
+        missing = [key for key in THEME_KEYS if key not in tokens]
+        if missing:
+            raise ValueError(f"missing theme token(s): {missing}")
+        lines = [selector + " {"]
+        for key in THEME_KEYS:
+            value = str(tokens[key])
+            if any(ch in value for ch in "{};<>") or "\n" in value:
+                raise ValueError(f"unsafe CSS value for {key}")
+            lines.append(f"    --{key}: {value};")
+        lines.append("}")
+        return "\n".join(lines)
+
+    return block(":root", pair["light"]) + "\n" + block('[data-theme="dark"]', pair["dark"]) + "\n" + base_css.strip() + "\n"
+```
+
+- 用 Python 字典定义主题色值;`build_css(theme_name, theme_tables, base_css)` 在生成期一次输出浅色 `:root` 与 `[data-theme="dark"]` 两套变量,写入 `.assets/style.css`。
 - 每个主题含浅色/暗色两个变体字典与 `on-accent`;accent 填充上的文字用 `var(--on-accent)`,不要写死 `#fff`。
 - 所有组件规则引用 token(如 `var(--accent)`、`var(--radius-md)`),禁止在组件中硬编码主题色或圆角;修改主题色后按规范 2.3 重算对比度。
 - 运行时主题切换只改 `data-theme`,不重新生成 CSS、不修改 HTML 结构。
@@ -591,16 +638,189 @@ for d in os.listdir(md_dir):
         cat_names[d] = d
 ```
 
-### 3.10 页面生成模式
+### 3.10 公共渲染函数与页面生成模式
 
-每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。以下模板假定已 `import html`;所有动态文本必须以 `html.escape(str(value), quote=True)` 转义后进入 HTML 文本节点与带引号的属性值,不得直接拼接未转义的标题、别名或链接。`make_page(title, ...)` 接收纯文本 `title` 并必须在写入 `<title>` 时自行转义;传入的 `nav` 与 `body` 必须是已经安全组装/转义的 HTML。文件名与目录名须来自受控的安全别名,不得直接使用原始聊天标题或原始文件名。
+每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。所有动态文本必须以 `html.escape(str(value), quote=True)` 转义后进入 HTML 文本节点与带引号的属性值,不得直接拼接未转义的标题、别名或链接。`make_page(title, nav, body, footer="", *, asset_prefix=".")` 接收纯文本 `title` 并自行转义后写入 `<title>`;`nav`、`body` 与 `footer` 必须是已经安全组装/转义的 HTML。文件名与目录名须来自受控的安全别名,不得直接使用原始聊天标题或原始文件名。
+
+以下函数是本节模板的最小可运行依赖。`get_title`、`split_sensitive_blocks`、`md_to_html` 与 `make_page` 均使用 Python 标准库与既有的 `markdown` 库,不新增运行时依赖;动态文本的安全转义仍须由调用方按 [security.md](security.md) 完成,这些函数不是 HTML 净化器。`asset_prefix` 是当前页面目录到所在形式根目录的相对前缀: 形式根页面用 `.`,下一层用 `..`,再深一层用 `../..`,以此类推。
 
 ```python
-def convert_file(md_path, html_path, category, filename, css, cat_names, footer=""):
+import html
+import re
+from pathlib import Path
+
+import markdown
+
+EXTENSIONS = ["tables", "fenced_code", "toc", "nl2br", "sane_lists", "smarty"]
+_SENSITIVE_START = re.compile(r'^<!--\s*sensitive-start(?::\s*(.*?))?\s*-->\s*$')
+_SENSITIVE_END = re.compile(r'^<!--\s*sensitive-end\s*-->\s*$')
+_DANGER = re.compile(r'<blockquote>\s*(<p>\s*)<strong>高危提醒</strong>(.*?)</blockquote>', re.S)
+_TABLE = re.compile(
+    r'(?P<comment><!--\s*table-caption:\s*(?P<caption>.*?)\s*-->\s*)?'
+    r'<table>(?P<inner>.*?)</table>', re.S,
+)
+
+
+def get_title(md_content, filename):
+    """Return the first ATX H1 outside fenced code, or the filename stem."""
+    in_fence = False
+    for line in md_content.splitlines():
+        if line.lstrip().startswith(chr(96) * 3):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            match = re.match(r'^#\s+(.+?)\s*#*\s*$', line)
+            if match:
+                title = re.sub(r'\s+', ' ', match.group(1)).strip()
+                if title:
+                    return title
+    title = Path(filename).stem.strip()
+    if not title:
+        raise ValueError("title is empty")
+    return title
+
+
+def split_sensitive_blocks(md_content):
+    """Split into (kind, text, label); only whole-line controlled markers count."""
+    parts = []
+    buf = []
+    label = None
+    for line in md_content.splitlines(keepends=True):
+        bare = line.rstrip("\r\n")
+        if label is None:
+            start = _SENSITIVE_START.match(bare)
+            if start:
+                text = "".join(buf)
+                buf = []
+                if text.strip():
+                    parts.append(("normal", text, None))
+                label = (start.group(1) or "已标记").strip()
+                continue
+            if _SENSITIVE_END.match(bare):
+                raise ValueError("unmatched sensitive-end")
+            buf.append(line)
+        else:
+            if _SENSITIVE_START.match(bare):
+                raise ValueError("nested sensitive-start")
+            if _SENSITIVE_END.match(bare):
+                parts.append(("sensitive", "".join(buf), label))
+                buf = []
+                label = None
+            else:
+                buf.append(line)
+    if label is not None:
+        raise ValueError("unclosed sensitive-start")
+    tail = "".join(buf)
+    if tail.strip():
+        parts.append(("normal", tail, None))
+    return parts
+
+
+def _add_scope(fragment, scope):
+    def repl(match):
+        tag = match.group(0)
+        if re.search(r'\bscope\s*=', tag, re.I):
+            return tag
+        return tag[:-1] + f' scope="{scope}">'
+    return re.sub(r'<th\b[^>]*>', repl, fragment, flags=re.I)
+
+
+def _postprocess_tables(html_text):
+    """Require a caption directive and add caption, th scope and .table-scroll."""
+    seen = 0
+
+    def replace(match):
+        nonlocal seen
+        seen += 1
+        caption = (match.group("caption") or "").strip()
+        if not caption:
+            raise ValueError("table needs a preceding table-caption directive")
+        inner = match.group("inner")
+        parsed = re.fullmatch(
+            r'\s*<thead>(?P<head>.*?)</thead>\s*<tbody>(?P<body>.*?)</tbody>\s*',
+            inner, re.S,
+        )
+        if not parsed:
+            raise ValueError("expected a Python-Markdown table with thead then tbody")
+        thead = _add_scope(parsed.group("head"), "col")
+        tbody = _add_scope(parsed.group("body"), "row")
+        caption_html = html.escape(caption, quote=True)
+        return (
+            f'<div class="table-scroll" role="region" aria-label="{caption_html}" tabindex="0">'
+            f'<table><caption>{caption_html}</caption><thead>{thead}</thead>'
+            f'<tbody>{tbody}</tbody></table></div>'
+        )
+
+    result = _TABLE.sub(replace, html_text)
+    total = len(re.findall(r'<table(?:\s|>)', html_text, flags=re.I))
+    if seen != total:
+        raise ValueError("unprocessed table markup; use Markdown tables with caption directives")
+    return result
+
+
+def _render_markdown(md_text):
+    rendered = markdown.markdown(md_text, extensions=EXTENSIONS, output_format="html5")
+    rendered = _DANGER.sub(
+        r'<div class="danger-block" role="note">\1<strong class="danger-title">高危提醒</strong>\2</div>',
+        rendered,
+    )
+    return _postprocess_tables(rendered)
+
+
+def md_to_html(md_content, include_sensitive=True):
+    """Convert controlled Markdown. This is not an HTML sanitizer."""
+    output = []
+    for kind, text, label in split_sensitive_blocks(md_content):
+        if kind == "normal":
+            output.append(_render_markdown(text))
+        elif include_sensitive:
+            inner = _render_markdown(text)
+            label_html = html.escape(label, quote=True)
+            output.append(
+                '<details class="sensitive-block" data-sensitive="true">'
+                f'<summary>敏感内容({label_html}) — 点击展开</summary>'
+                f'<div class="danger-block">{inner}</div></details>'
+            )
+    return "\n".join(output)
+
+
+def make_page(title, nav, body, footer="", *, asset_prefix="."):
+    """Return a complete page shell. nav, body and footer are trusted, escaped HTML.
+    asset_prefix is "." at form root or "../" repeated once per directory depth.
+    """
+    if asset_prefix != "." and any(part != ".." for part in asset_prefix.rstrip("/").split("/")):
+        raise ValueError("asset_prefix must be '.' or one or more '../'")
+    prefix = "" if asset_prefix == "." else asset_prefix.rstrip("/") + "/"
+    safe_title = html.escape(str(title), quote=True)
+    return (
+        '<!doctype html>\n<html lang="zh-CN">\n<head>\n'
+        '    <meta charset="utf-8">\n'
+        '    <meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f'    <title>{safe_title}</title>\n'
+        f'    <link rel="stylesheet" href="{prefix}.assets/style.css">\n'
+        f'    <script src="{prefix}.assets/theme.js"></script>\n'
+        '</head>\n<body>\n'
+        '    <a class="skip-link" href="#main-content">跳到正文</a>\n'
+        '    <header class="page-header">\n'
+        f'        {nav}\n'
+        '        <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换为暗色主题">暗色</button>\n'
+        '    </header>\n'
+        '    <main id="main-content" class="container" tabindex="-1">\n'
+        f'{body}\n'
+        '    </main>\n'
+        f'    <footer class="container">{footer}</footer>\n'
+        '</body>\n</html>\n'
+    )
+```
+
+**页面模板(调用上面的公共函数):**
+
+```python
+def convert_file(md_path, html_path, category, filename, cat_names, footer="", asset_prefix="..", include_sensitive=True):
     with open(md_path, "r", encoding="utf-8") as f:
         md_content = f.read()
 
-    title = get_title(md_content, filename)  # 从首个 # 标题提取
+    title = get_title(md_content, filename)
     cat_name = cat_names.get(category, category)
 
     nav = (
@@ -612,8 +832,8 @@ def convert_file(md_path, html_path, category, filename, css, cat_names, footer=
         f'<span aria-current="page">{html.escape(title, quote=True)}</span></nav>\n'
     )
 
-    body = md_to_html(md_content)
-    page = make_page(title, nav, body, css, footer)
+    body = md_to_html(md_content, include_sensitive=include_sensitive)
+    page = make_page(title, nav, body, footer, asset_prefix=asset_prefix)
 
     os.makedirs(os.path.dirname(html_path), exist_ok=True)
     with open(html_path, "w", encoding="utf-8") as f:
@@ -621,14 +841,14 @@ def convert_file(md_path, html_path, category, filename, css, cat_names, footer=
     return title
 ```
 
-**面包屑路径规律：** 子页面用 `../index.html`(返回首页),分类索引用 `index.html`(当前分类索引页)。
+**面包屑路径规律：** 子页面用 `../index.html`(返回首页),分类索引用 `index.html`(当前分类索引页)。分组模板的文章页与分类索引位于形式根下一层,故 `asset_prefix=".."`;形式根首页用 `.`;再深一层用 `../..`。`.full` 调用 `include_sensitive=True`, `.pure` 调用 `include_sensitive=False`;两者只在是否渲染敏感块上不同,普通引用、标题与表格必须一致。
 
 ### 3.11 索引页生成
 
 两类索引页：分类索引(列出该分类下所有文件)和主页索引(列出所有分类及其文件)：
 
 ```python
-def generate_index(category, files_info, css, cat_names, footer=""):
+def generate_index(category, files_info, cat_names, footer="", asset_prefix=".."):
     """分类索引页：列出该分类下所有文章链接。"""
     cat_name = cat_names.get(category, category)
     safe_cat = html.escape(str(cat_name), quote=True)
@@ -640,9 +860,9 @@ def generate_index(category, files_info, css, cat_names, footer=""):
            f'<a href="../index.html">首页</a><span class="sep" aria-hidden="true">›</span>'
            f'<span aria-current="page">{safe_cat}</span></nav>')
     body = f"<h1>{safe_cat}</h1>\n<ul>\n{items}\n</ul>"
-    return make_page(cat_name, nav, body, css, footer)
+    return make_page(cat_name, nav, body, footer, asset_prefix=asset_prefix)
 
-def generate_main_index(all_files, css, cat_names, footer=""):
+def generate_main_index(all_files, cat_names, footer="", asset_prefix="."):
     """主页索引页：列出所有分类及文章。"""
     items = ""
     for category in sorted(all_files.keys()):
@@ -655,7 +875,7 @@ def generate_main_index(all_files, css, cat_names, footer=""):
             items += f'<li><a href="{safe_category}/{html.escape(str(fname), quote=True)}">{html.escape(str(title), quote=True)}</a></li>\n'
         items += '</ul>\n'
     body = f"<h1>聊天记录深度分析</h1>\n<hr>\n{items}"
-    return make_page("聊天记录深度分析", "", body, css, footer)
+    return make_page("聊天记录深度分析", "", body, footer, asset_prefix=asset_prefix)
 ```
 
 ### 3.12 同类链接收起(<details> 折叠)
@@ -695,14 +915,14 @@ def main():
             md_path = os.path.join(cat_dir, filename)
             html_name = os.path.splitext(filename)[0] + ".html"
             html_path = os.path.join(html_dir, category, html_name)
-            title = convert_file(md_path, html_path, category, filename, css, cat_names, footer)
+            title = convert_file(md_path, html_path, category, filename, cat_names, footer)
             files_info.append((html_name, title))
         all_files[category] = files_info
         # 4. 生成分类索引
-        index_html = generate_index(category, files_info, css, cat_names, footer)
+        index_html = generate_index(category, files_info, cat_names, footer)
         # ... 写入 index.html
     # 5. 生成主页索引
-    main_index = generate_main_index(all_files, css, cat_names, footer)
+    main_index = generate_main_index(all_files, cat_names, footer)
     # ... 写入 index.html
 ```
 
@@ -774,7 +994,7 @@ def merge_time_display(messages, gap_seconds=300):
 > 安全提示: 下方早期示例中的 f-string 插值未做转义,只用于说明结构,不得直接照抄。实现时必须对 sender、content、time_str 等动态值使用 `html.escape(..., quote=True)`,媒体名只能来自白名单映射;见 [security.md](security.md#安全渲染)。
 
 ```python
-def generate_whole_page(messages, css, footer=""):
+def generate_whole_page(messages, footer="", asset_prefix="."):
     """生成完整聊天记录长页 HTML。
     - 消息按时间合并显示（5分钟分组）
     - 敏感内容用 <details> 隐藏
@@ -805,7 +1025,7 @@ def generate_whole_page(messages, css, footer=""):
         body_parts.append('</div>')
 
     body = "\n".join(body_parts)
-    return make_page("完整聊天记录", "", body, css, footer)
+    return make_page("完整聊天记录", "", body, footer, asset_prefix=asset_prefix)
 
 
 def format_msg(sender, content, kind, media):
@@ -833,13 +1053,23 @@ def format_msg(sender, content, kind, media):
 
 **放置位置与相对路径：**
 
-完整聊天记录长页固定输出到 `.output/html/.whole/chat.html`,`.whole/` 是 `html/` 下的一个形式目录。从首页 `index.html` 到它的相对链接为 `.whole/chat.html`,从分类页为 `../.whole/chat.html`;不生成 `.output/.whole/` 等 `html/` 外的平行目录,整个 `.whole/` 随形式目录一起自包含、可独立部署。
+完整聊天记录长页固定输出到 `.output/html/.whole/chat.html`,`.whole/` 是 `html/` 下的一个形式目录,页面与 `.assets/`、`resources/` 均在自身目录内自包含。不生成 `.output/.whole/` 等 `html/` 外的平行目录,整个 `.whole/` 可独立部署。
 
-**首页跳转链接：** 仅当用户选择生成完整聊天记录长页且允许链接时,在首页 `index.html` 添加入口按钮：
+**受控导航例外与相对路径:** 仅当用户明确要求生成完整聊天记录长页、`.whole/chat.html` 实际生成且允许链接时,`.full`/`.pure` 页面才可放指向它的普通导航 `<a>`。这是唯一允许的跨形式导航,不得用 `<link>`、`<script>`、`<img>`、`<iframe>` 或 CSS `url()` 引用 `.whole` 的资源,不得把 `.whole` 的资源复制或硬链接到其他形式;其他形式之间仍禁止互链,`.whole` 也不得反向链接其他形式。未生成目标或用户未要求时,不得输出入口、占位链接或为提供入口自行生成 `.whole`。
+
+链接从当前页面所在目录计算,不能少一级 `../`:
+
+| 当前页面示例 | 指向 `.whole/chat.html` 的相对路径 |
+|:---:|:---|
+| `html/.full/index.html` 或 `html/.pure/index.html` | `../.whole/chat.html` |
+| `html/.full/analyse/index.html` 或 `html/.pure/analyse/index.html` | `../../.whole/chat.html` |
+| `html/.full/analyse/basic/index.html` 或 `html/.pure/analyse/basic/index.html` | `../../../.whole/chat.html` |
+
+**首页跳转链接:** 仅在上面的条件全部满足时,在形式根首页 `html/.full/index.html` 或 `html/.pure/index.html` 添加入口按钮:
 ```html
-<a class="btn-whole-page" href=".whole/chat.html">查看完整聊天记录</a>
+<a class="btn-whole-page" href="../.whole/chat.html">查看完整聊天记录</a>
 ```
-CSS 见 `frontend_spec.md` 4.7 节。
+CSS 见 `frontend_spec.md` 4.7 节。更深层页面的入口必须按上表增加 `../`;VitePress 路线也须遵守 [html_output_routes.md](html_output_routes.md) 1.3 的同一例外,构建无法输出符合相对路径的普通链接时不提供入口。
 
 ---
 

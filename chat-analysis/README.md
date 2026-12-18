@@ -46,11 +46,13 @@ chat-analysis/
 
 ## 输出契约
 
-- 输出模式为 `md`、`html`(默认)或 `all`;`html` / `all` 需在 Phase 0.3 选择 HTML 路线。
-- 手写静态路线(`static`,默认): 零外部依赖,直接生成 `.output/html/<形式>/` 的 HTML + CSS + JS,支持 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts` 全部形式目录与 `file://` 浏览。
-- VitePress 路线(`vitepress`,可选): 源在 `.output/vitepress/sites/<name>/`,构建到 `.output/vitepress/dist/<name>/`,再发布到 `.output/html/<形式>/`;需要 Node.js 与用户授权的依赖安装。
-- 新任务生成 `.output/output_manifest.json`,记录模式、路线、形式、入口与回退;可按 references/validation_examples.md 的验收思路自行编写校验并保存校验记录。
-- 完整契约见 [references/output_structure.md](references/output_structure.md);路线细节与官方来源见 [references/html_output_routes.md](references/html_output_routes.md)。
+- 输出模式为 `md`、`html`(默认)或 `all`;`html` / `all` 必须在 Phase 0.3 由用户明确选择 HTML 路线,不存在默认路线。配置卡缺失路线或用户未选时,须在进入 HTML 生成前重新询问,不得代选。
+- 路线选择前先采集是否必须 `file://`、是否要求报告专用视觉、是否接受默认文档站、是否接受 alpha;要求报告专用视觉或离线完整交互时明确推荐 `static`。产物 HTML 所有本地 `href` / `src` 与页面链接必须相对,这是硬门槛。
+- 零依赖手写静态包(`static`): 运行时手写 HTML + CSS + JS,无框架、无 CDN、无外部依赖,支持 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts` 全部形式目录与 `file://` 离线浏览;只有用户明确选择后使用,不是默认路线。
+- VitePress 文档站构建(`vitepress`): 源在 `.output/vitepress/sites/<name>/`,构建到 `.output/vitepress/dist/<name>/`,再发布到 `.output/html/<形式>/`;需要 Node.js 与用户授权的依赖安装。优先用 2.x alpha 的 `base: './'`;稳定 1.x 产生根绝对引用时必须取消资源哈希或后处理全部引用并重新验收,否则不得交付。默认主题只承诺文档式导航、侧栏、本地搜索与默认外观,不提供也不得记录为已实现的 Magazine/Wide/Compact 手写布局或完整 Apple/五主题设计。`alpha_accepted: true` 只可由明确肯定选项得出。
+- 新任务生成 `.output/output_manifest.json`,记录模式、实际生效路线、形式、入口、回退与 `design.requested` / `design.effective`。VitePress 无真正自定义主题时 `effective.layout` 固定 `vitepress-default-docs`、`effective.theme` 固定 `vitepress-default`,请求的 Magazine/Apple 只能留在 `requested`;请求与生效不同时 `differences` 必须非空,`README.ai.md` 必须逐项披露差异。可选 `design.custom_theme` 仅在实际实现自定义主题并有源码与浏览器证据时为 `true`。兼容旧顶层 `layout`/`theme` 只视为请求值,不代表已实现。可按 references/validation_examples.md 的验收思路自行编写校验并保存校验记录。
+- `.whole` 仍在 `html/.whole/chat.html` 且自身自包含。仅用户明确要求且实际生成时,`.full`/`.pure` 才可放指向它的可选导航 `<a>` 链接: 形式根首页为 `../.whole/chat.html`,更深目录按层级增加 `../`;未生成不得输出入口。只允许这一导航链接,不得跨形式引用 CSS/JS/图片/iframe 等资源,其他形式互链仍禁止。
+- 合格形式目录可直接放到 nginx 根路径或任意子路径,例如 `/chat-analysis/reports/full/`;页面、CSS、JS、字体、媒体与分页链接全部按当前页面位置解析,不要求 `base` 与部署路径一致。完整契约见 [references/output_structure.md](references/output_structure.md);路线细节见 [references/html_output_routes.md](references/html_output_routes.md)。
 
 ## 可选玩法: 事件时间线
 
@@ -73,4 +75,4 @@ chat-analysis/
 - 仓库开发校验命令与说明见 [scripts/README.md](../scripts/README.md)。
 - 评测资产与夹具见 [evals/README.md](evals/README.md)。
 
-自动校验不能替代语义复核;浏览器水合、Vue 模板注入与 JS 搜索索引仍需人工检查。
+自动校验不能替代语义复核;浏览器水合、Vue 模板注入与 JS 搜索索引仍需人工检查。验收时扫描 `dist` 与发布副本全部 HTML,排除协议外链、`#` 锚点和 `mailto:` 后,本地 `href` / `src` 不得不以 `/` 开头,本地目标须在形式目录内解析存在,并用无头浏览器或静态校验确认 nginx 子路径等价。VitePress 路线只按默认主题的实际能力复核,不得按未实现设计验收。

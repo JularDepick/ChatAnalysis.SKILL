@@ -18,12 +18,12 @@
 
 ### 1.2 HTML 输出实现路线
 
-`html` / `all` 模式在 Phase 0.3 选择路线:
+`html` / `all` 模式在 Phase 0.3 选择路线。路线必须由用户明确选择,不存在默认路线;选择约束与流程见 [html_output_routes.md](html_output_routes.md)。
 
-| 取值 | 名称 | 默认 | 交付根 |
+| 取值 | 名称 | 选择 | 交付根 |
 |:---:|:---:|:---:|:---:|
-| `static` | 手写静态 | 是 | `.output/html/<形式>/`,零外部依赖,支持全部形式目录与 `file://` |
-| `vitepress` | VitePress | 否 | 仍为 `.output/html/<形式>/`;源在 `.output/vitepress/sites/`,构建到 `.output/vitepress/dist/`,再发布到形式目录 |
+| `static` | 手写静态 | 用户明确选择 | `.output/html/<形式>/`,零外部依赖,支持全部形式目录与 `file://` |
+| `vitepress` | VitePress | 用户明确选择 | 仍为 `.output/html/<形式>/`;源在 `.output/vitepress/sites/`,构建到 `.output/vitepress/dist/`,再发布到形式目录 |
 
 两条路线只替换 HTML 的生成方式,不改变输出模式、形式目录名称、入口语义与安全边界。详见 [html_output_routes.md](html_output_routes.md)。
 
@@ -42,15 +42,16 @@
 | `.output/html/<形式>/` | `html` / `all` 必需 | 至少一个选中的形式目录;默认 `.full/` + `.pure/` |
 | `.output/README.ai.md` | 必需 | Phase 3 生成的 Agent 复用指南 |
 | `.output/output_manifest.json` | 新任务必需 | 机器可读的输出清单与路线记录;校验器默认缺失即报错,仅 `--allow-legacy` 允许旧布局兼容检查 |
-| `.output/validation.json` | 新任务必需 | Agent 按 validation_examples.md 自行校验后保存的最终校验记录(格式可包含 ok、stage、errors、warnings、info) |
+| `.output/validation.json` | 新任务必需 | Agent 按 validation_examples.md 自行校验后保存的最终校验记录;含 `ok`、`stage`、`errors`、`warnings`、`info` 与机器可读 `ui_checks` |
 | `.output/scripts/` | 正式保留 | 运行时生成的解析、统计、渲染脚本,供增量分析复用 |
 | `.output/.cache/` | 任务结束应清理 | 临时文件与中间产物 |
 | `.output/vitepress/` | 仅 VitePress 路线 | 源、依赖、缓存、`dist` 构建产物;不是报告交付目录 |
 
 ### 1.4 命名与路径规则
 
-- 所有交付路径使用相对路径;输出内禁止文件系统绝对路径、盘符、UNC 路径、`file://`、`javascript:`、`data:` 与硬编码域名。VitePress 1.x 由 `base` 配置统一生成的站点根相对链接是受控例外,不得手写。
-- 页面内锚点使用裸 `#id`;跨页面链接使用相对路径或 VitePress `base` 允许的站点路径。
+- 所有交付路径使用相对路径;输出内禁止文件系统绝对路径、盘符、UNC 路径、`file://`、`javascript:`、`data:` 与硬编码域名。产物 HTML 的所有本地 `href` / `src` 与页面链接必须以相对路径交付,VitePress 1.x 的根绝对路径不再是受控例外。
+- 页面内锚点使用裸 `#id`;跨页面链接使用相对路径。协议外链、`#` 锚点和 `mailto:` 不属于本地资源引用。
+- `.full`/`.pure` 指向 `.whole/chat.html` 的普通导航 `<a>` 是唯一允许的跨形式导航例外。仅当用户明确要求且 `html/.whole/chat.html` 实际生成时才能输出;从形式根首页出发的相对路径是 `../.whole/chat.html`,更深层每增加一级目录再增加一个 `../`。该链接不构成资源依赖,不得引用 `.whole` 的 CSS、JS、图片、数据或用 iframe 嵌入;其他形式之间仍禁止互链,`.whole` 也不得反向链接其他形式。
 - 形式目录固定为 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts`;不得改名或合并。
 - 报告文件名来自报告标题或安全别名,不得直接使用原始昵称、UIN、UID 或原始文件名。
 - 入口固定: 首页为 `html/<形式>/index.html`;完整聊天记录长页为 `html/.whole/chat.html`;精彩/神人发言为 `html/<形式>/more/<module>/index.html`;事件时间线为 `html/<形式>/more/event-timeline/index.html`;三个纯文本可选玩法分别为 `more/person-cards/`、`more/chat-poster/`、`more/maxims/`。
@@ -177,12 +178,12 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 ### 形式目录(.xxx/)
 
-每个 `.xxx/` 形式目录完全自包含,可独立部署:
+每个 `.xxx/` 形式目录的页面与资源完全自包含,可独立部署。唯一允许的跨形式普通导航是下方 `.full`/`.pure` 指向已生成 `.whole/chat.html` 的可选链接:
 
 | 形式目录 | 说明 | 手写静态路线的派生方式 |
 |:---:|:---:|:---:|
 | `.full/` | 完整版(默认),敏感内容用 `<details>` 隐藏 | 基准,直接从 `md/` 渲染 |
-| `.pure/` | 纯净版 | 从 `.full/` 移除整个 `<details>` 敏感块;VitePress 路线须独立构建 |
+| `.pure/` | 纯净版 | 只移除完整敏感块;可从同一 md 源过滤敏感块后渲染,或从 `.full/` 仅删除 `details.sensitive-block`;VitePress 路线须从独立源构建 |
 | `.parts/` | 分块输出 | 完整内容打碎为分块,属敏感内容大赏模块 |
 | `.whole/` | 完整聊天记录长页 | 可选,默认不生成;入口 `chat.html` |
 | `.sensitive/` | 敏感内容大赏 | 默认仅放置标记;用户开启后升级为完整内容 |
@@ -192,9 +193,16 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 - `.full = .pure ∪ 隐藏的敏感块`
 - `.pure = .full - 敏感块`
 
+**内容不变量(两条路线均适用):**
+
+- 设源 md 中有 `M` 个成对、不嵌套且不重叠的 `<!-- sensitive-start/end -->` 标记。`.full` 必须为每个标记独立生成一个 `<details class="sensitive-block" data-sensitive="true">`,页面内敏感 details 数等于 `M`;不得残留 marker 注释,不得把多个标记塞进同一个 details。
+- `.pure` 只移除完整敏感块。对两种形式都生成的对应页面,敏感 details 数、敏感原文与敏感 marker 均为 0;普通引用块的数量与规范化文本序列、标题序列、普通表格数必须与 `.full` 一致。
+- 普通证据引文、范围声明、方法限制、名言逐字原话与事件正文必须保留。禁止用 `^>` 正则或任何全局删除引用块的规则生成 `.pure`;敏感块不是按“看起来像引用”判定,只按受控标记或已生成的 `details.sensitive-block` 判定。
+- 负例: `.pure` 把所有 `>` 行删光、普通引用数从 `Q` 变成 0、名言只剩释义、事件只剩标题、`.full` 的 marker 变成普通引用或两个敏感块共用一个 details,均判失败。VitePress 在 `.full` 构建产物上删节点得到 `.pure`,也判失败。
+
 **独立部署规则:**
 
-- 每个 `.xxx/` 各自包含资源与页面;不跨形式目录引用。
+- 每个 `.xxx/` 各自包含资源与页面;不跨形式目录引用资源。仅 `.full`/`.pure` 可在目标实际生成时输出指向 `.whole/chat.html` 的普通导航 `<a>`,不得反向或互链其他形式。
 - 迁移时以 `.xxx/` 为单位整体迁移,不丢失依赖文件。
 - 对外分享优先推荐 `.pure/`,并说明它只移除敏感块,不等于已匿名化。
 
@@ -231,6 +239,10 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
   "skill": "chat-analysis",
   "output_mode": "html",
   "html_route": "static",
+  "design": {
+    "requested": {"layout": "Standard", "theme": "Apple"},
+    "effective": {"layout": "Standard", "theme": "Apple"}
+  },
   "md_layout": "flat",
   "md_protected": false,
   "forms": [".full", ".pure"],
@@ -240,6 +252,8 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
   "validation": "validation.json"
 }
 ```
+
+`design.requested` 与 `design.effective` 都含 `layout` 与 `theme`,字段定义、VitePress 默认主题的固定 effective 值与差异披露以 [html_output_routes.md](html_output_routes.md) 3.9 节为准;不得把请求值当作已实现值。`static` 的 effective 为用户实际选定的布局与主题;`vitepress` 无真正自定义主题时,effective 固定为 `vitepress-default-docs` / `vitepress-default`。`design.custom_theme` 与 `design.differences` 按路线文档记录;请求与生效不同或仅部分满足时 differences 必须非空,并在 `README.ai.md` 逐项披露。旧顶层 `layout`/`theme` 只按 requested 兼容读取,不代表已实现。
 
 VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记录 `version`、`base`、`relocatable`、`clean_urls`、`install_authorized` 与 `sites`。每个 `sites` 项含 `form`、`source`、`dist`、`published`、`entry`,路径均为相对 `.output/` 的相对路径。示例见 [html_output_routes.md](html_output_routes.md)。
 
@@ -269,7 +283,7 @@ VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记
 
 ### .output/validation.json — 校验记录
 
-交付前由 Agent 按 [validation_examples.md](validation_examples.md) 的验收思路自行编写并运行校验,将结果保存为 `.output/validation.json`。记录可包含 `ok`、`stage`、`errors`、`warnings`、`info`;只记录路径与校验信息,不得包含原始聊天正文或原始身份。存在错误时不得交付为已完成;`ok: false` 的记录必须如实保留并说明未通过项。
+交付前由 Agent 按 [validation_examples.md](validation_examples.md) 的验收思路自行编写并运行校验,将结果保存为 `.output/validation.json`。记录含 `ok`、`stage`、`errors`、`warnings`、`info` 与机器可读 `ui_checks`;只记录路径与校验信息,不得包含原始聊天正文或原始身份。`ok: true` 仅在所有错误为空且所有必需的 UI 检查均为 `pass` 时成立;任何 `ui_checks[].status` 为 `fail` 或 `unverified` 时必须 `ok: false`,不得写成“全部通过”。`ui_checks` 的字段、覆盖矩阵与无浏览器时的写法见 [validation_examples.md](validation_examples.md) 第 8 节。存在错误时不得交付为已完成;`ok: false` 的记录必须如实保留并说明未通过项。
 
 生成顺序: `output_manifest.json` 可先写 `validation: null`,运行校验并保存 `.output/validation.json`,再把 manifest 的 `validation` 回填为 `"validation.json"`,最后复跑一次确认。这样避免首次运行就因“引用的 validation.json 尚不存在”而自相矛盾。
 
@@ -285,7 +299,7 @@ VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记
 
 ### 4.1 手写静态路线:部署单个形式目录
 
-将任意一个 `.xxx/` 目录复制到静态服务器即可正常运行。所有依赖(CSS/JS/媒体/页面)均在目录内部。
+将任意一个 `.xxx/` 目录复制到静态服务器即可正常运行。所有资源依赖(CSS/JS/媒体/页面)均在目录内部。若该形式含指向 `.whole/chat.html` 的可选导航,单独部署时须让同级 `.whole/` 在相同相对位置可达;不部署 `.whole/` 时应在生成或打包阶段移除该可选入口并重新校验,不得交付悬空链接。
 
 ```text
 # 复制 .pure/ 到服务器
@@ -304,34 +318,37 @@ cp -r html/.pure/ /var/www/chat-analysis/
 └── more/             ← 精彩/神人发言页
 ```
 
-**相对路径保证：** 目录内所有链接(`href`、`src`)均使用相对路径,迁移后无需修改。页面间链接(如首页 → 沟通行为画像)使用 `personality/用户名.html` 格式,资源引用使用 `.assets/style.css` 格式。
+**相对路径保证:** 目录内所有本地 `href` / `src` 均使用相对路径,迁移后无需修改。页面链接按当前页位置计算,资源引用使用 `.assets/style.css` 等相对形式。
 
 ### 4.2 手写静态路线:部署整个 html/ 目录
 
-将整个 `html/` 目录部署到服务器,包含所有形式目录。各形式目录之间没有交叉引用;部署整个 `html/` 不会比部署单个 `.xxx/` 多出任何依赖关系。用户可以选择部署哪些形式目录。
+将整个 `html/` 目录部署到服务器,包含所有形式目录。除 `.full`/`.pure` 指向 `.whole/chat.html` 的可选普通导航外,各形式目录之间没有交叉引用;该导航不计为资源依赖,但要保留入口则目标 `.whole/` 必须可达。用户可以选择部署哪些形式目录。
 
 ### 4.3 手写静态路线:选择性部署多个形式目录
 
-用户可以选择部署任意组合的形式目录,例如只部署 `.full/` 与 `.pure/` 到不同路径。每个目录独立运行,互不依赖。
+用户可以选择部署任意组合的形式目录,例如只部署 `.full/` 与 `.pure/` 到不同路径。每个目录的页面与资源独立运行,互不依赖;含 `.whole` 可选入口的副本需按 4.1 同时提供同级目标或移除入口。
 
 ### 4.4 迁移检查清单
 
 - [ ] 目标 `.xxx/` 目录包含其路线所需的资源子目录(手写静态为 `.assets/` 与 `resources/`;VitePress 为 `assets/` 与 `resources/`)。
-- [ ] 手写静态路线的所有链接为相对路径;VitePress 路线的 `base` 与部署路径一致,或使用 2.x alpha 的 `base: './'`。
-- [ ] 页面内锚点使用裸 `#id`。
-- [ ] 部署后在浏览器中测试: 首页 → 子页面跳转、CSS 加载、媒体显示、主题切换。
+- [ ] 两条路线产出的全部 HTML 中,本地 `href` / `src` 与页面链接均为相对路径,无任何以 `/` 开头的本地引用。
+- [ ] 页面内锚点使用裸 `#id`;协议外链与 `mailto:` 不属于本地资源引用。
+- [ ] 把形式目录部署到 nginx 的任意子路径后,在浏览器中测试首页、分页、CSS、JS、字体、媒体与主题切换。
 - [ ] VitePress 路线在 HTTP(S) 下测试水合与本地搜索;若使用 `file://`,确认只承诺无脚本的阅读与导航。
-- [ ] 无文件系统绝对路径、无 `file://` 引用、无越界路径、无外部请求;VitePress 的根绝对链接仅来自 `base`。
+- [ ] 无文件系统绝对路径、无 `file://` 引用、无越界路径、无未授权外部请求;VitePress 的根绝对链接视为交付失败。
+- [ ] 指向 `.whole/chat.html` 的链接仅出现在 `.full`/`.pure` 的普通导航 `<a>` 中,目标实际存在,路径从形式根首页起为 `../.whole/chat.html` 且每深一级加一个 `../`;未生成 `.whole` 时没有入口或占位链接。
 - [ ] 已按授权脱敏;交付物无原始标识与未清理的媒体元数据。
 - [ ] 未把 `node_modules/`、构建缓存、原始数据或整个 `.output/` 上传为公开报告。
 
 ### 4.5 VitePress 路线的部署要点
-
 - 部署对象是 `.output/html/<形式>/`,不是 `.output/vitepress/`。
-- 稳定 1.x 使用 `/` 或 `/<子路径>/` 的 `base`,并在对应 URL 路径提供服务;产物中的根绝对资源路径需要 HTTP(S) 服务器解析。
-- 2.x alpha 的 `base: './'` 产物可放在任意子路径;`file://` 下只有预渲染内容与链接可用,没有水合与搜索。
+- 合格产物可直接放到 nginx 根路径或 `/chat-analysis/reports/full/` 这类任意子路径。页面、CSS、JS、字体、媒体与分页链接全部按当前页面位置解析,不要求 `base` 与部署路径一致,也不要求为不同挂载点重复构建。
+- 优先使用 2.x alpha 的 `base: './'` 生成相对路径;稳定 1.x 产生根绝对引用时必须取消资源文件名哈希或后处理全部引用并重新验收,否则不得交付。
+- `file://` 下只有预渲染内容与链接可用,没有水合与搜索;相对路径硬门槛仍须满足。
 - 保持 `cleanUrls: false`;若启用,托管平台必须能把 `/foo` 无重定向映射到 `/foo.html`。
 - 详见 [html_output_routes.md](html_output_routes.md) 3.5 与 3.6 节。
+- VitePress 同样只允许 `.full`/`.pure` 的 `.whole` 可选导航例外;构建产物不能输出符合相对路径的普通 `<a>` 时不提供该入口,也不得引入 `.whole` 的资源。
+
 
 ---
 
@@ -375,7 +392,9 @@ html/
 
 - [ ] `chat_stats.json` 与 `md/` 完整,统计一致。
 - [ ] 选中的形式目录齐全,入口存在,无孤立文件。
-- [ ] 手写静态路线的 `.assets/`、`resources/` 与相对链接完整;VitePress 路线的 `dist` 与 `html/<形式>/` 文件一致。
+- [ ] 手写静态路线的 `.assets/`、`resources/` 与相对链接完整;VitePress 路线的 `dist` 与 `html/<形式>/` 文件一致,全部本地 HTML 引用为相对路径且目标存在。
+- [ ] `.full` 的每个敏感标记独立转为 details;`.pure` 只移除敏感块,普通引用、范围声明、名言原话与事件正文未丢失;没有用 `^>` 删除全部引用块。
+- [ ] `validation.json` 的 `ui_checks` 覆盖首页、代表正文、已启用可选页与桌面/移动视口;存在 `fail`/`unverified` 时 `ok` 为 `false` 且交付说明未写“全部通过”。
 - [ ] `output_manifest.json` 与实际输出一致;`entry` 指向存在的文件。
 - [ ] `README.ai.md` 已生成且包含路线、入口与复用说明。
 - [ ] `.cache/` 已清理;VitePress 构建缓存已清理;`node_modules/` 未被列为交付物。

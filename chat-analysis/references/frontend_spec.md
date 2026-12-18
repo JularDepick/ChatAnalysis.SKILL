@@ -34,13 +34,13 @@
 
 ## 1. 技术约束
 
-本节设计系统用于 **手写静态路线(默认)**。VitePress 路线的源布局、构建、`base` 与主题/布局限制见 [html_output_routes.md](html_output_routes.md);两条路线共用安全、可访问性与脱敏要求。
+本节设计系统用于 **手写静态路线(`static`)**。完整报告视觉以手写 `static` 为准:五套主题色板、四套布局、排行榜、统计大数带、证据边注与离线完整交互按本节实现。VitePress 默认主题只承诺文档式导航、侧栏、本地搜索与默认外观,不自动等价于本节设计;请求的 Magazine/Wide/Compact 或完整 Apple/五主题未实现时不得记为已实现。VitePress 路线的源布局、构建、`base` 与主题/布局限制见 [html_output_routes.md](html_output_routes.md);两条路线共用安全、可访问性与脱敏要求。
 
 - **技术栈：** 手写静态路线为纯 HTML + CSS + JS,零外部依赖(无框架、无 CDN、无字体服务);VitePress 路线在构建期使用 Node.js 与 VitePress,产物仍是静态文件。
-- **独立部署：** 每个 `.xxx/` 形式目录完全自包含(手写静态为 `.assets/` + `resources/` + 页面;VitePress 为 `assets/` + `resources/` + 页面),可单独部署到任意静态服务器。
-- **相对路径：** 手写静态路线的所有链接、引用使用相对路径,禁止绝对路径、`file://` 协议、硬编码域名;VitePress 路线仅允许由 `base` 配置生成的站点根相对资源路径或 `base: './'` 的相对路径。
+- **独立部署：** 每个 `.xxx/` 形式目录的页面与资源完全自包含(手写静态为 `.assets/` + `resources/` + 页面;VitePress 为 `assets/` + `resources/` + 页面),可单独部署到任意静态服务器。唯一允许的跨形式导航是 `.full`/`.pure` 指向实际生成 `.whole/chat.html` 的可选普通 `<a>` 链接,不得因此引用 `.whole` 的任何资源;详见 4.7 与 [html_output_routes.md](html_output_routes.md)。
+- **相对路径硬门槛:** 两条路线产出的 HTML 内所有本地 `href` / `src` 与页面链接必须使用相对路径,目标是脱离构建路径与部署路径后仍可解析。禁止根绝对路径、`file://` 协议和硬编码域名;VitePress 优先用 `base: './'`,根绝对产物必须重建或后处理,不得交付。协议外链、`#` 锚点与 `mailto:` 不属于本地资源引用。
 - **浏览器存储：** 允许使用 `localStorage` 持久化用户偏好(主题切换);手写静态路线使用 `theme` 键,VitePress 使用自带的 `vitepress-theme-appearance` 键。
-- **路线边界:** VitePress 路线不能自动获得本规范的五套主题色板、四套布局、排行榜与面包屑组件;需要自定义 Vue 主题或组件才能近似实现。若要求完全一致,选择手写静态路线。
+- **路线边界:** VitePress 默认主题不能自动获得本规范的五套主题色板、四套布局、排行榜、统计大数带与面包屑等报告专用组件;需要真正自定义 Vue 主题或组件才可能近似,仅改品牌色不等于实现。请求的布局/主题若未实现,不得写成已实现或记入 `design.effective`;清单统一按 [html_output_routes.md](html_output_routes.md) 3.9 的 `design.requested` / `design.effective` / `design.differences` 记录并披露差异。
 
 ---
 
@@ -759,9 +759,15 @@ summary { cursor: pointer; min-height: var(--tap-min); padding-block: 12px; }
 
 ### 4.7 完整聊天记录入口按钮
 
+仅当用户明确要求生成完整聊天记录长页且 `html/.whole/chat.html` 实际生成时,才可输出本入口。`.full`/`.pure` 页面是唯一允许链接 `.whole` 的形式,且只允许普通导航 `<a>`;不得引用 `.whole` 的 CSS、JS、图片、数据或用 iframe 嵌入,其他形式之间仍禁止互链,`.whole` 也不得反向链接其他形式。未生成目标时不得输出按钮、占位链接或为提供入口自行生成 `.whole`。
+
+下面是形式根首页的写法(当前文件位于 `.full/index.html` 或 `.pure/index.html`):
+
 ```html
-<a class="btn-whole-page" href=".whole/chat.html">查看完整聊天记录</a>
+<a class="btn-whole-page" href="../.whole/chat.html">查看完整聊天记录</a>
 ```
+
+从页面所在目录计算相对路径:形式根首页为 `../.whole/chat.html`,更深层每增加一级目录再增加一个 `../`。例如 `.full/analyse/index.html` 用 `../../.whole/chat.html`,`.full/analyse/basic/index.html` 用 `../../../.whole/chat.html`;`.pure` 同理。不得使用少一级的 `../` 或把入口写成相对形式根的 `.whole/chat.html`。
 
 ```css
 .btn-whole-page {
@@ -1095,7 +1101,7 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 
 ## 10. 可访问性与稳健性基线
 
-以下为必须项,同时适用于手写静态(默认)与 VitePress 路线;实现片段见 3.2、4.x 与 5.x。VitePress 默认主题已内建的部分不重复实现,仍不足的按 [html_output_routes.md](html_output_routes.md) 3.7 在交付说明中写明。
+以下为必须项,同时适用于手写静态(`static`)与 VitePress 路线;实现片段见 3.2、4.x 与 5.x。VitePress 默认主题已内建的部分不重复实现,仍不足的按 [html_output_routes.md](html_output_routes.md) 3.7 在交付说明中写明。
 
 ### 页面、语义与键盘
 
@@ -1171,7 +1177,7 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 
 ## 11. VitePress 路线的设计映射
 
-> 以下是可选近似做法;最低要求与差异披露以 [html_output_routes.md](html_output_routes.md) 3.7 节为准。VitePress 路线不套用 2.1 的手写静态 token 与 2.4 的 `theme.js`,不得把 `data-theme` 或 `theme.js` 注入其页面。
+ > **完整报告视觉以手写 `static` 为准。** VitePress 默认主题是文档站,不自动等价于本规范的五套主题、四套布局、报告组件、证据边注或离线完整交互;请求的布局/主题未实现时不得记为已实现。以下是可选近似做法,最低要求与差异披露以 [html_output_routes.md](html_output_routes.md) 3.7 节为准。VitePress 路线不套用 2.1 的手写静态 token 与 2.4 的 `theme.js`,不得把 `data-theme` 或 `theme.js` 注入其页面。
 
 - **主题:** 使用 VitePress 默认主题的 `appearance`(自动/浅色/暗色),通过 `.vitepress/theme/custom.css` 覆盖 `--vp-c-brand-1`、`--vp-c-brand-2` 等变量近似所选色板;不直接复用 `frontend_spec.md` 2.3 节的 `--accent` 等变量。
 - **布局:** `Standard` 可近似默认文档布局;`Wide`、`Magazine`、`Compact` 需要自定义主题或布局,默认不保证等价。
@@ -1180,6 +1186,7 @@ Magazine 首页双栏只用于互相独立的分类入口;每项用上方一条�
 - **交互:** 2.x alpha 的 `base: './'` 在 `file://` 下无水合,搜索与主题切换不可用;需在 HTTP(S) 下验证。
 - **事件时间线:** 手写静态的 `more/event-timeline/index.html` 与双轴组件在 VitePress 中需以 Markdown 表格/列表或自定义 Vue 组件实现;不得把聊天原文写入模板,`events.json` 放 `public/more/event-timeline/`。
 - **安全:** 不得把聊天原文直接作为 Vue 模板/原始 HTML;禁止 `v-html`。详见 [security.md](security.md) 与 [html_output_routes.md](html_output_routes.md)。
+- **请求与生效:** 清单按 [html_output_routes.md](html_output_routes.md) 3.9 的 `design.requested` / `design.effective` 记录请求值与实际生效值,不得另造另一套字段。VitePress 无真正自定义主题时,`design.effective` 固定为 `vitepress-default-docs` / `vitepress-default`;用户请求的 Magazine、Apple 等只能留在 `design.requested`。请求与生效不同或仅部分满足时,`design.differences` 必须非空,并在 `README.ai.md` 逐项披露。
 
 ---
 

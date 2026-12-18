@@ -102,3 +102,32 @@ for q in maxims['quotes']:
 - 将运行日期、规则版本、检查项与结果写入 `.output/validation.json`(新任务必需);可在 `README.ai.md` 中引用该记录。`output_manifest.json` 的 `validation` 可先写 `null`,生成记录后回填为 `"validation.json"` 并复跑确认。
 - 机器校验不能证明语义结论正确;引文是否支持主张、语气与反例仍需抽样复核。
 - 未执行或未通过的检查项须如实披露,不得写成“已通过”。
+
+### 7.1 UI 验收证据结构
+
+`validation.json` 中如有 `ui_checks`,每项至少包含 `id`、`status`、`viewport`、`theme`、`access`、`evidence` 与 `notes`:
+
+- `status`: `pass`、`fail` 或 `unverified`。任一必检项为 `fail` 或 `unverified` 时,顶层 `ok` 不得为 `true`,交付说明不得写“全部通过”。
+- `viewport`: 视口尺寸,例如 `1440x1000`、`768x1024`、`375x812`。
+- `theme`: 浅色或暗色;VitePress 默认外观只记为 `vitepress-default`。
+- `access`: `http`、`file` 或 `none`;未真实打开页面时写 `none` 并将状态标为 `unverified`。
+- `evidence`: 截图路径或计算样式、DOM 计数等测量值;没有证据不得写 `pass`。
+
+最小必检覆盖首页、一篇代表正文与一个已启用可选页,并至少各检查桌面与移动视口。静态可判项(唯一 `h1`、skip-link、`main#main-content`、表格 `caption`/`scope`、`.table-scroll`、敏感块独立 `<details>`、路线 `design.effective` 与请求一致)可写入机器校验;对比度、键盘焦点、打印、缩放、读屏与浏览器水合属于人工复核,无对应能力时写 `unverified`。
+
+```json
+{
+  "ok": false,
+  "ui_checks": [
+    {
+      "id": "home-desktop",
+      "status": "unverified",
+      "viewport": "1440x1000",
+      "theme": "light",
+      "access": "none",
+      "evidence": null,
+      "notes": "当前环境无浏览器截图工具,未做视觉验收"
+    }
+  ]
+}
+```
