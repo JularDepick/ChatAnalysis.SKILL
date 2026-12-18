@@ -89,6 +89,8 @@ This SKILL is not a standalone program — it is a "skill pack" for Agents to lo
 1. **Obtain** — Clone or download this repository; the `chat-analysis/` directory inside is the SKILL itself
 2. **Register** — Place the `chat-analysis/` directory into the skill directory agreed by your Agent platform (common locations include Claude Code's `.claude/skills/` or `~/.claude/skills/`, the cross-client `.agents/skills/`, and Gemini CLI's `.gemini/skills/`; see your platform docs), or import it in the platform's own way
 
+Official skill packages are also available from [GitHub Releases](https://github.com/JularDepick/ChatAnalysis.SKILL/releases). Each asset is named `chat-analysis-<tag_name>.zip`; after extraction, the top-level directory is `chat-analysis/`, with `SKILL.md` as its entry point.
+
 ```bash
 # Clone the repository
 git clone https://github.com/JularDepick/ChatAnalysis.SKILL.git

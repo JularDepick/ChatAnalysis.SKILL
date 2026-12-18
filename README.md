@@ -89,6 +89,8 @@
 1. **获取** — 克隆或下载本仓库,其中的 `chat-analysis/` 目录即 SKILL 本体
 2. **注册** — 将 `chat-analysis/` 目录放置到 Agent 平台约定的技能目录中(常见位置: Claude Code 的 `.claude/skills/` 或 `~/.claude/skills/`,跨客户端约定的 `.agents/skills/`,Gemini CLI 的 `.gemini/skills/`;具体见平台文档),或在平台界面中按平台方式导入
 
+正式版技能包也可从 [GitHub Releases](https://github.com/JularDepick/ChatAnalysis.SKILL/releases) 下载,文件名为 `chat-analysis-<tag_name>.zip`。解压后顶层为 `chat-analysis/` 目录,入口为其中的 `SKILL.md`。
+
 ```bash
 # 克隆仓库
 git clone https://github.com/JularDepick/ChatAnalysis.SKILL.git
