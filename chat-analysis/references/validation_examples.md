@@ -136,6 +136,15 @@ for q in maxims['quotes']:
 
 ---
 
+### 7.2 分析深度复核
+
+深度检查是语义复核,不能靠关键字数量或模板存在代替。对每个分析型报告,读主发现及其上下文,按 [play_guide.md](play_guide.md) 的“分析深度阶梯”记录: 事实是否可回查,模式是否与同口径基线比较,解释是否至少有一个证据支持的说明与替代解释,边界是否包括反例/未找到反例的范围。机器可核对分母、引文、数值一致性;不能核对的推论写人工或模型复核结果,未做写 `unverified`。
+
+- 只有表格、栏目或定义复述,却读不出一句这份聊天独有的判断,记 fail。
+- 把同一事实换几个指标重复、只给形容词、把单次观察写成规律、或结论换成任何群都成立,记 fail。
+- 报告已明确标为描述性、因样本不足不解释,并把证据与限制写清,可通过;不得为了显得深入而补无据推断。
+- 纯回看/展示型的敏感内容大赏与完整长页按完整性与上下文核对,不套用分析型报告的解释层要求。
+
 ## 8. 交付体系隔离验收
 
 交付体系只有两类: `.output/md/` 整棵目录与每个选中的 `.output/html/<形式>/` 目录。每个体系分别验收,不得用整个 `.output/` 或整个 `html/` 通过来替代。
@@ -148,6 +157,7 @@ for q in maxims['quotes']:
 - [ ] 全部交付文件 grep 不到内部产物名: `chat_stats.json`、`normalized.jsonl`、`conversion_report.json`、`deep_analysis.json`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`、`.cache/` 等;无 `stats_path`,无“数据来源: ...”一类外部数据来源标注,也无指向 `.output` 内部或体系外的数据来源路径。
 - [ ] 全部引用目标均位于该体系根内: 无根绝对路径、盘符、UNC、`file://`、`../` 越界。`../` 在子目录内回指体系根是合法的,逐个解析后越过体系根才判失败。
 - [ ] 无外部资源或外部数据请求: 无 CDN、在线字体、`@import`、第三方脚本或远程数据;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。
+- [ ] Phase 1 授权前未为私有目录写工作区;`.agent/`、`.agents/`、`temp/` 未被任何交付体系、manifest 或发布包引用;`temp/` 旧材料已移入 `temp/.trash/`,未直接删除用户材料。
 - [ ] 事件时间线的 `events.json` 位于同形式 `more/event-timeline/events.json`,名言的 `maxims.json` 位于同形式 `more/maxims/maxims.json`,均由页内相对引用;不得指向 `.output/event_timeline/`、`.output/maxims/` 等内部原文件。
 - [ ] 启用敏感内容大赏时: `output_manifest.json` 的 `sensitive_award.enabled` 为 `true`,`detail_mode` 等于用户明确选择(`full_details` 或 `categories_only`),`pages` 指向实际生成页面;未选或缺失不得以默认补齐。
 - [ ] `full_details`: `.sensitive` 页面与 `.parts` 敏感分块实际包含敏感原文、链接文本、上下文等真实细节(可用源标注原文抽样逐字核对),不是只有类别计数或 AI 概括;敏感 details 独立、警告可见、原文已转义、外部链接仅为文本。
