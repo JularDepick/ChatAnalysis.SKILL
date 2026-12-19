@@ -35,15 +35,20 @@ chat-analysis/
 │   ├── methodology.md
 │   ├── output_structure.md
 │   ├── personality_guide.md
+│   ├── play_guide.md
 │   ├── play_statistics.md
 │   ├── presentation_guide.md
 │   ├── script_writing_guide.md
 │   ├── security.md
 │   ├── sensitive_content.md
+│   ├── startup_flow.md
+│   ├── subagent_guide.md
 │   ├── text_plays.md
 │   ├── topic_patterns.md
 │   └── validation_examples.md
 ```
+
+Before execution read [startup_flow.md](references/startup_flow.md) and [presentation_guide.md](references/presentation_guide.md); see [play_guide.md](references/play_guide.md) for the meaning and appeal of every play, and [subagent_guide.md](references/subagent_guide.md) for sub-agent dispatch and acceptance.
 
 ## Output Contract
 

@@ -11,7 +11,7 @@
 
 </div>
 
-A deep analysis tool for chat records. Feed in raw chat data, get back structured statistical reports, personality profiles, topic breakdowns, and curated highlights — all rendered as browsable HTML pages. The whole process is guided step by step by an AI assistant (Agent) — no coding required.
+A deep analysis tool for chat records. Feed in raw chat data, get back structured statistical reports, communication behavior profiles, topic breakdowns, and curated highlights — all rendered as browsable HTML pages. The whole process is guided step by step by an AI assistant (Agent) — no coding required.
 
 ---
 
@@ -23,7 +23,7 @@ Raw chat data ──→ Parsing & Stats ──→ Deep Analysis Reports ──�
                    │                    ├─ Statistical (5)        └─→ HTML (recommended)
                    │                    ├─ Comprehensive (4)          ├─ 5 preset themes
                    │                    ├─ Topic reports (N)          ├─ Light / dark mode
-                   │                    ├─ Personality profiles       ├─ TOP N leaderboard
+                   │                    ├─ Communication behavior profiles       ├─ TOP N leaderboard
                    │                    ├─ Highlights / Legends       ├─ Breadcrumb nav
                    │                    └─ Chat Adventures (opt.)     └─ Responsive layout
                    └─ Message stats, time distribution, word freq,
@@ -148,11 +148,11 @@ In group chat mode, you will be asked additionally:
 - Side-by-side statistics comparison
 - Relationship dynamics analysis
 - Topic reports
-- Dual personality profiles
+- Dual communication behavior profiles
 
 **Group chat:**
 - Homepage title (group name) + TOP N activity leaderboard (clickable to jump to profiles)
-- Personality profiles per user
+- Communication behavior profiles per user
 - Topic reports
 - Highlights / Legends showcase pages (optional)
 - Sender message-volume tiers
@@ -212,7 +212,7 @@ workdir/
     │   ├── analyse/              ← Statistical analysis (when grouped)
     │   ├── report/               ← Comprehensive reports
     │   ├── topic/                ← Topic reports
-    │   ├── personality/          ← Personality profiles
+    │   ├── personality/          ← Communication behavior profiles
     │   ├── brilliant.md          ← Highlights
     │   ├── legendary.md          ← Legends
     │   └── adventures/           ← Chat Adventures (optional)
@@ -224,7 +224,7 @@ workdir/
         │   ├── analyse/          ← Statistical analysis
         │   ├── report/           ← Comprehensive reports
         │   ├── topic/            ← Topic reports
-        │   ├── personality/      ← Personality profiles
+        │   ├── personality/      ← Communication behavior profiles
         │   ├── adventures/       ← Chat Adventures
         │   │   ├── index.html    ← Entry page (user list / navigation)
         │   │   └── <user>.html
@@ -298,7 +298,7 @@ Generates a single-page HTML with all messages, browsable along the timeline. Me
 
 ### Event Timeline
 
-Built-in optional play (off by default; available for private and group chats when explicitly selected). Identifies evidenced events from normalized chat records; each event has a neutral title, an evidence-based summary, and a complete, untruncated chat fragment (with message_id, time, and sender alias). It provides two views: a time axis with each event's start/end, duration, overlaps and gaps, and an event axis with the multiple active intervals of the same event. Outputs `.output/event_timeline/events.json`, `.output/md/event-timeline.md`, and `html/<form>/more/event-timeline/index.html`; that page and its same-directory `events.json` copy belong to the same form system and are referenced by page-relative links. See [Event Timeline specification](chat-analysis/references/event_timeline.md).
+Built-in optional play (off by default; available for private and group chats when explicitly selected). Identifies evidenced events from normalized chat records; each event has a neutral title, an evidence-based summary, and a complete, untruncated chat fragment; the data layer keeps message_id, time and sender alias, while pages follow the presentation guide: one local time at the head of each continuous group only, never a visible message_id. It provides two views: a time axis with each event's start/end, duration, overlaps and gaps, and an event axis with the multiple active intervals of the same event. Outputs `.output/event_timeline/events.json`, `.output/md/event-timeline.md`, and `html/<form>/more/event-timeline/index.html`; that page and its same-directory `events.json` copy belong to the same form system and are referenced by page-relative links. See [Event Timeline specification](chat-analysis/references/event_timeline.md).
 
 ### People Cards
 
@@ -310,11 +310,11 @@ Built-in optional play (off by default). Turns text-only chat statistics into a 
 
 ### Maxim Extraction
 
-Built-in optional play (off by default). Extracts philosophical or experiential remarks from qualified human text, records the speaker alias, verbatim quote and message_id, and adds a normalized interpretation labeled AI-generated (explicitly not the speaker's true intent). See [Text-only play specification](chat-analysis/references/text_plays.md).
+Built-in optional play (off by default). Extracts philosophical or experiential remarks from qualified human text, records the speaker alias, verbatim quote and message_id in the data layer (the page does not show internal IDs), and adds a normalized interpretation labeled AI-generated (explicitly not the speaker's true intent). See [Text-only play specification](chat-analysis/references/text_plays.md).
 
-## Default Configuration and Display Options
+## Recommended Configuration and Display Options
 
-The following are default group-chat settings or default display options in html/all mode; they are not opt-in plays that are off by default:
+The following are recommended group-chat settings or display options for html/all mode; they are not opt-in plays that are off by default:
 
 ### TOP N Leaderboard + Sender Message-Volume Tiers
 
@@ -364,7 +364,7 @@ Analysis output includes multiple form directories, each handling sensitive cont
 
 - **`.full/`** — Full version (default). Serious illegal/pornographic content is automatically collapsed with `<details>` (HTML) or wrapped in comment markers (Markdown); general sensitive content (controversial remarks, etc.) stays in the main text with warning blockquotes containing visible warning text (Markdown / HTML)
 - **`.pure/`** — Clean version. Automatically removes serious sensitive blocks, derived from `.full/`
-- **`.sensitive/`** — Sensitive content showcase (optional; only when the user explicitly requests it). Generated at the user-selected display depth: `full_details` shows real sensitive source text, link text, context and message IDs; `categories_only` shows only categories, counts and positions. It no longer contains only markers by default
+- **`.sensitive/`** — Sensitive content showcase (optional; only when the user explicitly requests it). Generated at the user-selected display depth: `full_details` shows real sensitive source text, link text and context (internal message IDs stay only in non-visible attributes); `categories_only` shows only categories, counts and positions. It no longer contains only markers by default
 - **`.parts/`** — Chunked output (optional; part of the sensitive content showcase module). Full content split into chunks; sensitive chunks follow the selected display depth (`full_details` includes original details, `categories_only` contains no sensitive source text)
 - **`.whole/`** — Full chat record long page (optional). All messages in a single-page HTML; an independent optional form, independently deployable and never linked with other forms
 

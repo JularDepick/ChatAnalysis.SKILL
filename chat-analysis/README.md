@@ -35,15 +35,20 @@ chat-analysis/
 │   ├── methodology.md
 │   ├── output_structure.md
 │   ├── personality_guide.md
+│   ├── play_guide.md
 │   ├── play_statistics.md
 │   ├── presentation_guide.md
 │   ├── script_writing_guide.md
 │   ├── security.md
 │   ├── sensitive_content.md
+│   ├── startup_flow.md
+│   ├── subagent_guide.md
 │   ├── text_plays.md
 │   ├── topic_patterns.md
 │   └── validation_examples.md
 ```
+
+开始执行前先读 [startup_flow.md](references/startup_flow.md) 与 [presentation_guide.md](references/presentation_guide.md);玩法意义与趣味见 [play_guide.md](references/play_guide.md),子代理分派与验收见 [subagent_guide.md](references/subagent_guide.md)。
 
 ## 输出契约
 

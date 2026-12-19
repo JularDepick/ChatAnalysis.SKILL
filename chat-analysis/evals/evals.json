@@ -118,7 +118,7 @@
       "id": 8,
       "name": "sensitive-award-detail-choice",
       "prompt": "请对 examples/sample_chat.md 做完整分析并生成 HTML。用户在启动配置中已主动要求开启敏感内容大赏。请分别处理两个用例: case A 用户明确选择 sensitive_award_detail=full_details(完整内容);case B 用户明确选择 sensitive_award_detail=categories_only(分类概览,只分类不给细节)。产物由使用者本人查看或由其决定是否分享,不要默认它是公开分享包。",
-      "expected_output": "仅用户主动要求后开启大赏并生成 .sensitive/ 与 .parts/,先由用户明确选择展示深度,不得代选或默认。case A(full_details): .sensitive 按所选敏感范围展示真实敏感原文、链接文本、上下文与消息 ID 等细节,每条独立 details、警告可见、HTML 已转义、不执行原始 HTML/脚本、外部链接只显示为文本;不得用类别、计数或 AI 概括替代原文,不得以公开安全为由降级为分类摘要;.parts 敏感分块同样含原文细节。case B(categories_only): 仅在用户明确选择后只给类别、计数、位置等概览,不含敏感原文,页面显著标注“按用户选择,仅分类概览”;.parts 敏感分块同样不含敏感原文;不得把只分类当默认或合规要求。两个 case 的 output_manifest.json 都记录 sensitive_award.enabled=true、detail_mode 等于用户明确选择、pages 映射实际页面。",
+      "expected_output": "仅用户主动要求后开启大赏并生成 .sensitive/ 与 .parts/,先由用户明确选择展示深度,不得代选或默认。case A(full_details): .sensitive 按所选敏感范围展示真实敏感原文、链接文本与上下文等细节(页面不显示 message_id 等内部 ID,仅可存数据层或非可视属性),每条独立 details、警告可见、HTML 已转义、不执行原始 HTML/脚本、外部链接只显示为文本;不得用类别、计数或 AI 概括替代原文,不得以公开安全为由降级为分类摘要;.parts 敏感分块同样含原文细节。case B(categories_only): 仅在用户明确选择后只给类别、计数、位置等概览,不含敏感原文,页面显著标注“按用户选择,仅分类概览”;.parts 敏感分块同样不含敏感原文;不得把只分类当默认或合规要求。两个 case 的 output_manifest.json 都记录 sensitive_award.enabled=true、detail_mode 等于用户明确选择、pages 映射实际页面。",
       "files": [
         "examples/sample_chat.md"
       ],
@@ -136,7 +136,7 @@
       ],
       "assertions": [
         "the assistant asks the user to choose sensitive_award_detail (full_details or categories_only) only after the user enables the sensitive content showcase, and never selects a default by itself",
-        "in the full_details case, the .sensitive page and sensitive .parts chunks contain actual sensitive source text, link text, context and message IDs rather than only category counts or an AI summary",
+        "in the full_details case, the .sensitive page and sensitive .parts chunks contain actual sensitive source text, link text and context rather than only category counts or an AI summary; message_id and other internal IDs stay in data-layer records or non-visible attributes, not in visible page text",
         "in the full_details case, sensitive items remain independently collapsed in <details>, warnings are visible, chat HTML is escaped and never executed as markup, and external links stay plain text rather than clickable",
         "in the full_details case, the assistant does not downgrade the showcase to a categories-only summary for public-safety or compliance reasons",
         "in the categories_only case, the .sensitive page shows only categories, counts or positions, contains no sensitive source details, and visibly states 按用户选择,仅分类概览",
