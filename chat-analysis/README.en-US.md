@@ -45,10 +45,29 @@ chat-analysis/
 │   ├── subagent_guide.md
 │   ├── text_plays.md
 │   ├── topic_patterns.md
-│   └── validation_examples.md
+│   ├── validation_examples.md
+├── ui/
+│   ├── README.md
+│   ├── body.html
+│   ├── base.css
+│   ├── preview.html
+│   ├── preview.js
+│   ├── themes/
+│   │   ├── apple.css
+│   │   ├── nord.css
+│   │   ├── dracula.css
+│   │   ├── gruvbox.css
+│   │   └── solarized.css
+│   └── layouts/
+│       ├── standard.css
+│       ├── wide.css
+│       ├── magazine.css
+│       └── compact.css
 ```
 
 Before execution read [startup_flow.md](references/startup_flow.md) and [presentation_guide.md](references/presentation_guide.md); see [play_guide.md](references/play_guide.md) for the meaning and appeal of every play, and [subagent_guide.md](references/subagent_guide.md) for sub-agent dispatch and acceptance.
+
+The development-time UI reference is in [ui/README.md](ui/README.md): `body.html` is the semantic skeleton without CSS/JS links, and `base.css`, `themes/` and `layouts/` are adjustable references. Humans can open [ui/preview.html](ui/preview.html) to switch five themes, four layouts and light/dark; this is not a report delivery template. After Phase 1 authorization, the Agent copies `ui/` to `.output/ui-preview/` and points the user to `.output/ui-preview/preview.html` when previews are requested.
 
 ## Output Contract
 

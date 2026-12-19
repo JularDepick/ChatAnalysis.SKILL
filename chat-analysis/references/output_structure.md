@@ -71,6 +71,7 @@
 | `.output/validation.json` | 新任务必需 | Agent 按 validation_examples.md 自行校验后保存的最终校验记录;仅内部使用;含 `ok`、`stage`、`errors`、`warnings`、`info` 与机器可读 `ui_checks` |
 | `.output/scripts/` | 正式保留 | 运行时生成的解析、统计、渲染脚本,供增量分析复用;不得被交付引用 |
 | `.output/.cache/` | 任务结束应清理 | 临时文件与中间产物 |
+| `.output/ui-preview/` | Phase 1 授权后复制 | 技能包 `ui/` 的原样副本;开发期 UI 样式参考与人类预览,不是交付体系,不得被报告引用 |
 | `.output/vitepress/` | 仅 VitePress 路线 | 源、依赖、缓存、`dist` 构建产物;不是交付体系,发布目录也不得引用它 |
 | `.output/event_timeline/`、`.output/maxims/` | 仅对应玩法启用时 | 原始事件账本或名言数据,只作生成期数据源;HTML 形式内的自包含副本才是交付内容 |
 | `data/` | 输入 | 原始数据,只读;不属于任何交付体系 |
@@ -102,6 +103,7 @@ workdir/                          — 工作目录
     ├── validation.json           ← [内部] 最终校验记录(必需)
     ├── scripts/                  ← [内部] 运行时生成的脚本(正式保留)
     ├── .cache/                   ← [内部] 临时文件/中间产物(任务完成后清理)
+    ├── ui-preview/               ← [内部] 技能包 ui/ 副本;人类打开 preview.html 预览样式
     ├── md/                       ← Markdown 交付体系(Phase 2 核心输出)
     │   ├── *.md                  ← 扁平模式下所有 .md 直接在此目录
     │   ├── event-timeline.md     ← (可选)事件时间线报告;启用时始终在 md/ 根目录
@@ -181,7 +183,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 ### .output/ — 输出根目录
 
-- 隐藏目录,所有产出均在此下。只有 `md/` 与每个选中的 `html/<形式>/` 属于人类可读交付体系;`chat_stats.json` 等其余条目都是内部产物,只可在生成期读取与内部核对,不得被交付正文、页面或数据文件引用、链接或标注为数据来源。
+- 隐藏目录,所有产出均在此下。只有 `md/` 与每个选中的 `html/<形式>/` 属于人类可读交付体系;`chat_stats.json` 等其余条目都是内部产物,只可在生成期读取与内部核对,不得被交付正文、页面或数据文件引用、链接或标注为数据来源。`.output/ui-preview/` 是例外性质的预览辅助,仅供人查看样式,同样不是交付体系,不得被报告引用。
 - 原始身份到别名的映射不写入 `.output/`;交付前按 `security.md` 扫描。
 
 ### .output/normalized/ — 标准输入与转换报告
@@ -249,6 +251,13 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 - 任务过程中所有临时文件和中间产物统一写入此目录。
 - Phase 3 完成后清理;VitePress 的构建缓存位于 `.output/vitepress/cache/`,同样在任务结束后清理。
+
+### .output/ui-preview/ — 开发期样式预览
+
+- Agent 在 Phase 1 获得授权后,把技能包 `ui/` 原样复制到 `.output/ui-preview/`;保持 `body.html`、`base.css`、`themes/`、`layouts/`、`preview.html` 与 `preview.js` 的相对结构不变。
+- 用户要求预览时,告知用户可打开 `.output/ui-preview/preview.html`;其中结构、主题和布局是开发参考,按钮只供人类预览,不是报告模板。
+- 该目录不是 `md/` 或 `html/<形式>/` 的一部分,不得被报告、输出清单或数据文件引用,不参与交付隔离验收;不得复制到任何选中的形式目录内。
+- 仅含技能包自带的示例文案与样式资源,不含真实聊天数据。
 
 ### .output/event_timeline/ — 可选事件账本
 
@@ -342,6 +351,7 @@ VitePress 路线把 `html_route` 设为 `vitepress`,并在 `vitepress` 对象记
 - 该文件是内部维护说明,不是交付体系,不得被 MD 或 HTML 引用、链接或标注为数据来源。
 - 说明实际输出模式与 HTML 路线;VitePress 路线写明 Node 版本要求、安装是否获授权、`base`、`dist` 与发布目录、预览命令、自定义主题与设计系统的实现及验收、`design.requested` 与 `design.effective` 的对应,以及 `node_modules/` 不属于交付物。
 - 数据来源不得包含绝对路径或未脱敏原始标识。
+- 写明 `.output/ui-preview/preview.html` 是否已按流程复制,并注明它只是预览辅助,不是交付体系。
 
 ---
 

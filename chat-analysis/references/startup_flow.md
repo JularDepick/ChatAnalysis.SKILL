@@ -38,7 +38,7 @@
 | 只读预检 | 无需答复;输入不清时须得到澄清 | 待澄清 | 只读样例、探测容器与结构、元数据;不写工作区 |
 | 启动确认 | 明确接受 TOKEN 警告与 AI 声明并确认启动 | 待启动确认 | 发送启动确认卡;不得写工作区、发配置字段或执行分析 |
 | 一次配置卡 | 每个必答字段均有明确选择,且含独立的 Phase 1 授权字段 | 待配置确认(逐项列出缺项)或待 Phase 1 授权 | 发一张配置卡;不得创建 `.output/`、复制数据或运行分析脚本 |
-| Phase 1 授权与执行 | 配置全部明确,且用户明确授权 Phase 1 | 待 Phase 1 授权 | 初始化已确认的目录、复制或迁移数据、运行规范化与统计脚本 |
+| Phase 1 授权与执行 | 配置全部明确,且用户明确授权 Phase 1 | 待 Phase 1 授权 | 初始化已确认的目录、复制技能包 `ui/` 为 `.output/ui-preview/`、复制或迁移数据、运行规范化与统计脚本 |
 | Phase 1 完成确认 | 明确确认 Phase 1 结果并同意进入 Phase 2;html/all 同时明确选输出形式 | 待 Phase 1 完成确认 | 报告扫描与校验结果、呈现待选输出形式;不得进入 Phase 2 |
 | Phase 2 | 以上一门的明确确认为进入条件,无新增必答 | 待 Phase 1 完成确认 | 按确认的玩法分派子代理并生成报告 |
 | Phase 2 完成确认 | 明确确认报告范围、分母与未达门槛项,并同意进入 Phase 3 | 待 Phase 2 完成确认 | 报告完成情况;不得开始渲染和清理 |
@@ -235,7 +235,7 @@ route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_r
   {
     "id": "phase1_authorization",
     "header": "Phase 1 授权",
-    "question": "是否确认以上配置并授权执行 Phase 1(初始化目录、复制或迁移数据、运行规范化与统计脚本)?此授权不代替任何未答配置字段。",
+    "question": "是否确认以上配置并授权执行 Phase 1(初始化目录、复制 ui/ 为 .output/ui-preview/ 预览、复制或迁移数据、运行规范化与统计脚本)?此授权不代替任何未答配置字段。",
     "options": [
       {"label": "确认配置并授权 Phase 1", "description": "仅授权 Phase 1;进入 Phase 2 仍需另行完成确认"},
       {"label": "暂不授权 Phase 1", "description": "停在待 Phase 1 授权"}
@@ -266,8 +266,13 @@ route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_r
   {
     "id": "layout",
     "header": "布局",
-    "question": "选择报告布局;两条路线可选范围与验收相同。",
-    "options": [{"label": "Standard(推荐)"}, {"label": "Wide"}, {"label": "Magazine"}, {"label": "Compact"}]
+    "question": "选择适配你的浏览器设备端的报告布局;布局只改变容器宽度、导航与间距,不改变字号和内容。",
+    "options": [
+      {"label": "Standard(推荐)", "description": "桌面、笔记本常规单栏阅读;手机端自适应"},
+      {"label": "Wide", "description": "宽屏桌面与大显示器;1024px 以上显示右侧目录,窄屏折叠目录"},
+      {"label": "Magazine", "description": "桌面、平板的首页双栏分类入口;手机单列,内页单栏"},
+      {"label": "Compact", "description": "桌面、小屏的高密度快速浏览;只压缩间距,不缩小字号"}
+    ]
   },
   {
     "id": "whole_chat_page",
@@ -366,7 +371,7 @@ route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_r
 
 只有启动确认已完成、配置全部明确且 `phase1_authorization` 已被明确选择时,才可以:
 
-- 创建用户已确认的目录、初始化 `.output/`;原始数据在根目录时按配置卡已说明并获同意的迁移方案创建 `data/` 并移入。
+- 创建用户已确认的目录、初始化 `.output/`;把技能包 `ui/` 原样复制到 `.output/ui-preview/`(仅预览辅助,不是交付体系);原始数据在根目录时按配置卡已说明并获同意的迁移方案创建 `data/` 并移入。
 - 复制或规范化数据、编写并运行分析脚本、生成 `chat_stats.json`。
 
 未获得 Phase 1 授权时停在待 Phase 1 授权,不得以只读预检完成、配置大部分已回答或默认模式等理由开始写入。

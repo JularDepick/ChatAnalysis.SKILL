@@ -2,6 +2,8 @@
 
 > 本文档定义 HTML 输出的完整设计系统。Agent 在 Phase 3 渲染时参照本规范生成 CSS 和页面结构。
 > 与 `SKILL.md`(流程定义)、`script_writing_guide.md`(脚本模式)配合使用。
+>
+> 开发期 UI 样式参考位于 [ui/README.md](../ui/README.md):[body.html](../ui/body.html) 是 Agent 的语义骨架,不含 CSS/JS 引用;base.css、五个 themes/*.css 与四个 layouts/*.css 是可调整参考。人类可打开 [preview.html](../ui/preview.html) 切换主题、布局与亮暗;preview.html 仅供人类预览,Agent 不以它为模板。它们是参考,不是报告交付模板,实际报告不得引用这些文件。
 > 本文是视觉、排版与可访问性要求的唯一事实源;`script_writing_guide.md` 第 3 节只保留脚本流程与模板,不重复视觉数值。本文设计系统同时适用于 `static` 与 `vitepress`: 两条路线交付同一套报告型静态网站,写作与验收处处等价;两者的源文件与构建方式见 [html_output_routes.md](html_output_routes.md)。人类向展示内容、聊天式时间分组与跨页亮暗一致性硬约束见 [presentation_guide.md](presentation_guide.md),本文只补充其视觉与组件要求。
 
 ---
@@ -437,12 +439,12 @@ SOLARIZED_DARK = {
 
 ### 3.1 预设布局
 
-| 布局 | `--max-width` | 导航方式 | 适用场景 |
+| 布局 | `--max-width` | 导航方式 | 适配的浏览器设备端与场景 |
 |:---:|:---:|:---:|:---:|
-| **Standard**(默认) | 880px | 面包屑 | 大多数场景,单栏阅读网格 |
-| **Wide** | 1200px | ≥1024px 右侧 TOC;窄屏用 `.toc-mobile` + 面包屑 | 长文报告,宽屏浏览 |
-| **Magazine** | 880px | 面包屑 | 首页双栏分类入口,内页标准单栏 |
-| **Compact** | 880px | 面包屑 | 大量内容快速浏览,只缩间距 |
+| **Standard**(推荐) | 880px | 面包屑 | 桌面、笔记本的常规单栏阅读;手机端自适应 |
+| **Wide** | 1200px | ≥1024px 右侧 TOC;窄屏用 `.toc-mobile` + 面包屑 | 宽屏桌面与大显示器;长文报告 |
+| **Magazine** | 880px | 面包屑 | 桌面、平板的首页双栏分类入口;手机单列,内页标准单栏 |
+| **Compact** | 880px | 面包屑 | 桌面、小屏的高密度快速浏览;大量内容,只缩间距,不缩小字号 |
 
 **布局选择机制：** 用户在 Phase 0.3 选择布局后,`static` 在生成期、`vitepress` 在自定义主题构建期写入对应 CSS 变量覆盖。Standard 为默认值无需额外覆盖;Wide/Magazine/Compact 通过 `data-layout` 属性选择(`vitepress` 可用等价属性或类,四个取值与效果须一致)：
 

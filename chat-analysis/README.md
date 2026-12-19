@@ -45,10 +45,29 @@ chat-analysis/
 │   ├── subagent_guide.md
 │   ├── text_plays.md
 │   ├── topic_patterns.md
-│   └── validation_examples.md
+│   ├── validation_examples.md
+├── ui/
+│   ├── README.md
+│   ├── body.html
+│   ├── base.css
+│   ├── preview.html
+│   ├── preview.js
+│   ├── themes/
+│   │   ├── apple.css
+│   │   ├── nord.css
+│   │   ├── dracula.css
+│   │   ├── gruvbox.css
+│   │   └── solarized.css
+│   └── layouts/
+│       ├── standard.css
+│       ├── wide.css
+│       ├── magazine.css
+│       └── compact.css
 ```
 
 开始执行前先读 [startup_flow.md](references/startup_flow.md) 与 [presentation_guide.md](references/presentation_guide.md);玩法意义与趣味见 [play_guide.md](references/play_guide.md),子代理分派与验收见 [subagent_guide.md](references/subagent_guide.md)。
+
+开发期 UI 样式参考见 [ui/README.md](ui/README.md):`body.html` 是无样式引用的语义骨架,`base.css` 与 `themes/`、`layouts/` 是可调整参考。人类可打开 [ui/preview.html](ui/preview.html) 切换五主题、四布局与亮暗;预览不是报告交付模板。Agent 在 Phase 1 授权后把 `ui/` 复制到 `.output/ui-preview/`,用户要求预览时告知其打开 `.output/ui-preview/preview.html`。
 
 ## 输出契约
 

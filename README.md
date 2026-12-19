@@ -343,6 +343,10 @@ workdir/
 | Magazine | 880px | 面包屑 | 首页双栏卡片网格,适合多主题展示 |
 | Compact | 880px | 面包屑 | 紧凑密集,适合大量内容浏览 |
 
+### 样式预览
+
+开发期 HTML 样式参考在 [ui/README.md](chat-analysis/ui/README.md):Agent 可读 `body.html`、主题与布局 CSS;人类可打开 [ui/preview.html](chat-analysis/ui/preview.html) 预览五主题、四布局与亮/暗切换。预览为示例文案,不是报告交付模板。
+
 ## 页面特性
 
 - **两种等价实现路线** — `static` 为零依赖手写静态包,纯 HTML + CSS + JS,无外部运行时依赖;`vitepress` 为 VitePress 自定义主题构建,需要 Node.js 与用户授权的依赖安装;两条路线交付同一套报告型静态网站,共用设计系统、玩法组件与验收标准

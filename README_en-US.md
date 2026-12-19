@@ -343,6 +343,10 @@ In group chat mode, generates an activity ranking by default (TOP N default 10, 
 | Magazine | 880px | Breadcrumb | Homepage two-column card grid, great for multi-topic group chats |
 | Compact | 880px | Breadcrumb | Dense and compact, ideal for browsing lots of content |
 
+### Style Previews
+
+The development-time HTML UI reference lives in [ui/README.md](chat-analysis/ui/README.md): Agents read `body.html` plus the theme and layout CSS; humans can open [ui/preview.html](chat-analysis/ui/preview.html) to preview five themes, four layouts and light/dark. All copy is sample text; this is not a report template.
+
 ## Page Features
 
 - **Two equivalent implementation routes** — `static` is a zero-dependency hand-written static package using pure HTML + CSS + JS with no external runtime dependencies; `vitepress` is a VitePress custom-theme build requiring Node.js and user-authorized dependency installation. Both routes deliver the same report-style static site and share the same design system, play components, and acceptance criteria

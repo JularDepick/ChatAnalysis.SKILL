@@ -153,6 +153,7 @@ for q in maxims['quotes']:
 - [ ] `categories_only`: 仅在用户明确选择后生成,`.sensitive` 与 `.parts` 敏感分块不含敏感原文细节,页面显著标注“按用户选择,仅分类概览”;不得把只分类当默认或合规要求。
 - [ ] 用户未选择展示深度或 `detail_mode` 缺失/含糊: 停在待配置确认并只补问 `sensitive_award_detail`,不得默认 `full_details` 或 `categories_only`。
 - [ ] 用无头浏览器或网络面板复核: 只保留该体系目录时无 404、无失败请求、无外部请求;静态检查不能证明视觉或 JS 动态引用正确。
+- [ ] 若按流程复制了 `.output/ui-preview/`: 确认 `preview.html` 及 `ui/` 的相对资源齐全,可切换主题、布局与亮暗;它是仅供人类查看的预览辅助,不属于交付体系,不得被任何 md/HTML 报告或数据文件引用。
 
 ### 8.2 引用解析与内部名扫描样例
 

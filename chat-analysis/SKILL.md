@@ -107,7 +107,7 @@ QCE v6 含单文件 JSON、manifest+chunks 与多行 TXT;检测须带置信度�
 - **显示身份与脱敏** — 默认别名/代号;可用用户指定昵称(不含账号/UID),昵称本身即脱敏;真实身份须用户明确授权。
 - **设计生效记录** — `design.requested/effective {layout,theme}` 区分请求与实际;`effective` 必须等于用户最终同意的 `requested`,不得预设;变更须经同意并更新 `requested`,差异写 `README.ai.md`。
 
-**目录初始化:** 只有启动确认、配置确认与 Phase 1 授权齐备后,才可初始化目录、创建 `.output/`、复制/迁移数据或运行脚本。标准结构为 `workdir/data/` 与 `workdir/.output/`;原始数据在根目录时须在配置卡说明迁移方案并取得同意,再创建 `data/` 并移入;`.output/` 在授权后创建。
+**目录初始化:** 只有启动确认、配置确认与 Phase 1 授权齐备后,才可初始化目录、创建 `.output/`、复制/迁移数据或运行脚本。标准结构为 `workdir/data/` 与 `workdir/.output/`;原始数据在根目录时须在配置卡说明迁移方案并取得同意,再创建 `data/` 并移入。授权后复制 `ui/` 到 `.output/ui-preview/`,用户要求预览时告知查看其中 `preview.html`,非交付体系。
 
 ### 0.4 媒体资源选择(仅既有报告,纯文本玩法不涉及媒体与头像)
 
