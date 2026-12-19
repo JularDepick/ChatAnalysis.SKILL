@@ -106,7 +106,7 @@ def classify_message(message):
 
 > 以下示例中的 `messages` 即 `MESSAGES`(从 `normalized.jsonl` 读取的 message 记录)。先按 [play_statistics.md](play_statistics.md) 第 2.1、2.2 节建立官方总体,再做任何指标。`N_all` = `len(N_ALL_MSGS)`,`N_V` = `len(N_V_MSGS)`,`N_H` = `len(N_H_MSGS)`,`N_T` = `len(N_T_MSGS)`,`N_E` = `len(N_E_MSGS)`。对外计数键和展示名一律用 `sender_of()` 返回的一致脱敏别名(匿名代号或用户选定的昵称)。
 >
-> `chat_stats.json` 的记账口径: `total_messages` 与 `basic.senders` 按 `N_all`;`valid_messages` 与 `basic.message_types` 按 `N_V`;`basic.dates`/`active_days` 按至少有可定日期消息的 `N_H`;长度、词频等文本指标按 `N_T`,时间分布与切换间隔按 `N_H`,媒体与文本比的分母是 `N_T`。`system`/`recall` 只计 `total_messages`,不计 `valid_messages`/`message_types`。
+> `chat_stats.json` 的记账口径: `total_messages` 按 `N_all`;`basic.senders` 与 `user_stats.*.total_messages` 是按人类发送者计的 `N_H` 消息量,不含系统、撤回、已确认 Bot 与未知发送者;`valid_messages` 与 `basic.message_types` 按 `N_V`;`basic.dates`/`active_days` 按至少有可定日期消息的 `N_H`;长度、词频等文本指标按 `N_T`,时间分布与切换间隔按 `N_H`,媒体与文本比的分母是 `N_T`。`system`/`recall` 只计 `total_messages`,不计 `basic.senders`、`valid_messages` 或 `message_types`。
 
 ```python
 CONFIRMED_BOT_IDS = {s["id"] for s in HEADER["senders"] if s.get("is_bot") is True}
@@ -138,12 +138,12 @@ N_E_MSGS = [m for m in N_H_MSGS if is_valid_explicit_reply(m)]
 
 ```python
 def compute_basic_stats(messages, valid_msgs, human_msgs):
-    """total/senders=N_all; valid/message_types=N_V; dates/active_days=N_H。"""
+    """total_messages=N_all; senders=N_H; valid/message_types=N_V; dates/active_days=N_H。"""
     dates = sorted({
         parse_timestamp(m).strftime("%Y-%m-%d")
         for m in human_msgs if parse_timestamp(m)
     })
-    senders = Counter(sender_of(m) for m in messages)
+    senders = Counter(sender_of(m) for m in human_msgs)
     msg_types = Counter(classify_message(m) for m in valid_msgs)
     sender_names = {alias: alias for alias in senders}
     sender_stability = {
@@ -1299,8 +1299,8 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
         "active_days": 2,
         "total_days": 2,
         "senders": {
-            "用户A": 60,
-            "用户B": 40
+            "用户A": 55,
+            "用户B": 35
         },
         "sender_names": {
             "用户A": "用户A",
@@ -1463,7 +1463,7 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
     "user_stats": {
         "用户A": {
             "name": "用户A",
-            "total_messages": 60,
+            "total_messages": 55,
             "text_messages": 42,
             "image_messages": 10,
             "active_dates": [
@@ -1486,7 +1486,7 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
         },
         "用户B": {
             "name": "用户B",
-            "total_messages": 40,
+            "total_messages": 35,
             "text_messages": 28,
             "image_messages": 5,
             "active_dates": [
@@ -1495,8 +1495,8 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
             ],
             "active_days": 2,
             "peak_hours": {
-                "9": 20,
-                "20": 16
+                "9": 19,
+                "20": 15
             },
             "avg_message_length": 18,
             "reply_targets": {},
@@ -1544,7 +1544,7 @@ JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器�
 
 > 示例中的 `reply_latency` 仅表示显式 `reply_to` 的回复延迟;没有显式回复目标时只能用 `adjacent_turn_gap`,两者不得混用。区间、阈值与敏感性字段按 [play_statistics.md](play_statistics.md) 第 2 节和 P1 记录;不得把示例数值当作已校验的真实统计。
 
-> 示例按官方总体记账: `N_all=100`,`N_V=90`,`N_H=90`,`N_T=70`,`N_E=20`,`segments=12`。`basic.senders` 与 `user_stats.*.total_messages` 覆盖全部消息(用户A 60、用户B 40),`valid_messages`/`message_types` 按 `N_V`(text 70 + image 15 + other 5 = 90),`dates`/`active_days` 与 `time` 按 `N_H`(本例 90 条均有可定日期);`content` 与 `user_stats.text_messages` 的长度/词频按 `N_T`,媒体 `total_text` 及 `image_text_ratio=15/70=0.2143` 的分母是 `N_T`。示例没有 Bot 或未知发送者;system 7 条、recall 3 条只在 `meta.analysis.exclusions` 和总数记账中体现,不计入 `message_types`。本例是私聊且 `N_H=90` 未达 P5 的群聊排行门槛,因此 `top_users` 留空;该字段仍需存在。所有键与显示值均为一致的脱敏别名(匿名代号或用户选定的昵称);原始 `sender_id` 与未选作别名的 `display_name` 不进入 `chat_stats.json`。`focus_users` 可为空数组;未指定焦点时可省略,本示例按默认客观双向分析写为空。
+> 示例按官方总体记账: `N_all=100`,`N_V=90`,`N_H=90`,`N_T=70`,`N_E=20`,`segments=12`。`basic.senders` 与 `user_stats.*.total_messages` 为合格人类发送者的 `N_H` 消息量(用户A 55、用户B 35,合计 90),不含 system/recall/Bot/未知发送者;`valid_messages`/`message_types` 按 `N_V`(text 70 + image 15 + other 5 = 90),`dates`/`active_days` 与 `time` 按 `N_H`(本例 90 条均有可定日期);`content` 与 `user_stats.text_messages` 的长度/词频按 `N_T`,媒体 `total_text` 及 `image_text_ratio=15/70=0.2143` 的分母是 `N_T`。示例没有 Bot 或未知发送者;system 7 条、recall 3 条只在 `meta.analysis.exclusions` 和 `total_messages` 记账中体现,不计入 `basic.senders`、`message_types` 或 `user_stats`。本例是私聊且 `N_H=90` 未达 P5 的群聊排行门槛,因此 `top_users` 留空;该字段仍需存在。所有键与显示值均为一致的脱敏别名(匿名代号或用户选定的昵称);原始 `sender_id` 与未选作别名的 `display_name` 不进入 `chat_stats.json`。`focus_users` 可为空数组;未指定焦点时可省略,本示例按默认客观双向分析写为空。
 
 ### 6.1 控制台摘要输出
 

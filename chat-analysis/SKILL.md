@@ -40,12 +40,12 @@ metadata:
 - **只读预检**: 仅读样例、探测容器与结构,不写工作区;输入不清时停在待澄清。
 - **启动确认**: 说明 TOKEN 警告与 AI 声明(输出基于聊天文本,AI 内容不代表用户真实主观感受,由用户自行承担责任),须用户明确确认才能继续;未答停在“待启动确认”。
 - **一次配置卡**: 启动确认后将所有决定合并为一卡,每项独立字段,只按已选路线/模式展开条件字段;每个必答字段须明确选择,未答或缺失停在“待配置确认”并列出待确认项;已答字段不重问。
-- **Phase 1 授权与执行**: 配置卡须含独立的 Phase 1 授权字段;未获授权停在“待 Phase 1 授权”,不得创建 `.output/`、复制数据或运行分析脚本;配置与授权齐备后方可执行。
+- **Phase 1 授权与执行**: 配置卡须含独立 Phase 1 授权字段;未获授权停在“待 Phase 1 授权”,不得创建 `.output/`、复制数据或运行脚本;齐备后方可执行。
 - **Phase 1 完成确认**: 报告扫描结果与输出形式/架构,须明确确认进入 Phase 2;未得停在“待 Phase 1 完成确认”。
 - **Phase 2 完成确认**: Phase 2 完成后报告结果并请求明确确认进入 Phase 3;未得停在“待 Phase 2 完成确认”。
 - **Phase 3 与交付前验证**: 仅在 Phase 2 完成确认后执行;交付前必须验证,不通过停止修复且不得交付,无需用户答复。
 
-**确认硬规则:** 仅用户在提问工具中明确选择或书面答复才算确认;超时、中止、无应答、字段缺失均非确认。未确认须停下告知待确认项,不得以默认或只读等理由推进;有提问工具必须使用(如 `ask_user_question`),不得自问自答。重走流程须从 Phase 0 重来,旧配置不得沿用。模板见 [startup_flow.md](references/startup_flow.md)。
+**确认硬规则:** 仅用户经提问工具明确选择或书面答复才算确认;超时、中止、无应答、字段缺失均非确认。未确认须停在当前门禁并告知缺项,不得默认推进;须使用提问工具,不得自问自答。重走从 Phase 0 开始,不沿用旧配置。模板见 [startup_flow.md](references/startup_flow.md)。
 
 ## 能力范围
 
@@ -97,7 +97,7 @@ QCE v6 含单文件 JSON、manifest+chunks 与多行 TXT;检测须带置信度�
 
 ### 0.3 启动确认与一次配置卡
 
-先发启动确认卡(TOKEN+AI 声明),取得明确答复后再发配置卡。每项独立字段,按已选路线/模式条件展开;未答不得以默认补缺,已答不重问。字段与问题卡模板见 [startup_flow.md](references/startup_flow.md)。
+先发启动确认卡(TOKEN+AI 声明),取得明确答复后再发配置卡。字段与问题卡模板见 [startup_flow.md](references/startup_flow.md)。
 
 - **通用字段** — 平台、模式、输出目录与输出模式(`md`/`html`/`all`)、时区、身份脱敏、并行子代理上限、叙述人称、敏感内容范围,以及时间线、纯文本玩法是否启用;敏感内容大赏仅用户主动要求时开启,开启必问 `sensitive_award_detail`。
 - **仅 html/all** — HTML 路线(明确选 `static`/`vitepress`,不得代选,两路线等价,见 [html_output_routes.md](references/html_output_routes.md))、`theme` 与 `layout`(可建议 Apple/Standard,以用户选择为准)、完整长页、头像嵌入。
@@ -152,7 +152,7 @@ Phase 1 完成后向用户报告数据扫描结果与校验结论,并请其明�
 
 ## Phase 2: 深度分析报告
 
-仅在取得 Phase 1 完成确认后开始。平台支持子代理时必须使用子代理;每篇报告先理解所服务玩法的意义与趣味,不得空壳凑数;先读 [play_guide.md](references/play_guide.md) 与 [subagent_guide.md](references/subagent_guide.md)。
+仅在取得 Phase 1 完成确认后开始。平台支持子代理时须用;每篇先理解玩法意义与趣味,不得凑数;先读 [play_guide.md](references/play_guide.md)、[subagent_guide.md](references/subagent_guide.md)、[展示规范](references/presentation_guide.md) 1.1 与 [统计规范](references/play_statistics.md) 2.2.1。
 
 ### 2.1 输出结构
 
@@ -233,7 +233,7 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 
 ### 2.12 纯文本玩法(可选)
 
-仅用户选择后生成,默认关闭;只用合格人类 `kind: text`,无媒体依赖与交互控件。名片原样载明 text_plays.md 2.1 声明;海报按门槛降级;名言须有逐字原话、message_id 与 AI 释义声明。见 [text_plays.md](references/text_plays.md)。
+仅用户选择后生成,默认关闭;只用合格人类 `kind: text`,无媒体依赖与交互控件。名片顶部按 text_plays.md 2.1 声明一次;海报按门槛降级;名言须有逐字原话、message_id、语境字段、先原语境后独立释义与 AI 声明。
 
 ## Phase 3: 输出渲染与清理
 
@@ -265,7 +265,7 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 
 ### 3.4 验证
 
-按 [校验样例](references/validation_examples.md) 与 [html_output_routes.md](references/html_output_routes.md) 自行校验: Markdown、媒体、统计、敏感标记与链接完整;两路线按同一标准检查导航、主题持久化、排行、响应式与发布副本;仅复制各体系到空目录并挂 nginx 子路径,扫描全部链接(含 CSS `url()`/`@import`),确认无悬空、越界、外部请求、内部产物名或外部来源。自动校验不替代浏览器复核;不通过不得交付。
+按 [校验样例](references/validation_examples.md) 第10节与 [html_output_routes.md](references/html_output_routes.md) 自行校验: Markdown、媒体、统计、敏感标记与链接完整;两路线按同一标准检查导航、主题持久化、排行、响应式与发布副本;仅复制各体系到空目录并挂 nginx 子路径,扫描全部链接(含 CSS `url()`/`@import`),确认无悬空、越界、外部请求、内部产物名或外部来源。自动校验不替代浏览器复核;不通过不得交付。
 
 ### 3.5 文件清理与输出清单
 
@@ -273,7 +273,7 @@ Phase 2 完成后向用户报告生成的报告数量、覆盖范围、各模块
 
 ### 3.6 README.ai.md
 
-`.output/README.ai.md` 写概况、架构、目录、来源、统计字段、焦点用户(如有)与复用指南;按路线文档写构建、发布与 `design.requested/effective` 记录及相对路径验收;不得含绝对路径或未脱敏标识。
+`.output/README.ai.md` 写概况、架构、目录、来源、统计字段、焦点用户与复用指南;按路线文档写构建、发布、`design.requested/effective`、路径验收与 ui-preview 复制状态;不得含绝对路径或未脱敏标识。
 
 ## 质量检查
 

@@ -112,9 +112,9 @@
 | `chat_poster` | 全部 | `启用` 或 `不启用`,独立字段;同上 |
 | `maxims` | 全部 | `启用` 或 `不启用`,独立字段;同上 |
 | `sensitive_award` | 仅用户主动要求时 | 不列入默认卡,不主动引导;用户已明确提出时记录为已开启并立即追加 `sensitive_award_detail` 字段 |
-| `sensitive_award_detail` | 仅用户主动开启敏感内容大赏时 | `full_details`(完整内容) 或 `categories_only`(分类概览,只分类不给细节);必须由用户明确选择,不得代选、不得默认;未选或含糊时停在待配置确认并只补问此项;未启用大赏者不问 |
+| `sensitive_award_detail` | 仅用户主动开启敏感内容大赏时 | `full_details`(完整内容) 或 `categories_only`(分类概览,只分类不给细节);必须由用户明确选择,不得代选、不得默认;未选或含糊时停在待配置确认并只补问此项;未启用大赏者不问;两种深度的内容与页面要求见 [sensitive_content.md](sensitive_content.md) 第 4 节 |
 | `html_route` | 仅 html/all | `static` 或 `vitepress`,必须明确选择,不得代选;两条路线等价,详见 [html_output_routes.md](html_output_routes.md) |
-| `theme` | 仅 html/all | `Apple`、`Nord`、`Dracula`、`Gruvbox`、`Solarized`;可建议 `Apple`,须用户选择 |
+| `theme` | 仅 html/all | `Apple`、`Nord`、`Dracula`、`Gruvbox`、`Solarized`;可建议 `Apple`,须用户选择;选择前可只读查看包内 [ui/preview.html](../ui/preview.html) 的主题效果,不写入工作区 |
 | `layout` | 仅 html/all | `Standard`、`Wide`、`Magazine`、`Compact`;可建议 `Standard`,须用户选择 |
 | `whole_chat_page` | 仅 html/all | `生成` 或 `不生成`;仅用户要求时生成 `html/.whole/chat.html`,作为独立可选形式单独入口、单独部署;其他形式不放指向它的入口 |
 | `avatar_embed` | 仅 html/all | `嵌入` 或 `不嵌入`;仅用于既有画像/报告,三个纯文本玩法不使用头像 |
@@ -260,7 +260,7 @@ route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_r
   {
     "id": "theme",
     "header": "主题",
-    "question": "选择报告主题;两条路线可选范围相同。",
+    "question": "选择报告主题;两条路线可选范围相同。可先只读打开技能包内 ui/preview.html 查看主题效果,不会写入工作区。",
     "options": [{"label": "Apple(推荐)"}, {"label": "Nord"}, {"label": "Dracula"}, {"label": "Gruvbox"}, {"label": "Solarized"}]
   },
   {
@@ -333,7 +333,7 @@ route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_r
 ]
 ```
 
-仅当用户主动要求开启敏感内容大赏时,才追加 `sensitive_award_detail` 字段(用 `ask_user_question` 的 `id` 固定为 `sensitive_award_detail`),询问展示深度;未启用大赏者不得询问。该字段只在用户已主动开启大赏后出现,不得列入默认卡或主动引导;用户未选择或回答含糊时停在待配置确认,只补问该字段,不得代选,也不得把 `categories_only` 当默认。若用户在 Phase 1 完成确认的输出形式中才选择“含敏感内容大赏”,同样只补问该字段并停在待配置确认,未确认前不得默认。可直接套用的提问卡(`questions` 数组):
+仅当用户主动要求开启敏感内容大赏时,才追加 `sensitive_award_detail` 字段(用 `ask_user_question` 的 `id` 固定为 `sensitive_award_detail`),询问展示深度;两种深度的内容与页面要求见 [sensitive_content.md](sensitive_content.md) 第 4 节。未启用大赏者不得询问。该字段只在用户已主动开启大赏后出现,不得列入默认卡或主动引导;用户未选择或回答含糊时停在待配置确认,只补问该字段,不得代选,也不得把 `categories_only` 当默认。若用户在 Phase 1 完成确认的输出形式中才选择“含敏感内容大赏”,同样只补问该字段并停在待配置确认,未确认前不得默认。可直接套用的提问卡(`questions` 数组):
 
 ```json
 [

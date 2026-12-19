@@ -21,7 +21,7 @@
 
 **禁止指向体系外。** 页面与文档不得出现越出体系根的相对路径(`../` 越界)、根绝对路径、盘符、UNC 路径或 `file://`;不得用 `href`、`src`、`link`、`script`、`img`、`audio`、`video`、`iframe`、`poster`、`srcset`、CSS `url()`、`@import` 等指向体系外或外部 URL 作为运行依赖或数据来源。不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。`#` 锚点不属于外部链接。
 
-**不得标注外部数据来源。** 最终 Markdown 报告、HTML 页面、页面数据文件、页脚与说明块不得写“数据来源: chat_stats.json”“详见 ../chat_stats.json”“完整数据见 normalized.jsonl”“原始数据: data/xxx.xlsx”“统计脚本见 scripts/...”“参见 README.ai.md/output_manifest.json/validation.json”,也不得链接或指向另一篇 md 报告、另一个 html 页面或其他形式目录。内部复核记录保留 `stats_path`;交付正文不写 `stats_path`,也不写任何内部产物文件名或路径。需要支撑时必须写清指标定义、分子、分母、样本量、门槛与证据片段。展示层按 [presentation_guide.md](presentation_guide.md): 可见页面默认不显示 `message_id`、`event_id`、`interval_id`、`fragment_id`、`quote_id`、`timestamp_ms`、`stats_path`、`review_method`/`stratum`/`seed` 等内部字段或裸 `N_*` 符号;证据用发言人别名、时间与逐字引文,连续聊天按第 2 节在组首只显示一个本地时间。内部 ID 只留在内部记录或非可视 `data-*` 属性;用户主动开启敏感内容大赏并明确选择 `full_details` 的例外按 [sensitive_content.md](sensitive_content.md)。若需随页面携带结构化数据,副本必须放在同一 HTML 形式目录内(例如 `more/event-timeline/events.json`、`more/maxims/maxims.json`)并由页内相对引用;副本可保留数据契约字段,但可见页面仍须经展示视图适配;不得链到 `.output/event_timeline/` 等内部原文件。生成期读取与核对不受此限。
+**不得标注外部数据来源。** 最终 Markdown 报告、HTML 页面、页面数据文件、页脚与说明块不得写“数据来源: chat_stats.json”“详见 ../chat_stats.json”“完整数据见 normalized.jsonl”“原始数据: data/xxx.xlsx”“统计脚本见 scripts/...”“参见 README.ai.md/output_manifest.json/validation.json”,也不得链接或指向另一交付体系或其他形式目录中的报告、页面或数据。同一交付体系内的报告互链、目录、面包屑、返回链接、页内锚点与已启用玩法入口是必需导航,不属于禁止范围。内部复核记录保留 `stats_path`;交付正文不写 `stats_path`,也不写任何内部产物文件名或路径。需要支撑时必须写清指标定义、分子、分母、样本量、门槛与证据片段。展示层按 [presentation_guide.md](presentation_guide.md): 可见页面默认不显示 `message_id`、`event_id`、`interval_id`、`fragment_id`、`quote_id`、`timestamp_ms`、`stats_path`、`review_method`/`stratum`/`seed` 等内部字段或裸 `N_*` 符号;证据用发言人别名、时间与逐字引文,连续聊天按第 2 节在组首只显示一个本地时间。内部 ID 只留在内部记录或非可视 `data-*` 属性;用户主动开启敏感内容大赏并明确选择 `full_details` 的例外按 [sensitive_content.md](sensitive_content.md)。若需随页面携带结构化数据,副本必须放在同一 HTML 形式目录内(例如 `more/event-timeline/events.json`、`more/maxims/maxims.json`)并由页内相对引用;副本可保留数据契约字段,但可见页面仍须经展示视图适配;不得链到 `.output/event_timeline/` 等内部原文件。生成期读取与核对不受此限。
 
 ---
 
@@ -256,7 +256,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 
 - Agent 在 Phase 1 获得授权后,把技能包 `ui/` 原样复制到 `.output/ui-preview/`;保持 `body.html`、`base.css`、`themes/`、`layouts/`、`preview.html` 与 `preview.js` 的相对结构不变。
 - 用户要求预览时,告知用户可打开 `.output/ui-preview/preview.html`;其中结构、主题和布局是开发参考,按钮只供人类预览,不是报告模板。
-- 该目录不是 `md/` 或 `html/<形式>/` 的一部分,不得被报告、输出清单或数据文件引用,不参与交付隔离验收;不得复制到任何选中的形式目录内。
+- 该目录不是 `md/` 或 `html/<形式>/` 的一部分,不得被报告、输出清单或数据文件引用,不纳入交付体系的复制部署验收;仍须检查预览自身资源完整、可切换并确认没有报告引用它。不得复制到任何选中的形式目录内。
 - 仅含技能包自带的示例文案与样式资源,不含真实聊天数据。
 
 ### .output/event_timeline/ — 可选事件账本
@@ -269,7 +269,7 @@ VitePress 路线的 `.output/vitepress/` 源、`dist` 与 `html/<形式>/` 发�
 ### 三个纯文本可选玩法的输出(默认关闭)
 
 - 仅用户选择后生成,未启用时不得生成;只使用 `normalized.jsonl` 中合格人类 `kind: text` 文本,不依赖图片、头像、媒体或 OCR,无交互控件。详见 [text_plays.md](text_plays.md)。
-- 人物名片: `.output/md/person-cards.md` 与 `html/<形式>/more/person-cards/index.html`;每张名片顶部须原样出现 [text_plays.md](text_plays.md) 2.1 的完整规范声明,不得省略或改写。
+- 人物名片: `.output/md/person-cards.md` 与 `html/<形式>/more/person-cards/index.html`;每张名片顶部须原样出现一次 [text_plays.md](text_plays.md) 2.1 的完整规范声明,不得省略、改写或在边界区块重复全文。
 - 聊天数据海报: `.output/md/chat-poster.md` 与 `html/<形式>/more/chat-poster/index.html`;复用既有统计,未达门槛时为简版数据卡。
 - 名言提取: `.output/maxims/maxims.json`、`.output/md/maxims.md` 与 `html/<形式>/more/maxims/index.html` + 同目录 `maxims.json` 副本;数据层每条含原话、发言人、message_id 与“AI 生成释义”声明,可见页面按 [presentation_guide.md](presentation_guide.md) 不显示 message_id 或秒级时间。
 - 上述 HTML 页面所附 `events.json` 与 `maxims.json` 副本必须位于对应形式目录内,并由页内相对引用;不得链到 `.output/event_timeline/`、`.output/maxims/` 等内部原文件。交付正文不写内部产物名或 `stats_path`。
@@ -463,7 +463,7 @@ html/
 - [ ] `.full` 的每个敏感标记独立转为 details;`.pure` 只移除敏感块,普通引用、范围声明、名言原话与事件正文未丢失;没有用 `^>` 删除全部引用块。
 - [ ] 启用敏感内容大赏时: `output_manifest.json` 的 `sensitive_award.detail_mode` 与用户明确选择一致;`full_details` 的 `.sensitive` 实际含敏感原文细节与语境,`categories_only` 显著标注且不含敏感原文;不存在默认展示深度或擅自只分类。
 - [ ] `validation.json` 的 `ui_checks` 覆盖首页、代表正文、已启用可选页与桌面/移动视口;存在 `fail`/`unverified` 时 `ok` 为 `false` 且交付说明未写“全部通过”。
-- [ ] `output_manifest.json` 与实际输出一致;`entry` 指向存在的文件。
+- [ ] `output_manifest.json` 与实际输出一致;`entry`、`pages`、`md`、`data` 的每条路径都是相对安全路径并真实存在;每种形式各自的页面路径与事件/候选计数从该形式的数据重算一致,不得把完整版和纯净版的计数拼在一起。
 - [ ] `README.ai.md` 已生成且包含路线、入口与复用说明。
 - [ ] `.cache/` 已清理;VitePress 构建缓存已清理;`node_modules/` 未被列为交付物。
 - [ ] 最终校验记录已保存;未通过项已如实报告。

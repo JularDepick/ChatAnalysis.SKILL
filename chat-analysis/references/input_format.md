@@ -174,7 +174,7 @@
 
 - 回复是关系而不是 `kind`。有显式回复目标时写 `reply_to_raw`;目标在本文件内时写 `reply_to_id` 并指向其 `message_id`。目标不在导出中时 `reply_to_id` 为 null,`quality_flags` 必须含 `reply_target_missing`。仅有引用文本而无目标 ID 时不得编造 `reply_to_id`。
 - 转发用 `forwarded_from` 表示。对象字段为 `display_name`(string 或 null)、`sender_id`(string 或 null)、`conversation_id`(string 或 null)、`message_id`(string 或 null)。四个字段都为 null 时 `quality_flags` 必须含 `forward_origin_unknown`。转发消息的 `kind` 仍描述其正文或媒体类型。
-- 系统消息 `kind: "system"`,`text` 写事件描述,`sender_id` 为触发者或 null。`recall` 表示撤回或删除提示,`deleted` 可为 true。系统与撤回消息不进入文本词频与人格分析;它们计入 `N_all`/`total_messages`(按全部记录计的发送者计数也包含),但不属于 `N_V`/`valid_messages`,因此不计入按 `N_V` 统计的 `message_types` 或任何下游分析总体。
+- 系统消息 `kind: "system"`,`text` 写事件描述,`sender_id` 为触发者或 null。`recall` 表示撤回或删除提示,`deleted` 可为 true。系统与撤回消息不进入文本词频与人格分析;它们计入 `N_all`/`total_messages`,但不属于 `N_V`/`valid_messages`,因此不计入 `basic.senders`、`message_types`、`user_stats` 或任何下游分析总体。
 
 ### 4.6 rich_text Span
 
