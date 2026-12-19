@@ -1,0 +1,12 @@
+/* Wide 布局: 1200px 内容区; >=1024px 显示右侧目录,窄屏使用折叠目录. */
+body[data-layout="wide"] { --max-width: 1200px; }
+body[data-layout="wide"] .layout { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: var(--space-xl); align-items: start; }
+body[data-layout="wide"] .toc-sidebar { display: block; position: sticky; top: var(--space-lg); align-self: start; font-size: var(--font-small); padding-left: var(--space-md); border-inline-start: 1px solid var(--border); }
+@media (max-width: 1023px) {
+  body[data-layout="wide"] .layout { display: block; }
+  body[data-layout="wide"] .toc-sidebar { display: none; }
+  body[data-layout="wide"] .toc-mobile { display: block; margin: var(--space-md) 0; }
+}
+@media print {
+  body[data-layout="wide"] .layout { display: block; }
+}

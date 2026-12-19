@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>HTML 样式预览 · 开发期</title>
+<!-- 仅供人类预览, Agent 不参考本文件. 页面结构复刻 body.html; 工具栏和脚本只为切换示例样式. -->
+<link rel="stylesheet" href="base.css">
+<link id="themeStylesheet" rel="stylesheet" href="themes/apple.css">
+<link id="layoutStylesheet" rel="stylesheet" href="layouts/standard.css">
+<style>
+.preview-toolbar { max-width: var(--max-width); margin: var(--space-md) auto 0; padding: var(--space-md) var(--content-padding); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); font-size: var(--font-small); }
+.preview-toolbar p { margin: 0 0 var(--space-sm); max-inline-size: none; }
+.preview-toolbar p:last-child { margin-bottom: 0; }
+.preview-controls { margin-block: var(--space-sm); }
+.control-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); margin-block: var(--space-sm); }
+.control-label { color: var(--text-muted); min-width: 2.5em; }
+.preview-choice { min-height: var(--tap-min); padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); cursor: pointer; }
+.preview-choice[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.preview-state { color: var(--text-muted); }
+@media print { .preview-toolbar { display: none !important; } }
+</style>
+</head>
+<body data-layout="standard">
+
+<a class="skip-link" href="#main-content">跳到正文</a>
+<header class="page-header">
+  <nav class="breadcrumb" aria-label="面包屑">
+    <a href="#main-content">报告首页</a>
+    <span class="sep" aria-hidden="true">›</span>
+    <span aria-current="page">报告标题示例</span>
+  </nav>
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换为暗色主题">暗色</button>
+</header>
+<section class="preview-toolbar" aria-label="开发期样式预览控制">
+  <p><strong>开发期样式预览</strong> · 仅人类预览 · 非报告交付模板 · 页面文案与数值均为示例</p>
+  <div class="preview-controls">
+    <div class="control-group" role="group" aria-label="主题切换">
+      <span class="control-label">主题</span>
+      <button class="preview-choice" type="button" data-theme-option="apple" aria-pressed="true">Apple</button>
+      <button class="preview-choice" type="button" data-theme-option="nord" aria-pressed="false">Nord</button>
+      <button class="preview-choice" type="button" data-theme-option="dracula" aria-pressed="false">Dracula</button>
+      <button class="preview-choice" type="button" data-theme-option="gruvbox" aria-pressed="false">Gruvbox</button>
+      <button class="preview-choice" type="button" data-theme-option="solarized" aria-pressed="false">Solarized</button>
+    </div>
+    <div class="control-group" role="group" aria-label="布局切换">
+      <span class="control-label">布局</span>
+      <button class="preview-choice" type="button" data-layout-option="standard" aria-pressed="true" title="桌面、笔记本常规单栏">Standard</button>
+      <button class="preview-choice" type="button" data-layout-option="wide" aria-pressed="false" title="宽屏桌面显示右侧目录,窄屏折叠目录">Wide</button>
+      <button class="preview-choice" type="button" data-layout-option="magazine" aria-pressed="false" title="桌面、平板首页双栏分类,手机单列">Magazine</button>
+      <button class="preview-choice" type="button" data-layout-option="compact" aria-pressed="false" title="桌面和小屏的紧凑间距阅读">Compact</button>
+    </div>
+  </div>
+  <p id="previewState" class="preview-state" aria-live="polite">Apple · Standard · 浅色</p>
+</section>
+<div class="layout">
+<main id="main-content" class="container" tabindex="-1">
+  <header class="report-cover">
+    <p class="eyebrow">示例报告 · 排版与配色</p>
+    <h1>聊天记录分析报告</h1>
+    <p class="lede">本页是一份示例报告,用来说明标题、导语与正文的层级关系。页面不包含真实聊天内容,所有数字均为演示数据。</p>
+  </header>
+  <details class="toc-mobile">
+    <summary>本页目录</summary>
+    <nav aria-label="移动端本页目录"><ul>
+<li><a href="#summary-heading">报告摘要</a></li>
+<li><a href="#prose-heading">正文排版示例</a></li>
+<li><a href="#evidence-heading">证据边注与引用</a></li>
+<li><a href="#table-heading">数据表格</a></li>
+<li><a href="#leaderboard-heading">排行榜</a></li>
+<li><a href="#chat-heading">聊天片段</a></li>
+<li><a href="#states-heading">提示与警告</a></li>
+    </ul></nav>
+  </details>
+  <section aria-labelledby="summary-heading">
+    <h2 id="summary-heading">报告摘要</h2>
+    <dl class="stat-band">
+      <div class="stat-card"><dt>消息总数</dt><dd>12,345</dd><p>条 · 示例数据</p></div>
+      <div class="stat-card"><dt>文本消息占比</dt><dd>67.8%</dd><p>分母: 有效消息示例</p></div>
+      <div class="stat-card"><dt>活跃天数</dt><dd>99</dd><p>天 · 示例时间窗</p></div>
+    </dl>
+  </section>
+  <section aria-labelledby="prose-heading">
+    <h2 id="prose-heading">正文排版示例</h2>
+    <h3>三级标题示例</h3>
+    <p>本页文字用于呈现正文行高与段落间距。可以在同一段里查看<strong>强调</strong>、<a href="#evidence-heading">行内链接</a>与<code>行内代码</code>。正文采用左对齐,长文保持舒适的阅读宽度。</p>
+    <ul><li>列表项示例: 说明性条目一。</li><li>列表项示例: 含<a href="#table-heading">表格定位链接</a>的条目二。</li></ul>
+    <div class="layout-standard"><p>报告分类: <a href="#summary-heading">基础统计</a> · <a href="#prose-heading">内容风格</a> · <a href="#table-heading">数据表格</a></p></div>
+    <div class="layout-magazine">
+      <a class="magazine-card" href="#summary-heading"><h3>基础统计</h3><p>消息量、时间分布与互动概览。</p></a>
+      <a class="magazine-card" href="#prose-heading"><h3>内容风格</h3><p>用词、句式与表达习惯。</p></a>
+      <a class="magazine-card" href="#table-heading"><h3>时间分布</h3><p>活跃时段与日期节奏。</p></a>
+      <a class="magazine-card" href="#chat-heading"><h3>聊天片段</h3><p>按时间分组查看原文。</p></a>
+    </div>
+  </section>
+  <section class="dossier-section" aria-labelledby="evidence-heading">
+    <aside class="margin-note" aria-label="阅读口径"><span class="margin-note__label">口径</span>样本量 123 条 / 时间窗 2026-01-05 至 2026-01-12</aside>
+    <div class="section-body">
+      <h2 id="evidence-heading">证据边注与引用</h2>
+      <p>正文与左侧边注共用同一排版节奏。边注适合放简短的口径、样本量或时间窗说明,没有可核验的信息时省略。</p>
+      <blockquote><p>此处显示引用块样式,可用于原文片段、引用或一般提示。</p></blockquote>
+    </div>
+  </section>
+  <section aria-labelledby="table-heading">
+    <h2 id="table-heading">数据表格</h2>
+    <div class="table-scroll" role="region" aria-label="成员消息量示例表" tabindex="0">
+      <table>
+        <caption>表 1　成员消息量(示例数据;分母为有效消息数)</caption>
+        <thead><tr><th scope="col">排名</th><th scope="col">成员</th><th scope="col" class="num">消息数</th><th scope="col" class="num">占比</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1</th><td>成员甲</td><td class="num">12,345</td><td class="num">67.8%</td></tr>
+          <tr><th scope="row">2</th><td>成员乙</td><td class="num">5,678</td><td class="num">32.2%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section aria-labelledby="leaderboard-heading">
+    <h2 id="leaderboard-heading">排行榜</h2>
+    <a class="leaderboard-item" href="#leaderboard-heading" aria-label="成员甲排行示例链接">
+      <span class="leaderboard-rank top3">#1</span><span class="leaderboard-name">成员甲</span><span class="leaderboard-count">12,345 条</span>
+      <div class="leaderboard-bar" aria-hidden="true"><div class="leaderboard-bar-fill" style="--bar-scale:0.84"></div></div>
+    </a>
+    <a class="leaderboard-item" href="#leaderboard-heading" aria-label="成员乙排行示例链接">
+      <span class="leaderboard-rank">#2</span><span class="leaderboard-name">成员乙</span><span class="leaderboard-count">5,678 条</span>
+      <div class="leaderboard-bar" aria-hidden="true"><div class="leaderboard-bar-fill" style="--bar-scale:0.39"></div></div>
+    </a>
+  </section>
+  <section aria-labelledby="chat-heading">
+    <h2 id="chat-heading">聊天片段</h2>
+    <p>以下按连续时间段归并显示消息: 每个时段只在首条前显示一次本地时间,组内不重复时间,也不显示内部 ID。</p>
+    <div class="time-group">
+      <time class="time-header" datetime="2026-01-05T02:00:00+08:00">2026-01-05 10:00</time>
+      <div class="msg"><span class="sender">成员甲：</span>周六的聚餐改到周日,大家方便吗?</div>
+      <div class="msg"><span class="sender">成员乙：</span>示例回复: 时间可以,我来订位置。</div>
+      <div class="msg system">系统提示: 一条系统消息的样式示例。</div>
+    </div>
+  </section>
+  <section aria-labelledby="states-heading">
+    <h2 id="states-heading">提示与警告</h2>
+    <details><summary>折叠说明</summary><p>这里显示可折叠的说明内容。点击摘要即可展开;摘要与键盘焦点都需要清晰可见。</p></details>
+    <div class="danger-block" role="note"><p><strong class="danger-title">内容提醒</strong></p><p>这里用于展示需要特别提示的高风险内容样式。</p></div>
+    <article class="event-demo" aria-labelledby="event-heading"><h3 id="event-heading">事件条目</h3><div><time datetime="2026-01-05T02:00:00Z">2026-01-05 10:00</time><span>至 <time datetime="2026-01-05T02:08:00Z">2026-01-05 10:08</time></span><span>状态: 已确认</span></div><p>这里是事件的简要说明;实际报告需填写有证据支持的描述。</p></article>
+  </section>
+</main>
+<aside class="toc-sidebar" aria-label="页内目录">
+  <p class="toc-title">页内目录</p>
+  <nav aria-label="页内目录链接"><ul>
+<li><a href="#summary-heading">报告摘要</a></li>
+<li><a href="#prose-heading">正文排版示例</a></li>
+<li><a href="#evidence-heading">证据边注与引用</a></li>
+<li><a href="#table-heading">数据表格</a></li>
+<li><a href="#leaderboard-heading">排行榜</a></li>
+<li><a href="#chat-heading">聊天片段</a></li>
+<li><a href="#states-heading">提示与警告</a></li>
+  </ul></nav>
+</aside>
+</div>
+<footer><p>聊天记录分析报告示例 · 页脚仅使用体系内文本与相对链接</p></footer>
+<script src="preview.js"></script>
+</body>
+</html>

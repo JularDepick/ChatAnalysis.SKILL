@@ -1,0 +1,55 @@
+/* Solarized 主题 token: 浅色与暗色成对. 值见 references/frontend_spec.md 第 2.3 节. */
+
+:root {
+  --bg: #fdf6e3;
+  --surface: #eee8d5;
+  --surface2: #ddd6c1;
+  --text: #4f6066;
+  --text-muted: #535f5f;
+  --accent: #1b6193;
+  --accent-hover: #1a6da0;
+  --on-accent: #ffffff;
+  --link: #1b6193;
+  --link-hover: #176290;
+  --border: rgba(101,124,131,0.1);
+  --border-strong: rgba(101,124,131,0.2);
+  --code-bg: #eee8d5;
+  --code-color: #ca2522;
+  --pre-color: #5a5fbd;
+  --table-header-bg: #ddd6c1;
+  --hover-bg: rgba(101,124,131,0.04);
+  --shadow: 0 1px 3px rgba(101,124,131,0.08);
+  --shadow-lg: 0 4px 12px rgba(101,124,131,0.12);
+  --blockquote-bg: rgba(27,97,147,0.06);
+  --blockquote-border: #1b6193;
+  --success: #566300;
+  --warning: #765900;
+  --danger: #b5211f;
+}
+
+[data-theme="dark"] {
+  --bg: #002b36;
+  --surface: #073642;
+  --surface2: #094856;
+  --text: #a3b0b1;
+  --text-muted: #9eb0b6;
+  --accent: #6fb4e5;
+  --accent-hover: #4aa3e0;
+  --on-accent: #111111;
+  --link: #32c0b5;
+  --link-hover: #55bdb5;
+  --border: rgba(131,148,150,0.08);
+  --border-strong: rgba(131,148,150,0.15);
+  --code-bg: #073642;
+  --code-color: #e87674;
+  --pre-color: #8f93d2;
+  --table-header-bg: #073642;
+  --hover-bg: rgba(131,148,150,0.03);
+  --shadow: 0 1px 3px rgba(0,0,0,0.3);
+  --shadow-lg: 0 4px 12px rgba(0,0,0,0.4);
+  --blockquote-bg: rgba(111,180,229,0.06);
+  --blockquote-border: #6fb4e5;
+  --success: #a0b800;
+  --warning: #daa500;
+  --danger: #ed9694;
+}

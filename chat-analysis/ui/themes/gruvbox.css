@@ -1,0 +1,55 @@
+/* Gruvbox 主题 token: 浅色与暗色成对. 值见 references/frontend_spec.md 第 2.3 节. */
+
+:root {
+  --bg: #fbf1c7;
+  --surface: #f2e5bc;
+  --surface2: #ebdbb2;
+  --text: #3c3836;
+  --text-muted: #665c54;
+  --accent: #86570f;
+  --accent-hover: #9a6412;
+  --on-accent: #ffffff;
+  --link: #076678;
+  --link-hover: #37696c;
+  --border: rgba(60,56,54,0.1);
+  --border-strong: rgba(60,56,54,0.2);
+  --code-bg: #f2e5bc;
+  --code-color: #c8231c;
+  --pre-color: #8f3f71;
+  --table-header-bg: #ebdbb2;
+  --hover-bg: rgba(60,56,54,0.04);
+  --shadow: 0 1px 3px rgba(60,56,54,0.08);
+  --shadow-lg: 0 4px 12px rgba(60,56,54,0.12);
+  --blockquote-bg: rgba(134,87,15,0.06);
+  --blockquote-border: #86570f;
+  --success: #656411;
+  --warning: #7f5a13;
+  --danger: #b91f19;
+}
+
+[data-theme="dark"] {
+  --bg: #282828;
+  --surface: #3c3836;
+  --surface2: #504945;
+  --text: #ebdbb2;
+  --text-muted: #c2b8a9;
+  --accent: #e4b250;
+  --accent-hover: #fabd2f;
+  --on-accent: #111111;
+  --link: #a6bfb5;
+  --link-hover: #8dc3c5;
+  --border: rgba(235,219,178,0.08);
+  --border-strong: rgba(235,219,178,0.15);
+  --code-bg: #3c3836;
+  --code-color: #fc7b6c;
+  --pre-color: #d58da1;
+  --table-header-bg: #3c3836;
+  --hover-bg: rgba(235,219,178,0.03);
+  --shadow: 0 1px 3px rgba(0,0,0,0.3);
+  --shadow-lg: 0 4px 12px rgba(0,0,0,0.4);
+  --blockquote-bg: rgba(228,178,80,0.06);
+  --blockquote-border: #e4b250;
+  --success: #bdc027;
+  --warning: #fabd2f;
+  --danger: #fda196;
+}

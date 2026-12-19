@@ -1,0 +1,2 @@
+/* Standard 布局: 880px 单栏,面包屑导航; 适合桌面与笔记本常规阅读. 基础阅读样式在 base.css. */
+body[data-layout="standard"] { --max-width: 880px; }

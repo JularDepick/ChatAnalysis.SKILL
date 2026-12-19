@@ -1,0 +1,55 @@
+/* Nord 主题 token: 浅色与暗色成对. 值见 references/frontend_spec.md 第 2.3 节. */
+
+:root {
+  --bg: #eceff4;
+  --surface: #e5e9f0;
+  --surface2: #d8dee9;
+  --text: #2e3440;
+  --text-muted: #4c566a;
+  --accent: #466488;
+  --accent-hover: #4c6d94;
+  --on-accent: #ffffff;
+  --link: #466488;
+  --link-hover: #466488;
+  --border: rgba(46,52,64,0.1);
+  --border-strong: rgba(46,52,64,0.2);
+  --code-bg: #e5e9f0;
+  --code-color: #ae4751;
+  --pre-color: #885a7f;
+  --table-header-bg: #d8dee9;
+  --hover-bg: rgba(46,52,64,0.04);
+  --shadow: 0 1px 3px rgba(46,52,64,0.08);
+  --shadow-lg: 0 4px 12px rgba(46,52,64,0.12);
+  --blockquote-bg: rgba(70,100,136,0.06);
+  --blockquote-border: #466488;
+  --success: #51693b;
+  --warning: #7f5c16;
+  --danger: #a3424b;
+}
+
+[data-theme="dark"] {
+  --bg: #2e3440;
+  --surface: #3b4252;
+  --surface2: #434c5e;
+  --text: #eceff4;
+  --text-muted: #d8dee9;
+  --accent: #8fc4d3;
+  --accent-hover: #8fbcbb;
+  --on-accent: #111111;
+  --link: #8fc4d3;
+  --link-hover: #9ac3c2;
+  --border: rgba(236,239,244,0.08);
+  --border-strong: rgba(236,239,244,0.15);
+  --code-bg: #3b4252;
+  --code-color: #d89fa4;
+  --pre-color: #c3a5bd;
+  --table-header-bg: #3b4252;
+  --hover-bg: rgba(236,239,244,0.03);
+  --shadow: 0 1px 3px rgba(0,0,0,0.2);
+  --shadow-lg: 0 4px 12px rgba(0,0,0,0.3);
+  --blockquote-bg: rgba(143,196,211,0.06);
+  --blockquote-border: #8fc4d3;
+  --success: #abc496;
+  --warning: #ebcb8b;
+  --danger: #dfb0b5;
+}

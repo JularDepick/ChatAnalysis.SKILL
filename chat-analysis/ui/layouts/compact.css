@@ -1,0 +1,3 @@
+/* Compact 布局: 880px; 只压缩间距与表格内边距,不缩小字号. */
+body[data-layout="compact"] { --max-width: 880px; --space-lg: 16px; --space-xl: 24px; --section-gap: 2rem; }
+body[data-layout="compact"] th, body[data-layout="compact"] td { padding: 8px 10px; }

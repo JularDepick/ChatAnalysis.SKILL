@@ -1,0 +1,55 @@
+/* Dracula 主题 token: 浅色与暗色成对. 值见 references/frontend_spec.md 第 2.3 节. */
+
+:root {
+  --bg: #f8f8f2;
+  --surface: #f0efe8;
+  --surface2: #e6e5de;
+  --text: #282a36;
+  --text-muted: #566594;
+  --accent: #8d4aa8;
+  --accent-hover: #8e44ad;
+  --on-accent: #ffffff;
+  --link: #566594;
+  --link-hover: #44475a;
+  --border: rgba(40,42,54,0.1);
+  --border-strong: rgba(40,42,54,0.2);
+  --code-bg: #f0efe8;
+  --code-color: #dc0000;
+  --pre-color: #954fb2;
+  --table-header-bg: #e6e5de;
+  --hover-bg: rgba(40,42,54,0.04);
+  --shadow: 0 1px 3px rgba(40,42,54,0.06);
+  --shadow-lg: 0 4px 12px rgba(40,42,54,0.1);
+  --blockquote-bg: rgba(141,74,168,0.06);
+  --blockquote-border: #8d4aa8;
+  --success: #037721;
+  --warning: #636c05;
+  --danger: #cc0000;
+}
+
+[data-theme="dark"] {
+  --bg: #282a36;
+  --surface: #343746;
+  --surface2: #3e4155;
+  --text: #f8f8f2;
+  --text-muted: #a5aecb;
+  --accent: #c29cf9;
+  --accent-hover: #a87de8;
+  --on-accent: #111111;
+  --link: #8be9fd;
+  --link-hover: #6ed0e8;
+  --border: rgba(248,248,242,0.06);
+  --border-strong: rgba(248,248,242,0.12);
+  --code-bg: #343746;
+  --code-color: #ff7575;
+  --pre-color: #bd93f9;
+  --table-header-bg: #343746;
+  --hover-bg: rgba(248,248,242,0.03);
+  --shadow: 0 1px 3px rgba(0,0,0,0.3);
+  --shadow-lg: 0 4px 12px rgba(0,0,0,0.4);
+  --blockquote-bg: rgba(194,156,249,0.06);
+  --blockquote-border: #c29cf9;
+  --success: #50fa7b;
+  --warning: #f1fa8c;
+  --danger: #ff8d8d;
+}

@@ -1,0 +1,7 @@
+/* Magazine 布局: 880px; 首页双栏分类入口,内页标准单栏. */
+body[data-layout="magazine"] { --max-width: 880px; }
+body[data-layout="magazine"] .layout-magazine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); margin: var(--space-lg) 0; }
+body[data-layout="magazine"] .layout-standard { display: none; }
+@media (max-width: 767px) {
+  body[data-layout="magazine"] .layout-magazine { grid-template-columns: 1fr; }
+}
