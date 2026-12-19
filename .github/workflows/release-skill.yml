@@ -22,6 +22,14 @@ jobs:
       - name: 校验技能目录
         run: python3 -B scripts/validate_skill.py
 
+      - name: 校验示例输入与事件时间线
+        run: |
+          python3 -B scripts/validate_input.py chat-analysis/examples/event_timeline.normalized.jsonl
+          python3 -B scripts/validate_event_timeline.py chat-analysis/examples/event_timeline.example.json --normalized chat-analysis/examples/event_timeline.normalized.jsonl
+
+      - name: 运行回归测试
+        run: python3 -B -m unittest discover -s tests -p "test_*.py" -v
+
       - name: 打包技能
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}

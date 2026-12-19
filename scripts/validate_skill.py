@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -19,6 +20,8 @@ ALLOWED_FIELDS = {
 }
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)\n]+)\)")
+REFERENCE_DEF_RE = re.compile(r"^ {0,3}\[([^\]]+)\]:[ \t]*(?:<([^>\n]+)>|(\S+))", re.MULTILINE)
+REFERENCE_USE_RE = re.compile(r"!?\[([^\]\n]+)\](?:\[([^\]\n]*)\])?")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
 
@@ -96,27 +99,161 @@ def strip_fences(text: str) -> str:
     return "\n".join(kept)
 
 
+def _normalize_label(label: str) -> str:
+    return re.sub(r"\s+", " ", label.strip()).lower()
+
+
+def _inline_destination(raw: str) -> str:
+    target = raw.strip()
+    if target.startswith("<"):
+        end = target.find(">")
+        return target[1:end].strip() if end != -1 else target[1:].strip()
+    return target.split(None, 1)[0] if target else ""
+
+
+def _slugify_heading(text: str) -> str:
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = text.strip().lower()
+    text = re.sub(r"[^\w\s-]", "", text, flags=re.UNICODE)
+    return re.sub(r"\s+", "-", text.strip())
+
+
+def markdown_anchors(text: str) -> set[str]:
+    cleaned = strip_fences(text)
+    cleaned = re.sub(r"<!--.*?-->", "", cleaned, flags=re.DOTALL)
+    anchors: set[str] = set()
+    counts: dict[str, int] = {}
+    for line in cleaned.splitlines():
+        match = re.match(r"^ {0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", line)
+        if not match:
+            continue
+        heading = match.group(1).strip()
+        explicit = re.search(r"\s*\{#([A-Za-z0-9_.:-]+)\}\s*$", heading)
+        if explicit:
+            anchors.add(explicit.group(1))
+            heading = heading[:explicit.start()]
+        slug = _slugify_heading(heading)
+        if not slug:
+            continue
+        occurrence = counts.get(slug, 0)
+        anchors.add(slug if occurrence == 0 else f"{slug}-{occurrence}")
+        counts[slug] = occurrence + 1
+    for match in re.finditer(r"<[A-Za-z][^>]*?\b(?:id|name)\s*=\s*([\"'])(.*?)\1", cleaned, re.IGNORECASE | re.DOTALL):
+        anchors.add(match.group(2))
+    return anchors
+
+
+def _path_has_symlink(root: Path, candidate: Path) -> bool:
+    try:
+        relative = Path(os.path.normpath(str(candidate))).relative_to(root)
+    except ValueError:
+        return False
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
+def _anchor_error(target: Path, fragment: str, root: Path, cache: dict[Path, set[str]]) -> str | None:
+    if not fragment:
+        return None
+    if target not in cache:
+        cache[target] = markdown_anchors(read_text(target))
+    if fragment in cache[target]:
+        return None
+    try:
+        display = target.relative_to(root).as_posix()
+    except ValueError:
+        display = str(target)
+    return f"missing link anchor #{fragment} in {display}"
+
+
+def _link_target_error(target: str, md: Path, root: Path, cache: dict[Path, set[str]]) -> str | None:
+    raw = target.strip()
+    if raw.startswith("<") and raw.endswith(">"):
+        raw = raw[1:-1].strip()
+    if not raw:
+        return None
+    if raw.startswith("#"):
+        return _anchor_error(md, unquote(raw[1:]), root, cache)
+    if raw.startswith(("/", "\\")):
+        return f"absolute path is not allowed: {target!r}"
+    if re.match(r"^[A-Za-z]:", raw):
+        return f"drive-qualified path is not allowed: {target!r}"
+    parsed = urlparse(raw)
+    scheme = parsed.scheme.lower()
+    if scheme in {"http", "https", "mailto"}:
+        return None
+    if scheme:
+        return f"unsupported link scheme {scheme}"
+    raw_path = parsed.path
+    if "\\" in raw_path:
+        return f"backslash path segments are not allowed: {target!r}"
+    decoded_path = unquote(raw_path)
+    if "\\" in decoded_path or "\x00" in decoded_path:
+        return f"unsafe path characters in link: {target!r}"
+    if decoded_path.startswith("/") or re.match(r"^[A-Za-z]:", decoded_path):
+        return f"absolute path is not allowed: {target!r}"
+    fragment = unquote(parsed.fragment)
+    if not decoded_path:
+        return _anchor_error(md, fragment, root, cache)
+    candidate_raw = md.parent / decoded_path
+    if _path_has_symlink(root, candidate_raw):
+        return f"link target uses a symbolic link: {target!r}"
+    candidate = candidate_raw.resolve()
+    if not candidate.is_relative_to(root):
+        return f"link target escapes the skill directory: {target!r}"
+    if not candidate.exists():
+        return f"missing link target {target!r}"
+    if fragment and candidate.suffix.lower() == ".md":
+        return _anchor_error(candidate, fragment, root, cache)
+    return None
+
+
 def local_link_errors(skill_dir: Path) -> list[str]:
     errors: list[str] = []
-    for md in sorted(skill_dir.rglob("*.md")):
+    root = skill_dir.resolve()
+    anchors: dict[Path, set[str]] = {}
+    for md in sorted(root.rglob("*.md")):
+        label = md.relative_to(root).as_posix()
         text = strip_fences(read_text(md))
         text = re.sub(r"`[^`\n]*`", "", text)
-        for match in LINK_RE.finditer(text):
-            target = match.group(1).strip().strip("<>")
-            if not target or target.startswith("#"):
-                continue
-            parsed = urlparse(target)
-            if parsed.scheme in {"http", "https", "mailto"}:
-                continue
-            if parsed.scheme:
-                errors.append(f"{md.relative_to(skill_dir)}: unsupported link scheme {parsed.scheme}")
-                continue
-            path_part = unquote(target.split("#", 1)[0])
-            if not path_part:
-                continue
-            candidate = (md.parent / path_part).resolve()
-            if not candidate.exists():
-                errors.append(f"{md.relative_to(skill_dir)}: missing link target {target}")
+        definitions: dict[str, str] = {}
+
+        def collect_definition(match: re.Match[str]) -> str:
+            name = _normalize_label(match.group(1))
+            destination = (match.group(2) or match.group(3) or "").strip()
+            if name in definitions and definitions[name] != destination:
+                errors.append(f"{label}: duplicate reference definition [{match.group(1)}] with different target")
+            definitions[name] = destination
+            return " " * len(match.group(0))
+
+        without_definitions = REFERENCE_DEF_RE.sub(collect_definition, text)
+        for match in LINK_RE.finditer(without_definitions):
+            destination = _inline_destination(match.group(1))
+            issue = _link_target_error(destination, md, root, anchors) if destination else None
+            if issue:
+                errors.append(f"{label}: {issue}")
+        for name, destination in definitions.items():
+            if destination:
+                issue = _link_target_error(destination, md, root, anchors)
+                if issue:
+                    errors.append(f"{label}: reference definition [{name}]: {issue}")
+        without_inline = LINK_RE.sub(lambda match: " " * len(match.group(0)), without_definitions)
+        for match in REFERENCE_USE_RE.finditer(without_inline):
+            text_label = match.group(1)
+            bracket = match.group(2)
+            if bracket is None:
+                name = _normalize_label(text_label)
+                if name not in definitions:
+                    continue
+            else:
+                name = _normalize_label(bracket if bracket.strip() else text_label)
+                if name not in definitions:
+                    continue
     return errors
 
 
@@ -128,6 +265,7 @@ def validate(skill_dir: Path) -> tuple[list[str], list[str], dict[str, object]]:
     errors: list[str] = []
     warnings: list[str] = []
     info: dict[str, object] = {}
+    skill_dir = skill_dir.resolve()
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
         return ["SKILL.md not found"], warnings, info

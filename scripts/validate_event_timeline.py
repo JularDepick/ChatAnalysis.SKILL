@@ -40,6 +40,10 @@ def is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def is_member(value: object, allowed: set[str]) -> bool:
+    return isinstance(value, str) and value in allowed
+
+
 def load_json(path: Path) -> object:
     with path.open("r", encoding="utf-8") as handle:
         return json.load(handle)
@@ -54,6 +58,9 @@ def load_normalized(path: Path, report: Report) -> tuple[dict | None, list[dict]
                 if not line.strip():
                     continue
                 record = json.loads(line)
+                if not isinstance(record, dict):
+                    report.error(f"normalized line {number}: record must be a JSON object")
+                    continue
                 if number == 1:
                     header = record
                 elif record.get("record_type") == "message":
@@ -169,7 +176,7 @@ def check_views(data: dict, events: list[dict], report: Report) -> None:
         actual_tuples = {
             (o.get("a"), o.get("b"), o.get("start_ms"), o.get("end_ms"), o.get("overlap_ms"))
             for o in actual_overlaps
-            if isinstance(o, dict)
+            if isinstance(o, dict) and all(isinstance(o.get(key), (str, int, float, bool, type(None))) for key in ("a", "b", "start_ms", "end_ms", "overlap_ms"))
         }
         expected_tuples = {(o["a"], o["b"], o["start_ms"], o["end_ms"], o["overlap_ms"]) for o in overlaps}
         if actual_tuples != expected_tuples:
@@ -181,7 +188,7 @@ def check_views(data: dict, events: list[dict], report: Report) -> None:
         actual_tuples = {
             (g.get("after_event_id"), g.get("before_event_id"), g.get("start_ms"), g.get("end_ms"), g.get("gap_ms"))
             for g in actual_gaps
-            if isinstance(g, dict)
+            if isinstance(g, dict) and all(isinstance(g.get(key), (str, int, float, bool, type(None))) for key in ("after_event_id", "before_event_id", "start_ms", "end_ms", "gap_ms"))
         }
         expected_tuples = {
             (g["after_event_id"], g["before_event_id"], g["start_ms"], g["end_ms"], g["gap_ms"]) for g in gaps
@@ -261,7 +268,7 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
         for key in ("review_scope", "sampling"):
             if key not in coverage:
                 report.error(f"coverage.{key} is required")
-        if coverage.get("review_scope") not in {"full_scan", "sample"}:
+        if not is_member(coverage.get("review_scope"), {"full_scan", "sample"}):
             report.error("coverage.review_scope must be full_scan or sample")
     omissions = data.get("omissions")
     if not isinstance(omissions, list):
@@ -322,15 +329,15 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
             report.error(f"{label}: title must be one line of at most 80 characters")
         status = event.get("status")
         confidence = event.get("confidence")
-        if status not in STATUSES:
+        if not is_member(status, STATUSES):
             report.error(f"{label}: invalid status {status!r}")
-        if confidence not in CONFIDENCES:
+        if not is_member(confidence, CONFIDENCES):
             report.error(f"{label}: invalid confidence {confidence!r}")
         if status == "confirmed" and confidence == "low":
             report.error(f"{label}: confirmed events require medium or high confidence")
         if status == "candidate" and confidence != "low":
             report.error(f"{label}: candidate events must use low confidence")
-        if status in counts:
+        if isinstance(status, str) and status in counts:
             counts[status] += 1
         if not isinstance(event.get("confidence_basis"), list) or not event["confidence_basis"]:
             report.error(f"{label}: confidence_basis must be a non-empty list")
@@ -340,7 +347,7 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
             uncertainties = []
         if confidence != "high" and not uncertainties:
             report.error(f"{label}: medium/low confidence events must list at least one uncertainty")
-        if event.get("sensitivity") not in SENSITIVITIES:
+        if not is_member(event.get("sensitivity"), SENSITIVITIES):
             report.error(f"{label}: invalid sensitivity {event.get('sensitivity')!r}")
         for key in ("start_ms", "end_ms"):
             if not is_int(event.get(key)):
@@ -356,7 +363,7 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
             evidence = []
         evidence_map: dict[str, str] = {}
         for item in evidence:
-            if not isinstance(item, dict) or not isinstance(item.get("message_id"), str) or item.get("role") not in EVIDENCE_ROLES:
+            if not isinstance(item, dict) or not isinstance(item.get("message_id"), str) or not is_member(item.get("role"), EVIDENCE_ROLES):
                 report.error(f"{label}: evidence entries need message_id and a valid role")
                 continue
             evidence_map[item["message_id"]] = item["role"]
@@ -397,7 +404,7 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
                 for entry in stated:
                     if not isinstance(entry, dict) or not isinstance(entry.get("text"), str):
                         report.error(f"{label}: stated_times entries need a text string")
-                    elif entry.get("precision") not in PRECISIONS:
+                    elif not is_member(entry.get("precision"), PRECISIONS):
                         report.error(f"{label}: stated_times precision is invalid")
 
         intervals = event.get("intervals")
@@ -421,10 +428,15 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
             interval_ids.add(iid)
             interval_map[iid] = interval
             mids = interval.get("message_ids")
-            if not isinstance(mids, list) or not mids:
-                report.error(f"{label}/{iid}: message_ids must be a non-empty list")
+            if not isinstance(mids, list) or not mids or any(not isinstance(mid, str) for mid in mids):
+                report.error(f"{label}/{iid}: message_ids must be a non-empty list of message_id strings")
                 continue
             assigned.extend(mids)
+            bounds_ok = is_int(interval.get("start_ms")) and is_int(interval.get("end_ms"))
+            if not bounds_ok:
+                report.error(f"{label}/{iid}: start_ms and end_ms must be integers")
+            if "gap_before_ms" not in interval:
+                report.error(f"{label}/{iid}: gap_before_ms is required")
             if normalized_path is not None:
                 times = []
                 for mid in mids:
@@ -434,7 +446,7 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
                         report.error(f"{label}/{iid}: interval message has no timestamp: {mid}")
                     else:
                         times.append(by_id[mid]["timestamp_ms"])
-                if times:
+                if times and bounds_ok:
                     if interval.get("start_ms") != min(times) or interval.get("end_ms") != max(times):
                         report.error(f"{label}/{iid}: interval start_ms/end_ms must equal its message timestamp range")
                     if interval.get("start_ms", 0) > interval.get("end_ms", 0):
@@ -447,7 +459,7 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
                     report.error(f"{label}/{iid}: first interval gap_before_ms must be null")
             else:
                 gap = interval.get("gap_before_ms")
-                if not is_int(gap) or previous_end is None:
+                if not is_int(gap) or previous_end is None or not bounds_ok:
                     report.error(f"{label}/{iid}: gap_before_ms must be an integer for later intervals")
                 else:
                     expected_gap = interval.get("start_ms", 0) - previous_end
@@ -458,16 +470,12 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
                         report.error(f"{label}/{iid}: gap_threshold interval gap must exceed {gap_ms} ms")
                     elif basis == "semantic" and gap <= 0:
                         report.error(f"{label}/{iid}: semantic interval gap must be positive")
-                    elif basis not in {"gap_threshold", "semantic"}:
+                    elif not is_member(basis, {"gap_threshold", "semantic"}):
                         report.error(f"{label}/{iid}: interval basis must be gap_threshold or semantic")
-            previous_end = interval.get("end_ms")
-            if normalized_path is None and not is_int(interval.get("start_ms")):
-                report.error(f"{label}/{iid}: start_ms must be an integer")
-            if normalized_path is None and not is_int(interval.get("end_ms")):
-                report.error(f"{label}/{iid}: end_ms must be an integer")
+            previous_end = interval.get("end_ms") if bounds_ok else None
         if set(assigned) != set(span_evidence) or len(assigned) != len(set(assigned)):
             report.error(f"{label}: intervals must partition the anchor and supporting evidence exactly once")
-        if normalized_path is not None and intervals:
+        if normalized_path is not None and intervals and all(isinstance(item, dict) and is_int(item.get("start_ms")) and is_int(item.get("end_ms")) for item in intervals):
             if intervals[0].get("start_ms") != event["start_ms"] or intervals[-1].get("end_ms") != event["end_ms"]:
                 report.error(f"{label}: event start_ms/end_ms must equal the first interval start and last interval end")
 
@@ -488,11 +496,11 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
                 report.error(f"{label}: duplicate fragment_id {fid}")
             fragment_ids.add(fid)
             iid = fragment.get("interval_id")
-            if iid not in interval_map:
+            if not isinstance(iid, str) or iid not in interval_map:
                 report.error(f"{label}/{fid}: interval_id does not reference an interval of this event")
             mids = fragment.get("message_ids")
-            if not isinstance(mids, list) or not mids:
-                report.error(f"{label}/{fid}: message_ids must be a non-empty list")
+            if not isinstance(mids, list) or not mids or any(not isinstance(mid, str) for mid in mids):
+                report.error(f"{label}/{fid}: message_ids must be a non-empty list of message_id strings")
                 continue
             by_interval.setdefault(str(iid), set()).update(mids)
             for mid in mids:
@@ -516,7 +524,7 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
                             report.error(f"{label}/{fid}: messages entry missing {field} for {mid}")
                     if not isinstance(item.get("sender_alias"), str) or not item["sender_alias"]:
                         report.error(f"{label}/{fid}: sender_alias is required for {mid}")
-                    if item.get("kind") not in {"text", "image", "video", "audio", "file", "sticker", "location", "card", "system", "recall", "other", "unknown"}:
+                    if not is_member(item.get("kind"), {"text", "image", "video", "audio", "file", "sticker", "location", "card", "system", "recall", "other", "unknown"}):
                         report.error(f"{label}/{fid}: invalid kind for {mid}")
                     if normalized_path is not None and mid in by_id:
                         source_message = by_id[mid]
@@ -546,10 +554,13 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
                 report.error(f"{label}/{iid}: fragment_ids must be a non-empty list")
                 continue
             for fid in fids:
-                if fid not in fragment_ids:
+                if not isinstance(fid, str) or fid not in fragment_ids:
                     report.error(f"{label}/{iid}: fragment_id not found: {fid}")
             covered = by_interval.get(iid, set())
-            missing = set(interval.get("message_ids", [])) - covered
+            interval_mids = interval.get("message_ids")
+            if not isinstance(interval_mids, list) or any(not isinstance(mid, str) for mid in interval_mids):
+                continue
+            missing = set(interval_mids) - covered
             if missing:
                 report.error(f"{label}/{iid}: fragment coverage misses interval messages: {sorted(missing)}")
 
@@ -562,7 +573,7 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
             if not isinstance(participant, dict) or not isinstance(participant.get("alias"), str):
                 report.error(f"{label}: participant entries need alias and role")
                 continue
-            if participant.get("role") not in PARTICIPANT_ROLES:
+            if not is_member(participant.get("role"), PARTICIPANT_ROLES):
                 report.error(f"{label}: invalid participant role for {participant.get('alias')}")
             if participant["alias"] in seen_aliases:
                 report.error(f"{label}: duplicate participant alias {participant['alias']}")
@@ -571,7 +582,7 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
         if not isinstance(related, list):
             report.error(f"{label}: related_event_ids must be a list")
         for rid in related if isinstance(related, list) else []:
-            if rid not in event_ids and not any(isinstance(e, dict) and e.get("event_id") == rid for e in events):
+            if not isinstance(rid, str) or (rid not in event_ids and not any(isinstance(e, dict) and e.get("event_id") == rid for e in events)):
                 report.error(f"{label}: related_event_ids references unknown event {rid}")
 
     # participant checks that need all fragment senders
@@ -599,7 +610,7 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
             if normalized_path is not None and mid not in by_id:
                 report.error(f"non_events references unknown message_id {mid}")
     for item in omissions:
-        if not isinstance(item, dict) or item.get("kind") not in OMISSION_KINDS or not isinstance(item.get("note"), str):
+        if not isinstance(item, dict) or not is_member(item.get("kind"), OMISSION_KINDS) or not isinstance(item.get("note"), str):
             report.error("omissions entries need a valid kind and a note string")
 
     if isinstance(coverage, dict):
@@ -626,7 +637,24 @@ def validate(events_path: Path, normalized_path: Path | None, alias_map_path: Pa
             if is_int(coverage.get("messages_reviewed")) and coverage["messages_reviewed"] > total:
                 report.error("coverage.messages_reviewed exceeds messages_total")
 
-    check_views(data, [e for e in events if isinstance(e, dict) and all(is_int(e.get(k)) for k in ("start_ms", "end_ms")) and isinstance(e.get("intervals"), list) and isinstance(e.get("event_id"), str)], report)
+    view_events = []
+    for event in events:
+        if not isinstance(event, dict) or not isinstance(event.get("event_id"), str):
+            continue
+        if not all(is_int(event.get(k)) for k in ("start_ms", "end_ms")) or not isinstance(event.get("intervals"), list):
+            continue
+        if any(
+            not isinstance(interval, dict)
+            or not isinstance(interval.get("interval_id"), str)
+            or not is_int(interval.get("start_ms"))
+            or not is_int(interval.get("end_ms"))
+            or not isinstance(interval.get("message_ids"), list)
+            or "gap_before_ms" not in interval
+            for interval in event["intervals"]
+        ):
+            continue
+        view_events.append(event)
+    check_views(data, view_events, report)
 
     report.info = {
         "events": len(events),

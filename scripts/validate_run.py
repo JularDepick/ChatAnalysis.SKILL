@@ -918,7 +918,7 @@ def validate_markdown(output: Path, report: Report) -> None:
         return
     files = sorted(md_dir.rglob("*.md"))
     if not files:
-        report.error("no Markdown reports found under .output/md")
+        report.error(f"no Markdown reports found under {md_dir}")
         return
     md_root = md_dir.resolve()
     links_ok = True
@@ -948,6 +948,8 @@ def is_safe_relative(value: object) -> bool:
     if not isinstance(value, str) or not value.strip():
         return False
     text = value.strip()
+    if "\\" in text:
+        return False
     if text.startswith("/") or text.startswith(chr(92)) or re.match(r"^[A-Za-z]:", text):
         return False
     if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", text):
@@ -1826,9 +1828,9 @@ def validate_manifest(output: Path, report: Report, allow_legacy: bool = False) 
     path = output / "output_manifest.json"
     if not path.is_file():
         if allow_legacy:
-            report.warn("missing .output/output_manifest.json; using legacy layout checks")
+            report.warn(f"missing {path}; using legacy layout checks")
         else:
-            report.error("missing .output/output_manifest.json (new tasks require it; pass --allow-legacy only for legacy outputs)")
+            report.error(f"missing {path} (new tasks require it; pass --allow-legacy only for legacy outputs)")
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -1868,11 +1870,17 @@ def validate_manifest(output: Path, report: Report, allow_legacy: bool = False) 
             report.error("output_manifest.json: entry must be a safe relative path")
         else:
             entry_path = output / str(entry)
-            if not entry_path.is_file():
-                report.error(f"output_manifest.json: entry does not exist: {entry}")
             parts = Path(str(entry)).parts
-            if len(parts) >= 2 and parts[0] == "html" and parts[1] not in forms_list:
+            if len(parts) < 3 or parts[0] != "html" or parts[1] not in ALLOWED_FORMS:
+                report.error(f"output_manifest.json: entry must be an HTML file under html/<selected form>/: {entry}")
+            elif parts[1] not in forms_list:
                 report.error(f"output_manifest.json: entry form {parts[1]} is not listed in forms")
+            elif Path(str(entry)).suffix.lower() not in {".html", ".htm"}:
+                report.error(f"output_manifest.json: entry must be an HTML file: {entry}")
+            elif not entry_path.is_file():
+                report.error(f"output_manifest.json: entry does not exist: {entry}")
+            elif not _is_within(entry_path.resolve(), (output / "html" / parts[1]).resolve()):
+                report.error(f"output_manifest.json: entry escapes its form directory: {entry}")
         for form in forms_list:
             if not (output / "html" / form).is_dir():
                 report.error(f"missing selected form directory: html/{form}")
@@ -2044,7 +2052,7 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
         return
     if not html_dir.is_dir():
         if manifest is not None:
-            report.error("missing .output/html for html/all mode")
+            report.error(f"missing {html_dir} for html/all mode")
         else:
             report.warn("no html directory found; HTML checks skipped")
         return
@@ -2072,7 +2080,7 @@ def validate_html(output: Path, report: Report, manifest: dict[str, object] | No
             report.warn(f"form directory not listed in output_manifest.json: html/{form}")
     html_files = sorted(html_dir.rglob("*.html"))
     if not html_files:
-        report.error("no HTML files found under .output/html")
+        report.error(f"no HTML files found under {html_dir}")
         return
     vitepress_generator_found = False
     strict_static = manifest is not None and route == "static"
@@ -2441,14 +2449,69 @@ def validate_output(output: Path, stage: str, allow_legacy: bool = False) -> Rep
             if isinstance(vp, dict) and isinstance(vp.get("sites"), list):
                 validate_vitepress_trees(output, report, vp["sites"])
         if not (output / "README.ai.md").is_file():
-            report.error("missing .output/README.ai.md")
+            report.error(f"missing {output / 'README.ai.md'}")
         cache = output / ".cache"
         if cache.exists() and any(cache.iterdir()):
-            report.warn(".output/.cache still contains files after cleanup")
+            report.warn(f"{cache} still contains files after cleanup")
         vite_cache = output / "vitepress" / "cache"
         if vite_cache.exists() and any(vite_cache.iterdir()):
-            report.warn(".output/vitepress/cache still contains files after cleanup")
+            report.warn(f"{vite_cache} still contains files after cleanup")
     return report
+
+
+INCOMPLETE_MARKER = "validation record incomplete:"
+
+
+def _ui_check_failures(ui_checks: object) -> list[str]:
+    if not isinstance(ui_checks, list) or not ui_checks:
+        return ["ui_checks must be a non-empty array of executed UI checks"]
+    failures: list[str] = []
+    for index, item in enumerate(ui_checks):
+        if not isinstance(item, dict):
+            failures.append(f"ui_checks[{index}] must be an object")
+            continue
+        status = item.get("status")
+        if status != "pass":
+            identifier = item.get("id")
+            label = identifier if isinstance(identifier, str) and identifier else str(index)
+            failures.append(f"ui_checks[{label}] has status {status!r}, not 'pass'")
+    return failures
+
+
+def merge_validation_record(existing: dict[str, object] | None, payload: dict[str, object]) -> dict[str, object]:
+    prior_errors: list[str] = []
+    prior_warnings: list[str] = []
+    if isinstance(existing, dict):
+        raw_errors = existing.get("errors")
+        if isinstance(raw_errors, list):
+            prior_errors = [item for item in raw_errors if isinstance(item, str)]
+        raw_warnings = existing.get("warnings")
+        if isinstance(raw_warnings, list):
+            prior_warnings = [item for item in raw_warnings if isinstance(item, str)]
+    had_incomplete_marker = any(item.startswith(INCOMPLETE_MARKER) for item in prior_errors)
+    prior_ok_blocked = isinstance(existing, dict) and existing.get("ok") is False and not had_incomplete_marker
+    merged: dict[str, object] = dict(existing) if isinstance(existing, dict) else {}
+    errors: list[str] = []
+    for item in prior_errors + [str(item) for item in payload["errors"]]:
+        if item.startswith(INCOMPLETE_MARKER):
+            continue
+        if item not in errors:
+            errors.append(item)
+    warnings: list[str] = []
+    for item in prior_warnings + [str(item) for item in payload["warnings"]]:
+        if item not in warnings:
+            warnings.append(item)
+    prior_info = existing.get("info") if isinstance(existing, dict) else None
+    info: dict[str, object] = dict(prior_info) if isinstance(prior_info, dict) else {}
+    info.update(payload["info"])
+    merged.update({"stage": payload["stage"], "errors": errors, "warnings": warnings, "info": info})
+    failures = _ui_check_failures(merged.get("ui_checks"))
+    if failures:
+        errors.append(INCOMPLETE_MARKER + " top-level ok cannot be true without passing UI checks: " + "; ".join(failures))
+    if prior_ok_blocked:
+        errors.append(INCOMPLETE_MARKER + " existing validation record has ok=false; resolve or update it before rerun")
+    merged["ok"] = not errors
+    return merged
 
 
 def main() -> int:
@@ -2456,25 +2519,44 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path(".output"))
     parser.add_argument("--stage", choices=("stats", "reports", "all"), default="all")
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
-    parser.add_argument("--report", type=Path, help="write the result JSON to this path")
+    parser.add_argument("--report", type=Path, help="merge the result into the validation record at this path")
     parser.add_argument("--allow-legacy", action="store_true", help="allow outputs without output_manifest.json (legacy layout only)")
     args = parser.parse_args()
     report = validate_output(args.output.resolve(), args.stage, args.allow_legacy)
-    payload = {"ok": not report.errors, "stage": args.stage, "errors": report.errors, "warnings": report.warnings, "info": report.info}
+    payload: dict[str, object] = {"ok": not report.errors, "stage": args.stage, "errors": report.errors, "warnings": report.warnings, "info": report.info}
     if args.report:
-        args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        existing: dict[str, object] | None = None
+        try:
+            has_existing = args.report.exists()
+            loaded = json.loads(args.report.read_text(encoding="utf-8")) if has_existing else None
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            print(f"ERROR: cannot read existing validation record {args.report}: {exc}", file=sys.stderr)
+            return 1
+        if has_existing:
+            if not isinstance(loaded, dict):
+                print(f"ERROR: existing validation record {args.report} root must be a JSON object", file=sys.stderr)
+                return 1
+            existing = loaded
+        payload = merge_validation_record(existing, payload)
+        try:
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+            args.report.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            print(f"ERROR: cannot write --report {args.report}: {exc}", file=sys.stderr)
+            return 1
+    errors = [str(item) for item in payload["errors"]]
+    warnings = [str(item) for item in payload["warnings"]]
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
-        print(f"stage: {args.stage}; errors: {len(report.errors)}; warnings: {len(report.warnings)}")
-        for item in report.errors:
+        print(f"stage: {args.stage}; errors: {len(errors)}; warnings: {len(warnings)}")
+        for item in errors:
             print(f"ERROR: {item}")
-        for item in report.warnings:
+        for item in warnings:
             print(f"WARN: {item}")
-        if not report.errors:
+        if not errors and bool(payload.get("ok")):
             print("OK: output checks passed")
-    return 1 if report.errors else 0
+    return 0 if payload.get("ok") else 1
 
 
 if __name__ == "__main__":

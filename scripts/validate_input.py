@@ -71,6 +71,16 @@ def is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def is_member(value: object, allowed: set[str]) -> bool:
+    return isinstance(value, str) and value in allowed
+
+
+def reject_explicit_nulls(mapping: dict, keys: tuple[str, ...], where: str, errors: list[str]) -> None:
+    for key in keys:
+        if key in mapping and mapping[key] is None:
+            errors.append(f"{where}.{key}: explicit null is not allowed by the schema; omit the key to use its default")
+
+
 def is_safe_relative_path(value: str) -> bool:
     if not value or value.startswith(("/", "\\")) or "\\" in value:
         return False
@@ -83,11 +93,13 @@ def check_timezone(name: object, where: str, errors: list[str]) -> None:
     if not isinstance(name, str) or not name:
         errors.append(f"{where}: timezone must be a non-empty IANA name")
         return
+    if not available_timezones():
+        errors.append(f"{where}: cannot validate IANA timezone {name!r}: no timezone database is available; install tzdata")
+        return
     try:
         ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError):
-        if available_timezones():
-            errors.append(f"{where}: unknown IANA timezone {name!r}")
+        errors.append(f"{where}: unknown IANA timezone {name!r}")
 
 
 def check_extensions(value: object, where: str, errors: list[str]) -> None:
@@ -131,12 +143,13 @@ def validate_header(header: dict, errors: list[str]) -> dict:
     if not isinstance(conversation, dict):
         errors.append("header.conversation: must be an object")
     else:
+        reject_explicit_nulls(conversation, ("extensions",), "header.conversation", errors)
         for key in ("id", "mode", "platform"):
             if key not in conversation:
                 errors.append(f"header.conversation: missing required field {key!r}")
         if not isinstance(conversation.get("id"), str) or not conversation.get("id"):
             errors.append("header.conversation.id: must be a non-empty string")
-        if conversation.get("mode") not in MODES:
+        if not is_member(conversation.get("mode"), MODES):
             errors.append(f"header.conversation.mode: must be one of {sorted(MODES)}")
         platform = conversation.get("platform")
         if not isinstance(platform, str) or not SLUG_RE.match(platform):
@@ -145,12 +158,13 @@ def validate_header(header: dict, errors: list[str]) -> dict:
         check_extensions(conversation.get("extensions"), "header.conversation.extensions", errors)
 
     check_timezone(header.get("report_timezone"), "header.report_timezone", errors)
-    if header.get("report_timezone_status") not in TZ_STATUS:
+    if not is_member(header.get("report_timezone_status"), TZ_STATUS):
         errors.append(f"header.report_timezone_status: must be one of {sorted(TZ_STATUS)}")
     if header.get("source_timezone") is not None:
         check_timezone(header.get("source_timezone"), "header.source_timezone", errors)
-    if header.get("source_timezone_status") is not None and header.get("source_timezone_status") not in SOURCE_TZ_STATUS:
+    if header.get("source_timezone_status") is not None and not is_member(header.get("source_timezone_status"), SOURCE_TZ_STATUS):
         errors.append(f"header.source_timezone_status: must be one of {sorted(SOURCE_TZ_STATUS)}")
+    reject_explicit_nulls(header, ("source_timezone_status", "extensions"), "header", errors)
 
     senders = header.get("senders")
     sender_ids: list[str] = []
@@ -162,6 +176,7 @@ def validate_header(header: dict, errors: list[str]) -> dict:
             if not isinstance(sender, dict):
                 errors.append(f"{where}: must be an object")
                 continue
+            reject_explicit_nulls(sender, ("aliases", "identity_stability", "extensions"), where, errors)
             sid = sender.get("id")
             if not isinstance(sid, str) or not SENDER_ID_RE.match(sid):
                 errors.append(f"{where}.id: must be a namespaced id such as demo:user:1")
@@ -177,7 +192,7 @@ def validate_header(header: dict, errors: list[str]) -> dict:
                 errors.append(f"{where}.aliases: must be an array of strings")
             if sender.get("is_bot") is not None and not isinstance(sender.get("is_bot"), bool):
                 errors.append(f"{where}.is_bot: must be boolean or null")
-            if sender.get("identity_stability") is not None and sender.get("identity_stability") not in STABILITY:
+            if sender.get("identity_stability") is not None and not is_member(sender.get("identity_stability"), STABILITY):
                 errors.append(f"{where}.identity_stability: must be one of {sorted(STABILITY)}")
             check_extensions(sender.get("extensions"), f"{where}.extensions", errors)
 
@@ -203,6 +218,7 @@ def validate_header(header: dict, errors: list[str]) -> dict:
             if not isinstance(source, dict):
                 errors.append(f"{where}: must be an object")
                 continue
+            reject_explicit_nulls(source, ("extensions",), where, errors)
             path = source.get("path")
             if not isinstance(path, str) or not is_safe_relative_path(path):
                 errors.append(f"{where}.path: must be a safe relative path using forward slashes")
@@ -221,7 +237,8 @@ def validate_header(header: dict, errors: list[str]) -> dict:
     if not isinstance(completeness, dict):
         errors.append("header.completeness: must be an object")
     else:
-        if completeness.get("status") not in COMPLETENESS:
+        reject_explicit_nulls(completeness, ("notes",), "header.completeness", errors)
+        if not is_member(completeness.get("status"), COMPLETENESS):
             errors.append(f"header.completeness.status: must be one of {sorted(COMPLETENESS)}")
         notes = completeness.get("notes")
         if notes is not None and (not isinstance(notes, list) or any(not isinstance(n, str) for n in notes)):
@@ -235,7 +252,8 @@ def validate_media(media: object, where: str, errors: list[str]) -> None:
     if not isinstance(media, dict):
         errors.append(f"{where}: must be an object")
         return
-    if media.get("kind") not in MEDIA_KINDS:
+    reject_explicit_nulls(media, ("availability", "extensions"), where, errors)
+    if not is_member(media.get("kind"), MEDIA_KINDS):
         errors.append(f"{where}.kind: must be one of {sorted(MEDIA_KINDS)}")
     path = media.get("path")
     if path is not None and (not isinstance(path, str) or not is_safe_relative_path(path)):
@@ -251,7 +269,7 @@ def validate_media(media: object, where: str, errors: list[str]) -> None:
     if sha is not None and (not isinstance(sha, str) or not HEX64_RE.match(sha)):
         errors.append(f"{where}.sha256: must be 64 lowercase hex characters or null")
     availability = media.get("availability")
-    if availability is not None and availability not in AVAILABILITY:
+    if availability is not None and not is_member(availability, AVAILABILITY):
         errors.append(f"{where}.availability: must be one of {sorted(AVAILABILITY)}")
     if availability == "present" and path is None:
         errors.append(f"{where}: availability 'present' requires a non-null path")
@@ -260,8 +278,8 @@ def validate_media(media: object, where: str, errors: list[str]) -> None:
     check_extensions(media.get("extensions"), f"{where}.extensions", errors)
 
 
-def parse_utc_ms(value: str) -> int | None:
-    if not UTC_RE.match(value):
+def parse_utc_ms(value: object) -> int | None:
+    if not isinstance(value, str) or not UTC_RE.match(value):
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -278,13 +296,14 @@ def validate_message(message: dict, where: str, sender_ids: set[str], errors: li
     for key in MESSAGE_REQUIRED:
         if key not in message:
             errors.append(f"{where}: missing required field {key!r}")
+    reject_explicit_nulls(message, ("timestamp_precision", "media", "mentions", "rich_text", "reactions", "deleted", "quality_flags", "extensions"), where, errors)
     if message.get("record_type") != "message":
         errors.append(f"{where}: record_type must be 'message'")
     message_id = message.get("message_id")
     if not isinstance(message_id, str) or not MESSAGE_ID_RE.match(message_id) or len(message_id) > 512:
         errors.append(f"{where}.message_id: must be a non-empty string without whitespace")
     id_origin = message.get("id_origin")
-    if id_origin not in {"source", "derived"}:
+    if not is_member(id_origin, {"source", "derived"}):
         errors.append(f"{where}.id_origin: must be 'source' or 'derived'")
     source_id = message.get("source_message_id")
     if source_id is not None and not isinstance(source_id, str):
@@ -318,7 +337,10 @@ def validate_message(message: dict, where: str, sender_ids: set[str], errors: li
     flags = message.get("quality_flags", [])
     if flags is None:
         flags = []
-    if not isinstance(flags, list) or any(f not in FLAGS for f in flags):
+    if not isinstance(flags, list):
+        errors.append(f"{where}.quality_flags: must be an array of known flag names")
+        flags = []
+    elif any(not isinstance(f, str) or f not in FLAGS for f in flags):
         errors.append(f"{where}.quality_flags: must be an array of known flag names")
         flags = []
     elif len(set(flags)) != len(flags):
@@ -335,12 +357,12 @@ def validate_message(message: dict, where: str, sender_ids: set[str], errors: li
             errors.append(f"{where}: valid timestamp conflicts with timestamp_* quality flag")
 
     precision = message.get("timestamp_precision")
-    if precision is not None and precision not in PRECISION:
+    if precision is not None and not is_member(precision, PRECISION):
         errors.append(f"{where}.timestamp_precision: must be one of {sorted(PRECISION)}")
     check_int_or_null(message.get("source_offset_minutes"), f"{where}.source_offset_minutes", errors, minimum=-840, maximum=840)
 
     kind = message.get("kind")
-    if kind not in KINDS:
+    if not is_member(kind, KINDS):
         errors.append(f"{where}.kind: must be one of {sorted(KINDS)}")
     text = message.get("text")
     if not isinstance(text, str):
@@ -350,7 +372,7 @@ def validate_message(message: dict, where: str, sender_ids: set[str], errors: li
             errors.append(f"{where}.text: must not contain CR or NUL")
         if kind == "text" and not text.strip():
             errors.append(f"{where}: kind 'text' requires non-empty text")
-    if sender_id is None and kind not in {"system", "recall", "unknown"} and "sender_missing" not in flags:
+    if sender_id is None and not is_member(kind, {"system", "recall", "unknown"}) and "sender_missing" not in flags:
         errors.append(f"{where}: null sender_id requires sender_missing flag for kind {kind!r}")
     source_seq = message.get("source_seq")
     if not is_int(source_seq) or source_seq < 0:
@@ -404,7 +426,7 @@ def validate_message(message: dict, where: str, sender_ids: set[str], errors: li
                 if not isinstance(span, dict):
                     errors.append(f"{sw}: must be an object")
                     continue
-                if span.get("type") not in SPAN_TYPES:
+                if not is_member(span.get("type"), SPAN_TYPES):
                     errors.append(f"{sw}.type: must be one of {sorted(SPAN_TYPES)}")
                 piece = span.get("text")
                 if not isinstance(piece, str):
@@ -429,6 +451,7 @@ def validate_message(message: dict, where: str, sender_ids: set[str], errors: li
             if not isinstance(reaction, dict):
                 errors.append(f"{rw}: must be an object")
                 continue
+            reject_explicit_nulls(reaction, ("senders",), rw, errors)
             if not isinstance(reaction.get("emoji"), str) or not reaction.get("emoji"):
                 errors.append(f"{rw}.emoji: must be a non-empty string")
             if not is_int(reaction.get("count")) or reaction.get("count", 0) < 1:
@@ -523,7 +546,9 @@ def validate(path: Path) -> tuple[list[str], dict]:
 
     def order_key(item: dict) -> tuple:
         ts = item.get("timestamp_ms")
-        return (ts is None, ts if ts is not None else 0, item.get("source_seq", 0), item.get("message_id") or "")
+        seq = item.get("source_seq")
+        mid = item.get("message_id")
+        return (not is_int(ts), ts if is_int(ts) else 0, seq if is_int(seq) else 0, mid if isinstance(mid, str) else "")
 
     keys = [order_key(m) for m in messages]
     for index in range(1, len(keys)):
@@ -545,7 +570,7 @@ def validate(path: Path) -> tuple[list[str], dict]:
         "messages": len(messages),
         "messages_with_valid_time": valid_time,
         "senders": len(sender_ids),
-        "kinds": dict(Counter(m.get("kind") for m in messages)),
+        "kinds": dict(Counter(m.get("kind") if isinstance(m.get("kind"), str) else "<invalid>" for m in messages)),
         "quality_flags": dict(flag_counts),
         "completeness": (first.get("completeness") or {}).get("status") if isinstance(first.get("completeness"), dict) else None,
     }

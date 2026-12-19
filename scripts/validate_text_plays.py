@@ -54,6 +54,8 @@ def is_safe_relative(value: object) -> bool:
     if not isinstance(value, str) or not value.strip():
         return False
     text = value.strip()
+    if "\\" in text:
+        return False
     if text.startswith("/") or text.startswith(chr(92)) or re.match(r"^[A-Za-z]:", text):
         return False
     if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", text):
@@ -64,7 +66,7 @@ def is_safe_relative(value: object) -> bool:
 def read_text(path: Path, report: Report) -> str:
     try:
         return path.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         report.error(f"cannot read {path}: {exc}")
         return ""
 
@@ -72,7 +74,7 @@ def read_text(path: Path, report: Report) -> str:
 def load_json(path: Path, label: str, report: Report) -> object | None:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         report.error(f"{label}: not valid JSON or unreadable: {exc}")
         return None
 
@@ -80,17 +82,20 @@ def load_json(path: Path, label: str, report: Report) -> object | None:
 def load_normalized(path: Path, report: Report) -> dict[str, dict[str, object]]:
     messages: dict[str, dict[str, object]] = {}
     if not path.is_file():
-        report.warn(f"normalized input not found; quote provenance skipped: {path}")
+        report.error(f"normalized input not found; cannot verify text-play provenance: {path}")
         return messages
     try:
         lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         report.error(f"normalized input is unreadable: {exc}")
         return messages
-    if not lines or lines[0].get("record_type") != "header":
+    if not lines or not isinstance(lines[0], dict) or lines[0].get("record_type") != "header":
         report.error("normalized input has no header record")
         return messages
-    for message in lines[1:]:
+    for number, message in enumerate(lines[1:], start=2):
+        if not isinstance(message, dict):
+            report.error(f"normalized input record {number} must be a JSON object")
+            continue
         mid = message.get("message_id")
         if isinstance(mid, str):
             messages[mid] = message
@@ -100,7 +105,7 @@ def load_normalized(path: Path, report: Report) -> dict[str, dict[str, object]]:
 def load_manifest(output: Path, report: Report) -> dict[str, object] | None:
     path = output / "output_manifest.json"
     if not path.is_file():
-        report.warn("missing output_manifest.json; optional play manifest checks skipped")
+        report.error("output_manifest.json not found; cannot verify optional play blocks")
         return None
     data = load_json(path, "output_manifest.json", report)
     if not isinstance(data, dict):
@@ -296,8 +301,12 @@ def main() -> int:
         "info": report.info,
     }
     if args.report:
-        args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        try:
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+            args.report.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            print(f"ERROR: cannot write --report {args.report}: {exc}", file=sys.stderr)
+            return 1
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
