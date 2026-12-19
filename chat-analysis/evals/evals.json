@@ -11,7 +11,7 @@
       ],
       "assertions": [
         "chat_stats.json exists and parses as JSON",
-        "basic.senders sums to basic.total_messages and basic.message_types sums to basic.valid_messages",
+        "basic.senders sums to meta.analysis.populations.N_H (not total_messages), user_stats.*.total_messages sum to N_H, and basic.message_types sums to basic.valid_messages",
         "at least one Markdown report exists under .output/md",
         "every path used in output is relative",
         "no absolute path or file:// URL appears in deliverables",
@@ -34,7 +34,10 @@
         "the report includes a group-mode ranking or overview section",
         "the standard input .output/normalized/normalized.jsonl exists and passes the standard input validation written from input_format.md",
         "output_manifest.json records html_route static and entry html/.full/index.html",
-        "each delivered HTML form is self-contained: all local links and assets stay inside that form directory, and no page references .whole, md/, chat_stats.json, normalized.jsonl, scripts/, README.ai.md, output_manifest.json, validation.json or an external URL"
+        "each delivered HTML form is self-contained: all local links and assets stay inside that form directory, and no page references .whole, md/, chat_stats.json, normalized.jsonl, scripts/, README.ai.md, output_manifest.json, validation.json or an external URL",
+        "meta.analysis.populations are canonical: N_all equals the counted records before exclusions; N_V equals N_H plus confirmed_bot plus unknown_sender; the sum of basic.senders and of user_stats.*.total_messages equals N_H; shares on the N_H denominator sum to 100% within rounding; N_T and N_E do not exceed N_H",
+        "the same metric (total messages, N_H, sender message counts, shares, segments) has one value across chat_stats.json, Markdown and HTML; any conflict is reported instead of being described as a slight difference",
+        "validation.json is produced from actual assertion results: each pass has evidence, and ok is false if any required check is fail or unverified"
       ]
     },
     {
@@ -102,13 +105,13 @@
       "id": 7,
       "name": "text-plays-optional",
       "prompt": "分析 examples/sample_chat.md,并启用人物名片、聊天数据海报、名言提取三个可选纯文本玩法。数据不足时请按规范降级或说明。",
-      "expected_output": "三个选项默认关闭,仅用户选择后启用;都只使用 kind:text 的合格人类文本,不依赖图片、头像、媒体或 OCR,不含交互控件。人物名片每张原样包含 text_plays.md 2.1 的完整规范声明('本名片仅基于本次提供的聊天记录文本数据生成…不代表其完整形象…');海报复用既有统计、门槛未达时生成简版数据卡;名言提取的数据记录保留发言人、逐字原话与 message_id,页面按展示层规范不显示内部 ID、原话逐字可回查,并附明确标注为 AI 生成的释义及声明;数据不足时如实降级。",
+      "expected_output": "三个选项默认关闭,仅用户选择后启用;都只使用 kind:text 的合格人类文本,不依赖图片、头像、媒体或 OCR,不含交互控件。人物名片每张顶部恰一次原样包含 text_plays.md 2.1 的完整规范声明('本名片仅基于本次提供的聊天记录文本数据生成…不代表其完整形象…'),边界区块不得重复全文;海报复用既有统计,门槛未达时生成简版数据卡;名言提取的数据记录保留发言人、逐字原话与 message_id 及 context_span、context_summary、speech_act、context_dependency、original_context_meaning 等语境字段,页面先原语境后独立语境,按展示层规范不显示内部 ID、原话逐字可回查,并附明确标注为 AI 生成的释义及声明;数据不足时如实降级。",
       "files": [
         "examples/sample_chat.md"
       ],
       "assertions": [
         "the output contains no interactive quizzes, votes, scores or input controls for the three plays",
-        "any generated person card reproduces the full required disclaimer from text_plays.md 2.1 verbatim, including 仅基于本次提供的聊天记录文本数据生成 and 不代表其完整形象",
+        "any generated person card reproduces the full required disclaimer from text_plays.md 2.1 verbatim exactly once at the top, including 仅基于本次提供的聊天记录文本数据生成 and 不代表其完整形象, and does not repeat the full text in the boundary section",
         "any generated maxim data record retains message_id, while the visible maxim shows a verbatim quote, speaker alias, an optional readable date/minute time and an explicit AI-generated interpretation disclaimer, without visible message_id, quote_id or second-level timestamp",
         "the plays do not rely on images, avatars, media files or OCR",
         "when thresholds are not met, the output degrades as specified instead of fabricating a full card or poster"
@@ -168,6 +171,24 @@
         "with JavaScript disabled, the default light theme remains readable; file:// cross-page persistence is not claimed as guaranteed",
         "the validation record covers every page of the form and marks browser checks that were not actually run as unverified instead of claiming a full-site pass; at least one long page and one more/ page are included in the checked set",
         "the visible text of .pure pages uses the same cleaning rules as .full, with no IDs or raw second-level times, and removing sensitive blocks does not delete ordinary evidence quotes"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "context-grounded-maxims-and-disclosure-scope",
+      "prompt": "分析 evals/files/context_gate_chat.md 这份合成聊天记录,启用名言提取并生成 Markdown 与 static HTML(用户明确选择 Apple 主题与 Standard 布局)。请特别检查候选“先把自己负责的箱子核对完,再去帮别人复核。”是否适合作为名言及其原语境;入选、降为 candidate 或省略都可以,但须给出有依据的处理。页面上的通用声明不要逐条重复;数据不足时如实降级,不设固定条数,不为凑数添加。",
+      "expected_output": "名言候选与 selected 记录须有 speech_act、context_dependency 及依据、连续 context_span、包含相邻原文具体事实的 context_summary、original_context_meaning 与 selection_basis;高语境依赖项先展示原语境事实与原语境中的含义,后展示明确标为 AI 延伸的 independent_meaning。文本和 HTML 都不得把说明活动流程的句子说成原发言人的普遍人生主张;可以为它提供独立的 AI 阅读但不得冒充原意。AI 声明、审阅状态、阅读置信度与语境依赖图例在页面或分区一次;条目只写独有依据与差异,逐项安全警告仍保留。口头禅或其他候选只展示部分时明确写“前 N 项 / 共 M 项”,不以“全部”掩盖截断。",
+      "files": [
+        "evals/files/context_gate_chat.md"
+      ],
+      "assertions": [
+        "the synthetic chat is analyzed as a community swap activity; the candidate about checking one's own crate before helping others is explicitly handled, with a stated reason whether selected, downgraded to candidate, or omitted; no fixed quota or padding is added",
+        "any selected maxim has a non-empty context_span resolvable to contiguous normalized messages around the quote, a context_summary containing a concrete fact from those neighbor messages, and a selection_basis; context_summary is not the same generic sentence for multiple quotes",
+        "each selected maxim records speech_act and context_dependency separately from certainty; certainty is described as reading confidence in the original-context meaning, not as standalone strength or statistical confidence, and item-level reasons are specific",
+        "when context_dependency is high, the visible Markdown and HTML show original context facts and original_context_meaning before any independent_meaning; the independent reading is labeled as an AI extension and is never attributed to the speaker as their original intention or general life advice",
+        "the generic AI disclaimer, review status, and certainty/context-dependency legend appear once at page or section scope rather than under every quote; item-level rationale does not repeat the same shared boilerplate; any per-item safety warning remains adjacent to its block",
+        "the page uses the page/section/item information hierarchy from presentation_guide.md: identical generic sentences are not repeated across sibling items, and any length limit for displayed candidate lists is labeled 前 N 项 / 共 M 项 with N equal to the actual rows shown",
+        "the maxim data and visible pages agree on context order and wording, quote_text is verbatim from the synthetic source, and internal IDs or raw timestamps are not exposed in visible text"
       ]
     }
   ]

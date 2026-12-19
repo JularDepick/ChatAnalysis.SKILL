@@ -270,6 +270,46 @@
             "sensitive",
             "high"
           ]
+        },
+        "title_basis": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "标题含专有实体或具体事实时,列出在证据原文中字面支持该标题的 message_id;不得填入别处证据。"
+        },
+        "merge_decision": {
+          "type": "object",
+          "required": [
+            "decision",
+            "reason"
+          ],
+          "properties": {
+            "decision": {
+              "enum": [
+                "merge",
+                "related_event",
+                "independent"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "shared_message_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "related_event_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "有证据交集或片段包含时记录合并、关联或独立判断及理由。"
         }
       },
       "additionalProperties": true

@@ -129,6 +129,7 @@ events[] 可以包含 confirmed 与 candidate;views 只汇总 confirmed。candid
 - 先读 header,确认 conversation.id、report_timezone、report_timezone_status、counts 与 completeness.status,并统计可审阅消息数。
 - 建议的高召回信号(只用于找候选,不是判定): 明确决定或计划用语、日期与时间表达、公告或通知、系统动作、带结果的活动安排、冲突与道歉、明确的取消或改期、共同经历叙述、指向具体对象的“已订好/已搞定/开始了/结束了”等。
 - 关键词或正则命中只是候选入口;必须回读上下文。不得用关键词频率推断事件重要性。
+- 标题、简述、主题标签中的平台、组织、项目、产品、地点、考试等专有实体和具体事实,必须在该事件的证据原文与连续片段中有字面支持。不得凭常识、相似词或其他时段的提及补入实体。无字面支持时删去该实体或改用不含它的中性标题;将支撑消息与对应证据角色写入 `title_basis`。
 - 全量阅读或抽样阅读都要在 coverage 如实记录: review_scope 为 full_scan 或 sample;抽样时记录方法、种子、样本量、审阅范围。未审阅部分写入 omissions;不得把未审阅说成没有事件。
 - 候选处理过程用本地工作记录(不交付)维护;最终只交付 events、non_events、coverage 与 omissions。
 
@@ -151,8 +152,9 @@ events[] 可以包含 confirmed 与 candidate;views 只汇总 confirmed。candid
 | 仅日期、人物或主题相同 | 不得仅凭相同就合并;必须同一事项 |
 | 同一事件被转述 | 不另立事件;转述可作为 supporting 或 context |
 | 为凑数量硬拆 | 禁止;不为达到任何数量拆分、重复或灌水 |
+| 证据交集或片段包含 | 两个事件的证据消息有交集,或一个事件的连续片段包含另一事件不少于一半的证据消息时,必须记录 `merge_decision` 并在 uncertainties 说明: 同一事项就 merge;是相关子事件就 related_event 并用 related_event_ids 关联;独立事项才写 independent 与理由 |
 
-- 合并/拆分决定要记录理由,可放在事件 uncertainties 或 method 的说明字段;不得静默改变事件边界。
+- 合并/拆分决定要记录理由,可放在事件 uncertainties 或 method 的说明字段;不得静默改变事件边界。`merge_decision` 必须可由证据复核:同一条证据不得同时作为两个独立确认事件的并列主张重复叙述;保留相关事件时只展示各自新增的证据/片段,重复片段改为内部锚点或只在一个主事件展示。
 
 ### 5.4 起止边界
 
@@ -223,7 +225,9 @@ method.llm 至少包含 used;使用 LLM 时记录 model、prompt_version、tempe
 | 字段 | 类型 | 必需 | 说明 |
 |:---:|:---:|:---:|:---:|
 | event_id | string | 是 | 稳定 ID,格式 ^ev-[a-z0-9][a-z0-9_-]{2,31}$;生成规则见 7.6 |
-| title | string | 是 | 简短中性标题,单行,不超过 80 字符;建议 4 到 24 字 |
+| title | string | 是 | 简短中性标题,单行,不超过 80 字符;建议 4 到 24 字;具体要求见 5.1 与 5.2 |
+| title_basis | array | 条件必填 | 标题含专有实体或具体事实时,列出字面支持它的 message_id;无实体可省略;不得把别处证据填入 |
+| merge_decision | object | 条件必填 | 有证据交集或片段包含时记录 decision(merge / related_event / independent)、reason、shared_message_ids 或 related_event_ids;格式见 5.3 |
 | summary | string | 是 | 仅基于证据的简述,1 到 3 句;不得加入外部知识或评价 |
 | status | enum | 是 | confirmed / candidate |
 | confidence | enum | 是 | high / medium / low;candidate 只能为 low |
@@ -476,11 +480,14 @@ coverage 至少含: review_scope(full_scan / sample)、messages_total、messages
 
 ## 12. 校验
 
-使用 SKILL 的 Agent 按本节验收清单自行编写并运行校验,可参考 [validation_examples.md](validation_examples.md) 的样例改写;不依赖内置校验脚本。检查: schema_version;event_id 唯一与格式;状态与置信度组合;证据角色与 message_id 存在;start_ms/end_ms 等于 anchor/supporting 证据时间极值;区间 partition 与间隔阈值;fragment 为 normalized 连续切片且消息字段逐字一致(redacted 例外);sender_alias 一致;participant 别名有据;views 重算一致;coverage 计数与 messages_in_event_fragments;non_events 与 omissions 的引用。
+使用 SKILL 的 Agent 按本节验收清单自行编写并运行校验,可参考 [validation_examples.md](validation_examples.md) 的样例改写;不依赖内置校验脚本。检查: schema_version;event_id 唯一与格式;状态与置信度组合;证据角色与 message_id 存在;start_ms/end_ms 等于 anchor/supporting 证据时间极值;区间 partition 与间隔阈值;fragment 为 normalized 连续切片且消息字段逐字一致(redacted 例外);sender_alias 一致;participant 别名有据;views 重算一致;coverage 计数与 messages_in_event_fragments;non_events 与 omissions 的引用。标题、简述中的具体实体与事实必须能回到该事件的证据;存在证据交集或片段包含时检查 merge_decision 与 related_event_ids。
+
+- **每个形式独立重建并复验。** `.full`、`.pure` 及任何其他选中的形式都从各自的过滤后源生成页面、JS、数据与搜索索引;不得只过滤一个数据副本再沿用旧页面或旧 JS。每个形式的 `events.json` 都须单独通过相同校验器: coverage 的确认数、候选数与 messages_in_event_fragments、views 的 time_axis/event_axis 都由该形式的 events 与 intervals 重算。纯净化等删减形式必须重新生成;过滤后的计数与省略说明不得取自未过滤版本。
 
 - 展示验收(与 [presentation_guide.md](presentation_guide.md) 及 [frontend_spec.md](frontend_spec.md) 第 12 节同): 逐页解析全部本地 href/src,0 条悬空;事件时间线页与同形式其他页解析到同一份 style.css/theme.js,无页面级配色或硬编码色;可见文本无 message_id、derived ID、毫秒或逐条秒级时间;每个 `<time>` 都有带时区的 datetime;片段按 5 分钟同组、跨 report_timezone 本地日期新组,组首时间一次,组内无时间或 ID;标题与表头无目录名或未渲染 Markdown。
 - 如需别名对照,在本地维护 sender_id 到别名的映射,不写入交付物;校验同一 sender 的别名一致性。
 - 任一项失败时必须修正或如实降级,并记录未通过项。JSON 形状可另用 [event-timeline.v1.schema.json](event-timeline.v1.schema.json) 校验。
+- 对 `.pure` 或任何去除敏感内容的派生形式,把被移除事件的标题、摘要特征、anchor id 与敏感片段特征串作为数据驱动签名,扫描该形式整棵目录的 HTML、JS、JSON、源 Markdown 与搜索索引;允许命中数必须为 0。静态扫描不能只看一个 `events.json` 或 HTML 文本,构建后 JS bundle/缓存也必须覆盖;发布前复跑该形式的 coverage/views 校验与敏感扫描。
 - 交付体系隔离: 仅复制该 HTML 形式目录到全新空目录并挂 nginx 任意子路径,确认 `more/event-timeline/index.html` 与同目录 `events.json`、CSS、JS、媒体均可解析;grep 交付文件无 `chat_stats.json`、`normalized.jsonl`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/` 等内部产物名或外部数据来源标注,无 `../` 越界与跨形式链接、按钮或占位链接。
 
 ## 13. 限制与未决

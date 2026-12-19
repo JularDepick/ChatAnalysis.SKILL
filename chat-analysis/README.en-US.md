@@ -18,6 +18,7 @@ chat-analysis/
 │   ├── evals.json
 │   ├── trigger_queries.json
 │   └── files/
+│       ├── context_gate_chat.md
 │       ├── group_sample.jsonl
 │       └── injection_chat.md
 ├── references/
@@ -45,7 +46,7 @@ chat-analysis/
 │   ├── subagent_guide.md
 │   ├── text_plays.md
 │   ├── topic_patterns.md
-│   ├── validation_examples.md
+│   └── validation_examples.md
 ├── ui/
 │   ├── README.md
 │   ├── body.html

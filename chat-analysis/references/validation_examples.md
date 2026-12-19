@@ -6,9 +6,9 @@
 ## 1. 何时校验
 
 - Phase 1 规范化后: 检查标准输入 `normalized.jsonl` 的必需字段、计数、唯一性、时间、引用与排序。
-- Phase 1 统计后: 检查 `chat_stats.json` 的总和、分母与汇总守恒。
+- Phase 1 统计后: 检查 `chat_stats.json` 的总和、分母与汇总守恒;按第 10 节核对总体守恒、发送者合计等于 `N_H`、份额闭合与同指标唯一值。
 - Phase 2 完成后: 检查报告引用是否可回查、敏感标记是否成对。
-- Phase 3 交付前: 按第 8 节逐个交付体系复制到空目录验收,检查链接、自包含资源、相对路径、manifest、形式目录、隐私与验证记录。
+- Phase 3 交付前: 按第 8 节逐个交付体系复制到空目录验收,检查链接、自包含资源、相对路径、manifest、形式目录、隐私与验证记录;按第 10 节核对每条清单路径存在、各形式用自己的计数、派生形式重建扫描与断言驱动记录。
 - 事件时间线、人物名片、聊天数据海报与名言提取启用时,按各自规范追加检查。
 - 启用敏感内容大赏时: 核对 `output_manifest.json` 的 `sensitive_award.detail_mode` 必须等于用户明确选择;`full_details` 检查 `.sensitive` 页面实际含敏感原文细节与语境,`categories_only` 检查不含敏感原文;用户未选或 mode 缺失不得按默认放行。
 
@@ -40,20 +40,20 @@ assert all(m.get('sender_id') in sender_ids for m in messages if m.get('sender_i
 ```python
 stats = json.load(open('.output/chat_stats.json', encoding='utf-8'))
 basic = stats['basic']
-assert sum(basic['senders'].values()) == basic['total_messages']
+assert sum(basic['senders'].values()) == stats['meta']['analysis']['populations']['N_H']
 assert sum(basic['message_types'].values()) == basic['valid_messages']
 assert basic['active_days'] == len(basic['dates'])
 time_totals = {key: sum(stats['time'][key].values())
                for key in ('hourly', 'weekday', 'monthly', 'daily')}
 assert len(set(time_totals.values())) == 1
-assert time_totals['daily'] <= basic['valid_messages']  # 时间取 N_H 中可定日期的消息,不是 N_V
+assert time_totals['daily'] <= stats['meta']['analysis']['populations']['N_H']  # 时间取 N_H 中可定日期的消息,不是 N_V
 assert sum(sum(values.values()) for values in stats['time']['daily_per_sender'].values()) == time_totals['daily']
 media = stats['media']
 assert sum(media['images_by_sender'].values()) == media['total_images']
 assert sum(media['images_by_date'].values()) == media['total_images']
 if media['total_text'] > 0 and media['image_text_ratio'] is not None:
     assert abs(media['image_text_ratio'] - media['total_images'] / media['total_text']) < 0.01  # total_text 是 N_T
-assert sum(entry['total_messages'] for entry in stats['user_stats'].values()) == basic['total_messages']
+assert sum(entry['total_messages'] for entry in stats['user_stats'].values()) == stats['meta']['analysis']['populations']['N_H']
 # 再按 script_writing_guide.md 第 6 节核对 top_users 引用与 meta.analysis 的官方总体计数。
 ```
 
@@ -86,9 +86,9 @@ from urllib.parse import urlparse
 
 ## 6. 纯文本玩法校验样例
 
-- 人物名片: 检查每张名片含 [text_plays.md](text_plays.md) 2.1 的完整规范声明;仅存在 `kind: text` 文本证据;数字分母为 `N_T`/`N_T_i`。
+- 人物名片: 检查每张名片顶部恰一次含 [text_plays.md](text_plays.md) 2.1 的完整规范声明且边界区块不重复全文;仅存在 `kind: text` 文本证据;数字分母为 `N_T`/`N_T_i`;代表片段与反例按 2.3 的证据绑定规则核对。
 - 聊天数据海报: 检查没有媒体、头像或 OCR 依赖;未达门槛时只出现简版数据卡;图有文字等价物。
-- 名言提取: 检查每条 `quote_text` 是对应 `message_id` 文本的逐字连续子串;`interpretation` 旁有“AI 生成”声明;原话与释义分开显示;status 与 certainty 存在。
+- 名言提取: 检查每条 `quote_text` 是对应 `message_id` 文本的逐字连续子串;selected 含连续 `context_span`、具体的 `context_summary`、`speech_act`、`context_dependency`、`original_context_meaning`、`selection_basis`;原语境含义先于 AI 独立语境释义,后者不冒充原意;status、certainty(阅读置信度)与 AI 声明存在;通用说明按 [presentation_guide.md](presentation_guide.md) 1.1 只在最高作用域出现一次。
 
 ```python
 # 示例: quote_text 的逐字子串校验
@@ -101,6 +101,7 @@ for q in maxims['quotes']:
 ## 7. 校验记录与人工复核
 
 - 将运行日期、规则版本、检查项与结果写入 `.output/validation.json`(新任务必需);可在 `README.ai.md` 中引用该记录。`output_manifest.json` 的 `validation` 可先写 `null`,生成记录后回填为 `"validation.json"` 并复跑确认。
+- `validation.json` 必须由实际断言结果生成:每个结论可追溯到断言名、输入、命令或测量值;顶层 `ok` 只有在全部必检项为 `pass` 时为 `true`,任一项为 `fail` 或 `unverified` 都为 `false`。不得在收尾脚本中硬编码 `ok: true`、`errors: []` 或无证据的 `pass`;只查链接的脚本不得称为全量校验。
 - 机器校验不能证明语义结论正确;引文是否支持主张、语气与反例仍需抽样复核。
 - 未执行或未通过的检查项须如实披露,不得写成“已通过”。
 
@@ -252,12 +253,12 @@ if award is not None:
 
 ### 9.1 可见文本与渲染结果
 
-先收集每页的可见文字(文本节点、`th`/`td`/`caption`、`summary`、`aria-label`、`title`、`alt`,以及折叠 `<details>` 内要展开给读者的文字),再检查以下内容;聊天原文本身偶然出现同一词不计模板缺陷,但列名、表头、前缀、标题、属性等模板位置出现即失败:
+先收集每页的可见文字(文本节点、`th`/`td`/`caption`、`summary`、`aria-label`、`title`、`alt`,以及折叠 `<details>` 内要展开给读者的文字),再检查以下内容;聊天原文本身偶然出现同一词不计模板缺陷,但列名、表头、前缀、标题、属性等模板位置出现即失败。检查结构语法时排除 `pre`/`code`、`kbd`/`samp` 与明确作为聊天原文的纯文本引文节点;引用原文里的 Markdown 字符不算渲染缺陷。
 
 - 内部 ID: 可见 `message_id`/`event_id`/`interval_id`/`fragment_id`/`quote_id`、`derived:[0-9a-f]{24}`、`[derived:...]` 前缀;`message_id` 等只允许在 `data-*` 或锚点属性。
 - 原始时间: `timestamp_ms`/`timestamp_utc`、毫秒时间戳、每条消息的秒级带时区时间(`YYYY-MM-DD HH:mm:ss+08:00` 或 `...T...Z`)。
 - 内部字段与路径: `stats_path`、`.output`、`.cache`、`normalized.jsonl`、`chat_stats.json`、`coverage=`、`stratum=`、`review_method`、`seed`、`timezone_status`、裸 `N_all`/`N_V`/`N_H`/`N_T`/`N_E` 或 `N_[A-Z]+=`。
-- 渲染失败: 可见文字中出现未渲染的 Markdown 表格分隔行(`|---`、`|:---:`)、整行竖线假表,或 h1 至 h4/表头等于 `root`、`analyse`、`more`、`personality`、`report`、`topic` 等目录名;Markdown 表格必须已变成真正的 `<table>`。
+- 渲染失败: 可见文字中出现未渲染的 Markdown 表格分隔行(`|---`、`|:---:`)、整行竖线假表、行首 `#{2,6}` 标题符、原始 `[文字](./x.md)`/`- [文字]` 列表或链接,或 h1 至 h4/表头等于 `root`、`analyse`、`more`、`personality`、`report`、`topic` 等目录名;Markdown 表格必须已变成真正的 `<table>`。源 Markdown 的原始 HTML 块(`<details>`、`<ul>` 等)结束后接下一段 Markdown 前必须有空行,不能把标题或列表吞成原始 HTML 文本。
 
 ```python
 from html.parser import HTMLParser
@@ -275,6 +276,10 @@ assert not any(re.search(p, text) for p in banned)
 assert "|---" not in text and "|:---:" not in text
 assert not re.search(r"\b\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:?\d{2}|Z)?\b", text)
 assert not ({"root", "analyse", "more", "personality", "report", "topic"} & heading_texts)
+# 排除 pre/code 与聊天原文节点后再查;行首标题符和原始列表/链接同样属渲染失败。
+assert not re.search(r'(?m)^\s{0,3}#{2,6}\s', template_text)
+assert not re.search(r'(?m)^\s*[-*]\s+\[[^\]]+\]\([^)]+\)', template_text)
+assert not re.search(r'(?m)^\s*#{2,6}\s', page.select_one('main').get_text('\n'))  # 先剔除聊天原文节点
 ```
 
 ### 9.2 时间分组与语义时间
@@ -359,3 +364,41 @@ for path in all_pages:
 - [ ] 每个本地 href/src 逐页按页深解析存在;每页解析到同一份 CSS 与 theme.js(内容哈希一致);无页面级配色、硬编码色或第二套主题;共享 CSS 覆盖 `.msg`/`.time-group` 且花括号配平。
 - [ ] 同一浏览器 context、同源 HTTP 逐页测浅色与暗色 computed 颜色一致;切换后导航与 reload 保持;无脚本默认浅色可读。
 - [ ] 以上逐页结果写入 validation.json 的 ui_checks;失败/未验证项如实记录,不得写“全站通过”。
+- [ ] 可见模板文字没有行首 `#{2,6}`、未解析的 Markdown 链接或列表;原始 HTML 块与后续 Markdown 之间空行正确;排除聊天原文与 `pre`/`code` 后仍为 0。
+- [ ] 通用说明只在其作用域出现一次;逐项安全警告仍保留;阅读置信度与语境依赖分别表达并各有条目独有理由。
+
+---
+
+## 10. 通用约束断言样例
+
+以下断言接收实际源数据、配置与渲染结果作为输入,不写死某次实践的数字、昵称、事件名或句子。守恒、路径、结构与状态关系可直接脚本化;证据绑定、语境顺序与去重例外需要语义复核时,按 7.1 记录证据,未做写 `unverified`。
+
+| 断言 | 检查的关系 |
+|:---:|:---|
+| `notices.scope_once` | 同一通用声明、口径、复核状态或确定性图例只在其适用作用域展示一次。比较同组条目时排除逐字引文、代码原文与逐项必需的安全警告;同一通用说明在多个同级条目复读即不通过。 |
+| `interpretation.context_grounded` | 每条 selected 名言的 `context_span` 能在 normalized 顺序中连续解析,`context_summary` 至少含一条来自相邻原文的具体事实,不得用同一句样板替代多条语境;`speech_act`、`context_dependency` 与各自依据必须存在。 |
+| `interpretation.context_order` | 高语境依赖项的 `original_context_meaning` 必须存在并显示在 `independent_meaning` 之前;独立语境释义必须标为 AI 延伸而不是原发言人的本意。字段或段落在 DOM 中的先后也须一致。 |
+| `claims.evidence_supported` | 标题、简述、主题标签、画像判断中的专有实体与具体事实必须能在对应证据原文或连续片段中找到支持;无支持时删除该实体或改为中性表述。独立的 AI 延伸释义必须与关于原话的事实主张分开。 |
+| `metrics.population_invariants` | 从已落盘数据重算总体与类别计数: `N_all` 等于分析记录与系统/撤回等排除项之和; `N_V = N_H + 已确认 Bot + unknown_sender`; 各合格人类发送者 `N_H` 计数之和等于 `N_H`; 同一分母上的份额合计在舍入误差内为 100%; `N_T`、`N_E` 不得大于 `N_H`; 子集不得大于总体; `S` 只由 `N_H` 计算。未报告项不能按 0 处理。 |
+| `metrics.single_canonical_value` | 同一指标在 md、HTML 与 JSON 中同名同义同值;例如对话段数、事件确认/候选数、总体份额只能有一个值。发现两个值时失败并按冲突处理,不得以“略有差异”同时发布。 |
+| `derived.source_rebuild_and_scan` | 每个派生形式从过滤后的源重新生成页面、JS、数据与搜索索引;对其整棵目录扫描被移除事件的标题、摘要特征、anchor 与片段特征,允许命中数为 0。不得只过滤一个 JSON 或只查 HTML。 |
+| `manifest.paths_exist` | `output_manifest.json` 的 `entry`、`pages`、`md`、`data` 每条路径都存在且位于允许的根内;每个形式的页面路径实际存在,`event_count`、`candidate_count` 等计数与该形式的数据相等。 |
+| `listing.display_count` | 页面上的有上限列表必须声明“前 N 项 / 共 M 项”,实际可见条目数等于 N,M 来自完整候选集;若标题或说明声称“全部”,则完整集合必须确实被列出。完整候选集须可在同形式数据文件或同页附录查看或复算,不得无声截断或只挑好看的。 |
+| `samples.claim_bound` | 选取代表片段或反例的规则须预先声明并可从数据复算;反例必须绑定具体观察或假设并说明为何是反证。全是同一人连续发言或同一时段连发的片段可以展示为案例,但不得称整体代表;无绑定对象时改称“其他片段”或“未找到反例”。 |
+| `ui.ok_gate` | `ok == true` 当且仅当全部必检项为 `pass`;任何 `fail` 或 `unverified` 都使 `ok` 为 `false`。每个 `pass` 有实际测量证据与输入来源;`access=none` 不得记为 pass;最低覆盖每种已选形式的结构页、正文页与已启用玩法页,并覆盖桌面/移动与亮/暗。 |
+| `validation.assertion_driven` | `validation.json` 由逐项断言的真实结果生成;每个失败或未验证值可追溯到断言名、输入、命令或测量。禁止在收尾脚本硬编码 `ok: true`、`errors: []` 或无证据的 pass;只查链接的脚本不能称为全量校验。 |
+| `render.no_raw_markdown` | 排除 `pre`/`code`、`kbd`/`samp` 与作为引文的聊天原文节点后,可见模板文字不得出现行首 `#{2,6}`、未解析的 `[文字](...)`、原始列表或 Markdown 表格分隔符;章节文字应真实对应 h2/h3 元素。 |
+| `render.html_block_boundary` | 源 Markdown 中的原始 HTML 块(`<details>`、`<ul>` 等)结束后,接后续 Markdown 前必须有空行;逐页解析确认没有 Markdown 被吞进原始 HTML 文本。 |
+
+守恒关系可由源数据用参数化函数核对,例如:
+
+```python
+assert N_all == N_V + excluded_system + excluded_retracted + other_excluded_from_ledger
+assert N_V == N_H + confirmed_bot + unknown_sender
+assert sum(sender_h_counts.values()) == N_H
+assert abs(sum(shares_of_same_denominator) - 1.0) <= rounding_tolerance
+assert N_T <= N_H and N_E <= N_H
+# 每个选中形式分别从自己的 events 重算这些值,不能用另一形式的计数替代。
+```
+
+实践案例只用于回归夹具: 如一段以解释规则为主的对话、一个证据重叠的事件对、一个含系统消息的守恒样本、一张敏感事件被多文件打包的派生形式。不要把其中的句子、实体名或数值写成规范条文。

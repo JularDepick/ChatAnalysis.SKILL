@@ -255,7 +255,11 @@
         "聚餐",
         "改期"
       ],
-      "sensitivity": "normal"
+      "sensitivity": "normal",
+      "title_basis": [
+        "demo:1001",
+        "demo:1006"
+      ]
     },
     {
       "event_id": "ev-0ff5a95e44",
@@ -472,7 +476,11 @@
         "桌游",
         "预约"
       ],
-      "sensitivity": "normal"
+      "sensitivity": "normal",
+      "title_basis": [
+        "demo:1015",
+        "demo:1016"
+      ]
     },
     {
       "event_id": "ev-82a751de52",
@@ -588,7 +596,10 @@
       "tags": [
         "科技展"
       ],
-      "sensitivity": "normal"
+      "sensitivity": "normal",
+      "title_basis": [
+        "demo:1019"
+      ]
     }
   ],
   "non_events": [
