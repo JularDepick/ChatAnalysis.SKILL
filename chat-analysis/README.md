@@ -1,6 +1,6 @@
 # chat-analysis 开发说明
 
-本目录是 ChatAnalysis.SKILL 的 SKILL 本体。面向使用者的安装与功能说明见仓库根 [README](../README.md)。
+本目录是 ChatAnalysis.SKILL 的 SKILL 本体。面向使用者的安装与功能说明见仓库根 `README.md`(仓库内文档,不随独立技能包分发)。
 
 ## 目录结构
 
@@ -22,10 +22,12 @@ chat-analysis/
 │       ├── group_sample.jsonl
 │       └── injection_chat.md
 ├── references/
+│   ├── agent_workspace.md
 │   ├── chat-analysis.input.v1.schema.json
 │   ├── data_adapters.md
 │   ├── event-timeline.v1.schema.json
 │   ├── event_timeline.md
+│   ├── execution_guide.md
 │   ├── frontend_spec.md
 │   ├── handbook.md
 │   ├── html_output_routes.md
@@ -104,9 +106,9 @@ chat-analysis/
 
 ## 开发校验(仅仓库开发)
 
-仓库根 [scripts/](../scripts/README.md) 是开发期脚本目录,仅供 SKILL 维护者与开发测试使用,不属于 SKILL 本体;使用 SKILL 的 Agent 不应假定这些脚本存在。Agent 应按 [references/validation_examples.md](references/validation_examples.md) 的样例与验收思路,结合实际数据自行编写校验。
+仓库根 `scripts/` 是开发期脚本目录,仅供 SKILL 维护者与开发测试使用,不属于 SKILL 本体;使用 SKILL 的 Agent 不应假定这些脚本存在。Agent 应按 [references/validation_examples.md](references/validation_examples.md) 的样例与验收思路,结合实际数据自行编写校验。
 
-- 仓库开发校验命令与说明见 [scripts/README.md](../scripts/README.md)。
+- 仓库开发校验命令与说明见仓库根 `scripts/README.md`(仓库内文档,不随独立技能包分发)。
 - 评测资产与夹具见 [evals/README.md](evals/README.md)。
 
 自动校验不能替代语义复核;浏览器水合、Vue 模板注入与 JS 搜索索引仍需人工检查。验收时按 [references/validation_examples.md](references/validation_examples.md) 的交付体系隔离验收执行: 对 `md/` 整棵目录与每个选中的 `html/<形式>/` 分别只复制到全新空目录并挂 nginx 任意子路径,确认全部页面、相对链接、CSS/JS/字体/媒体、数据文件与下载项可解析,无悬空引用、无外部请求、无对 `.output` 其余文件或构建环境的依赖。扫描全部交付文件: 无 `chat_stats.json`、`normalized.jsonl`、`conversion_report.json`、`deep_analysis.json`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`、`.cache/` 等内部产物名或外部数据来源标注;无 `../` 越界、根绝对路径、`file://` 或跨形式链接;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。两条路线按同一套设计系统、组件、可访问性与离线阅读验收;VitePress 的自定义主题必须真实实现 frontend_spec 全套设计,不得按未实现设计验收。

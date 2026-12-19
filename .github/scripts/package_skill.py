@@ -58,13 +58,22 @@ def verify_archive(output_path: Path, expected_names: set[str]) -> None:
             raise ValueError(f"archive is missing {REQUIRED_ENTRY}")
 
 
-def package_skill(source: Path, output_dir: Path, tag_name: str) -> Path:
+def package_skill(source: Path, output_dir: Path, tag_name: str, license_path: Path | None = None) -> Path:
+    """Build the release archive; copy a repository license into the archive when given."""
     source = source.resolve()
     output_dir = output_dir.resolve()
     if output_dir == source or output_dir.is_relative_to(source):
         raise ValueError("output directory must be outside the skill directory")
     asset_name = build_asset_name(tag_name)
     files = collect_skill_files(source)
+    if license_path is not None:
+        license_path = license_path.resolve()
+        if not license_path.is_file():
+            raise ValueError(f"missing license file: {license_path.as_posix()}")
+        license_arcname = f"{SKILL_DIRECTORY}/LICENSE"
+        if any(arcname == license_arcname for _, arcname in files):
+            raise ValueError(f"archive already contains {license_arcname}; do not add a second copy")
+        files.append((license_path, license_arcname))
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / asset_name
     if output_path.exists() and output_path.is_dir():
@@ -86,13 +95,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tag-name", required=True, help="GitHub release tag_name used verbatim in the asset filename")
     parser.add_argument("--source", type=Path, default=Path(SKILL_DIRECTORY))
     parser.add_argument("--output-dir", type=Path, default=Path("release"))
+    parser.add_argument("--license", type=Path, default=None, help="license file to copy into the archive as chat-analysis/LICENSE (release CI passes LICENSE)")
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
     try:
-        output_path = package_skill(args.source, args.output_dir, args.tag_name)
+        output_path = package_skill(args.source, args.output_dir, args.tag_name, args.license)
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

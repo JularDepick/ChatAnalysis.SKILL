@@ -1,6 +1,8 @@
 # HTML 输出实现路线
 
-> 本文定义 `html` / `all` 模式下两种可选的 HTML 实现路线: 零依赖手写静态包(`static`)与 VitePress 自定义主题构建(`vitepress`)。两条路线都是同一份报告型静态网站的生成方式,产物的设计、结构、玩法组件、主题与布局、可访问性、打印、响应式、相对路径、nginx 任意子路径与离线阅读执行同一套验收;路线选择只影响生成方式与构建依赖,不影响质量等级或功能范围。路线必须由用户明确选择,不存在默认路线。产物 HTML 内所有本地 `href` / `src` 与页面跳转必须使用相对路径,这是交付硬门槛。目录与文件契约见 [output_structure.md](output_structure.md),设计系统见 [frontend_spec.md](frontend_spec.md),安全边界见 [security.md](security.md),展示内容与跨页主题一致性硬约束见 [presentation_guide.md](presentation_guide.md)。
+> 本文定义 `html` / `all` 模式下两种可选的 HTML 实现路线: 零依赖手写静态包(`static`)与 VitePress 自定义主题构建(`vitepress`)。
+>
+> 这里的“零依赖”指生成后的网页运行时不依赖 Node 或第三方前端库,不是制作环境零前提: `static` 的生成仍需 Python 3.11+ 与 `markdown` 包(可用 `python -m pip install markdown` 安装;缺失时先告知用户并取得安装同意),解析与统计脚本只用 Python 标准库。两条路线都是同一份报告型静态网站的生成方式,产物的设计、结构、玩法组件、主题与布局、可访问性、打印、响应式、相对路径、nginx 任意子路径与离线阅读执行同一套验收;路线选择只影响生成方式与构建依赖,不影响质量等级或功能范围。路线必须由用户明确选择,不存在默认路线。产物 HTML 内所有本地 `href` / `src` 与页面跳转必须使用相对路径,这是交付硬门槛。目录与文件契约见 [output_structure.md](output_structure.md),设计系统见 [frontend_spec.md](frontend_spec.md),安全边界见 [security.md](security.md),展示内容与跨页主题一致性硬约束见 [presentation_guide.md](presentation_guide.md)。
 
 ---
 
@@ -58,7 +60,7 @@ HTML 主题与布局是两条路线共用的设计选择,与路线独立: 两条
 - 每个 `.output/html/.xxx/` 自包含 `.assets/`、`resources/` 与页面,可直接从 `file://` 打开,也可上传到任意静态服务器;形式之间不得互链或互引,不含跨形式导航入口。
 - `static` 对该形式调用 `build_css` 一次生成唯一 `.assets/style.css`,并只有一份 `.assets/theme.js`;所有页面经同一页面壳与按深度计算的 `asset_prefix` 引用它,含 `more/`、敏感大赏与长页。不得逐页生成样式、加页面级配色或第二套主题。
 - 支持 `.full`、`.pure`、`.whole`、`.sensitive`、`.parts` 全部形式目录,派生关系见 [sensitive_content.md](sensitive_content.md)。
-- 不引入构建工具或第三方运行时库;Node 不可用或用户不愿授权安装依赖时优先推荐。推荐不是已选路线,回退与切换均须用户确认。
+- 生成前提: Python 3.11+ 与 `markdown` 包(可用 `python -m pip install markdown` 安装;缺失时先告知用户并取得安装同意)。缺少它们时不得假称完成静态渲染。生成后的网页不引入 Node、构建工具或第三方运行时库;Node 不可用或用户不愿授权安装 Node 依赖时优先推荐。推荐不是已选路线,回退与切换均须用户确认。
 - 启用事件时间线时,在选中形式目录生成 `more/event-timeline/index.html` 与同目录 `events.json`;`.pure` 的页面与数据副本都必须从过滤敏感事件后的数据重新生成。
 - 启用人物名片、聊天数据海报或名言提取时,在选中形式目录生成 `more/person-cards/index.html`、`more/chat-poster/index.html`、`more/maxims/index.html`(及同目录 `maxims.json` 副本);三者均为纯文本、非交互的静态页面,规则见 [text_plays.md](text_plays.md)。
 

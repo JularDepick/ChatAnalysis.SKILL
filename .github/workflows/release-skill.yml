@@ -25,7 +25,7 @@ jobs:
       - name: 打包技能
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: python3 -B .github/scripts/package_skill.py --tag-name "$RELEASE_TAG" --source chat-analysis --output-dir release
+        run: python3 -B .github/scripts/package_skill.py --tag-name "$RELEASE_TAG" --source chat-analysis --output-dir release --license LICENSE
 
       - name: 上传到 Release 资产
         env:

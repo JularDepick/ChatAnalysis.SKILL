@@ -1285,7 +1285,7 @@ if sys.platform == "win32":
 
 ## 6. 输出 JSON 结构
 
-JSON 结构定义见 SKILL.md 的 1.3 节,本节提供实现示例。解析器脚本应输出 `chat_stats.json`,结构如下：
+JSON 结构定义见 [execution_guide.md](execution_guide.md) 的 1.3 节,本节提供实现示例。解析器脚本应输出 `chat_stats.json`,结构如下：
 
 ```json
 {

@@ -1,6 +1,6 @@
 # 话题检测模式
 
-> 参考文档：本文档与 `methodology.md`(深度分析框架、报告写作标准)和 `SKILL.md`(完整流水线定义、Phase 2 话题检测方法)配合使用。
+> 参考文档：本文档与 `methodology.md`(深度分析框架、报告写作标准)和 [execution_guide.md](execution_guide.md)(完整流水线定义、Phase 2 话题检测方法)配合使用。
 >
 > 2026-12-17 修订: 关键词命中只作高召回候选,不是话题归属或统计显著性。>5% 不是硬门槛;报告应给出分母、覆盖范围、反例与未归类比例。完整统计口径、Wilson 与 bootstrap 条件、最低门槛和评分者一致性见 [play_statistics.md](play_statistics.md) P3。
 

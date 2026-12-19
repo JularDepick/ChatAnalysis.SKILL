@@ -1,6 +1,6 @@
 # chat-analysis Developer Notes
 
-This directory is the SKILL package of ChatAnalysis.SKILL. See the repository [README](../README_en-US.md) for user-facing installation and feature documentation.
+This directory is the SKILL package of ChatAnalysis.SKILL. See the repository README (`README_en-US.md`, available in the repository and not shipped in the standalone skill package) for user-facing installation and feature documentation.
 
 ## Directory Structure
 
@@ -22,10 +22,12 @@ chat-analysis/
 │       ├── group_sample.jsonl
 │       └── injection_chat.md
 ├── references/
+│   ├── agent_workspace.md
 │   ├── chat-analysis.input.v1.schema.json
 │   ├── data_adapters.md
 │   ├── event-timeline.v1.schema.json
 │   ├── event_timeline.md
+│   ├── execution_guide.md
 │   ├── frontend_spec.md
 │   ├── handbook.md
 │   ├── html_output_routes.md
@@ -105,9 +107,9 @@ The development-time UI reference is in [ui/README.md](ui/README.md): `body.html
 
 ## Development Checks (Repository Development Only)
 
-The repository-level [scripts/](../scripts/README.md) directory contains development tools for SKILL maintainers and delivery tests only. They are not part of the SKILL package, and an Agent using the SKILL must not assume they exist. Agents should write their own validation based on [references/validation_examples.md](references/validation_examples.md) and the actual data.
+The repository-level `scripts/` directory contains development tools for SKILL maintainers and delivery tests only. They are not part of the SKILL package, and an Agent using the SKILL must not assume they exist. Agents should write their own validation based on [references/validation_examples.md](references/validation_examples.md) and the actual data.
 
-- Repository development commands and notes: [scripts/README.md](../scripts/README.md).
+- Repository development commands and notes: repository-root `scripts/README.md` (repository-only; not shipped in the standalone skill package).
 - Evaluation assets and fixtures: see [evals/README.md](evals/README.md).
 
 Automated checks do not replace semantic review; browser hydration, Vue template injection, and JavaScript search-index content still need manual inspection. For acceptance follow the delivery-system isolation checks in [references/validation_examples.md](references/validation_examples.md): copy only the whole `md/` directory and then each selected `html/<form>/` directory into a fresh empty directory, serve it under any nginx subpath, and confirm every page, relative link, CSS/JS/font/media file, data file, and download resolves with no dangling reference, external request, or dependency on other files under `.output` or on the build environment. Scan every delivered file: no internal artifact names such as `chat_stats.json`, `normalized.jsonl`, `conversion_report.json`, `deep_analysis.json`, `README.ai.md`, `output_manifest.json`, `validation.json`, `scripts/`, or `.cache/`, and no external data-source annotation; no `../` escape, root-absolute path, `file://`, or cross-form link; no external links (including http(s) and `mailto:`); external links must not serve as data sources. Both routes are accepted against the same design system, components, accessibility, and offline reading criteria; a custom VitePress theme must genuinely implement the full frontend_spec design, and unimplemented design must not be accepted.
