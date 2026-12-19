@@ -28,8 +28,8 @@ ui/
 
 - `body.html` 是语义骨架与自然示例文案,不含任何 CSS/JS 引用。需要时组合加载 `base.css`、一个 `themes/<主题>.css` 和一个 `layouts/<布局>.css`,并在根元素设置 `data-theme` 为 `light` 或 `dark`,在 `body` 设置 `data-layout` 为 `standard`、`wide`、`magazine` 或 `compact`。
 - `base.css` 定义字体、字号、间距、页面外壳与常见组件;主题文件只定义浅色与暗色 token;布局文件只定义容器宽度、导航和间距差异。
-- 这些 CSS 与 `body.html` 是参考实现,可以直接使用,也可以按实际数据、报告结构或实现路线调整,不是只能逐字复制的硬模板。调整后仍须满足 `references/frontend_spec.md` 的设计系统、可访问性、打印与 `references/presentation_guide.md` 的展示与全页主题一致性。
-- 主题 token 以 `references/frontend_spec.md` 第 2.3 节为准;组件与排版以第 3 至 5 节为准。规范更新后同步检查本目录。
+- 这些 CSS 与 `body.html` 是参考实现,可以直接使用,也可以按实际数据、报告结构或实现路线调整,不是只能逐字复制的硬模板。调整后仍须满足 `../references/frontend_spec.md` 的设计系统、可访问性、打印与 `../references/presentation_guide.md` 的展示与全页主题一致性。
+- 主题 token 以 `../references/frontend_spec.md` 第 2.3 节为准;组件与排版以第 3 至 5 节为准。规范更新后同步检查本目录。
 - 报告产物只能引用自身形式目录内的资源,不得引用 `ui/` 或 `.output/ui-preview/`。不要把预览页的工具栏样式或脚本带入报告。
 
 ## 给人类预览

@@ -149,7 +149,7 @@ h1, h2 {
 
 5 种预设主题,每种含 light/dark 变体。用户在 Phase 0.3 选择主题,Agent 在生成期(`static`)或构建期(`vitepress` 自定义主题)写入对应 CSS。
 
-#### Apple(默认)
+#### Apple(可推荐,须用户明确选择)
 
 ```python
 APPLE_LIGHT = {
@@ -446,7 +446,7 @@ SOLARIZED_DARK = {
 | **Magazine** | 880px | 面包屑 | 桌面、平板的首页双栏分类入口;手机单列,内页标准单栏 |
 | **Compact** | 880px | 面包屑 | 桌面、小屏的高密度快速浏览;大量内容,只缩间距,不缩小字号 |
 
-**布局选择机制：** 用户在 Phase 0.3 选择布局后,`static` 在生成期、`vitepress` 在自定义主题构建期写入对应 CSS 变量覆盖。Standard 为默认值无需额外覆盖;Wide/Magazine/Compact 通过 `data-layout` 属性选择(`vitepress` 可用等价属性或类,四个取值与效果须一致)：
+**布局选择机制：** 用户在 Phase 0.3 明确选择布局后,`static` 在生成期、`vitepress` 在自定义主题构建期写入对应 CSS 变量。Standard 的基础 CSS 只是未设 `data-layout` 时的样式,不是无需用户选择的默认布局;用户未选择时不得交付,可建议 Standard 但须确认。Standard 无需额外覆盖;Wide/Magazine/Compact 通过 `data-layout` 属性选择(`vitepress` 可用等价属性或类,四个取值与效果须一致)：
 
 ```css
 body[data-layout="wide"] { --max-width: 1200px; }
@@ -1244,7 +1244,7 @@ VitePress 路线与 `static` 交付同一份报告型静态网站,完整共用�
 - [ ] 引用表没有 `message_id` 列;数字、列名与统计句为人类语言,首次出现解释口径与分母;统一使用“有效消息 35,255 条(占全部记录 99.35%)”这类写法,不是 `N_T=...` 或键值日志。
 - [ ] 所有逐条聊天(长页、报告引文、事件片段、人物名片代表片段、名言上下文、敏感上下文)按 4.6 的 `.time-group`: 默认 5 分钟阈值,跨本地日期新组;组首只显示一个本地 `YYYY-MM-DD HH:mm`,组内不重复时间或 ID;不连续片段各自只标开始时间;分析必需的时间保留合理粒度。
 - [ ] 逐字引文、原话、AI 生成声明、口径、限制与证据均保留;展示清洗没有改写原文;Markdown 与 HTML 均按 [presentation_guide.md](presentation_guide.md) 第 1、2 节执行。
-- [ ] 同一形式全部 HTML 页(含 `more/` 每个玩法、`.sensitive/`、`.whole/` 与长页)都解析到同一份 `style.css` 与 `theme.js`(内容哈希相同),页面壳、组件、字体与布局一致;无页面级额外配色、内联颜色、硬编码色或第二套主题。
+- [ ] 同一形式全部 HTML 页(含 `more/` 每个玩法、`.sensitive/`、`.whole/` 与长页)共用同一设计源与页面壳、组件、字体和布局;`static` 解析到同一份 `style.css` 与 `theme.js`(内容哈希相同),`vitepress` 解析到同一自定义主题入口、Layout 与共享构建资产(可带哈希);无页面级额外配色、内联颜色、硬编码色或第二套主题。
 - [ ] 逐页按页面深度解析全部本地 `href`/`src`,每一条目标都在形式内存在(0 条悬空);子目录页使用 `../.assets/style.css`、`../.assets/theme.js` 与按深度计算的返回链接,未照抄根页字面路径。
 - [ ] 共享 CSS 覆盖 `.time-group`、`.time-header`、`.msg`、`.sender`、页面壳、表格等选择器,花括号配平、无未闭合 `@media`;完整长页也使用同一页面壳而不是裸消息流。
 - [ ] 每个 `<time>` 都有带时区的 `datetime`;日期组按 `report_timezone` 的本地日历日生成且与组内消息本地日期一致,不按 UTC 日期;全形式共用同一时间格式化器。

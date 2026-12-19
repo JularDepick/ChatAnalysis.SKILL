@@ -195,7 +195,7 @@ HTML 的每个选中形式在进入 Phase 3 前还须按 [information_architectu
 
 ### 3.4 验证
 
-按 [校验样例](validation_examples.md) 第10节与 [html_output_routes.md](html_output_routes.md) 自行校验: Markdown、媒体、统计、敏感标记与链接完整;两路线按同一标准检查导航、主题持久化、排行、响应式与发布副本;仅复制各体系到空目录并挂 nginx 子路径,扫描全部链接(含 CSS `url()`/`@import`),确认无悬空、越界、外部请求、内部产物名或外部来源。HTML 另按 [information_architecture.md](information_architecture.md) 逐页检查最终 DOM: 每页恰一个 h1、标题注册表一致、兄弟标题限定唯一、面包屑祖先正确、首页链接回到入口、标签目标一致、全站正反向可达与层级预算。自动校验不替代浏览器复核;不通过不得交付。
+按 [校验样例](validation_examples.md) 第 8、9、10、11 节与 [html_output_routes.md](html_output_routes.md) 自行校验: Markdown、媒体、统计、敏感标记与链接完整;两路线按同一标准检查导航、主题持久化、排行、响应式与发布副本;仅复制各体系到空目录并挂 nginx 子路径,扫描全部链接(含 CSS `url()`/`@import`),确认无悬空、越界、外部请求、内部产物名或外部来源。HTML 另按 [information_architecture.md](information_architecture.md) 逐页检查最终 DOM: 每页恰一个 h1、标题注册表一致、兄弟标题限定唯一、面包屑祖先正确、首页链接回到入口、标签目标一致、全站正反向可达与层级预算。自动校验不替代浏览器复核;不通过不得交付。
 
 ### 3.5 文件清理与输出清单
 

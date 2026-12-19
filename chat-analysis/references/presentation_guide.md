@@ -164,7 +164,7 @@ ID 如需回查,只放在非可视结构里,例如元素上的 `data-message-id=
 | 逐字引文 | `[derived:a1b2] 2026-08-19 20:32:05+08:00 用户A: ...` 每条重复 | `<time class="time-header" datetime="2026-08-19T12:32:00Z">2026-08-19 20:32</time>` 组首一次,组内只写别名与正文 |
 | 统计句子 | `N_T=23197/coverage: review_method=stratified_safe_sample` | “有效消息 23,197 条(占全部记录 99.35%);本次按分层抽样审阅……” |
 | 时间 | 每条消息毫秒时间戳或 `...:05+08:00` | 连续组首 `YYYY-MM-DD HH:mm`;分析所需时间给日期或分钟 |
-| 样式来源 | 每页各自 `<style>`、改颜色或复制另一套主题 | 全页同一 `style.css` 与 `theme.js`,颜色只用 token |
+| 样式来源 | 每页各自 `<style>`、改颜色或复制另一套主题 | 全页同一设计源;`static` 为同一 `style.css` 与 `theme.js`,`vitepress` 为同一自定义主题入口与构建资产(可带哈希),颜色只用 token |
 | 亮暗 | 只有 `:root`,`more/` 页无暗色或切不动 | 每页首绘前设主题、亮暗成对 token、`more/` 与长页同样可切 |
 | 持久化 | 首页写 `theme`,其他页读另一键 | 全形式同一键;同源 HTTP 切换后导航与刷新保持 |
 | 资源路径 | 子目录页照抄根页 `.assets/style.css` 与 `index.html`,出现断链与默认浅色页 | 按页深用 `../.assets/style.css`、`../index.html`;逐页解析全部 `href`/`src` 且 0 悬空 |

@@ -152,7 +152,20 @@ HTML 页面选项允许用户先看效果再决定,不要要求用户只凭名�
 | `group_adventures` | 仅群聊 | `启用` 或 `不启用`群聊历险记,独立字段;至少 3 个有证据的事件 |
 | `phase1_authorization` | 全部,最后一题 | `确认配置并授权 Phase 1` 或 `暂不授权`;须独立于所有配置字段 |
 
-route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_routes.md) 1.1 的交付约束逐项作为独立字段追加,例如是否必须 `file://` 直开、是否必须 `file://` 完整交互、是否接受 HTTP(S) 托管、是否授权安装构建依赖、是否接受 alpha;选项与记录方式以路线文档为准。约束依赖先选路线而无法同卡时,只补问新增字段并停在待配置确认,不得代选或默认接受 alpha。
+### HTML 路线前提字段
+
+`html`/`all` 的路线题与以下前提各用独立字段,不得用一段散文代替记录,也不得把用户的笼统偏好当作同意。字段与 [html_output_routes.md](html_output_routes.md) 1.1 对应;能放同一配置卡的放同卡,依赖路线或环境而当时无法确定的,只补问新增字段并停在待配置确认。
+
+| 字段 | 用户可见选项/记录 | 记录要求 |
+|:---:|:---|:---|
+| `route_file_direct` | “必须双击直接打开” / “不需要” | 是否必须 `file://` 双击直开 |
+| `route_file_interactive` | “必须能离线完整交互” / “不需要” | 是否必须 `file://` 下完整交互 |
+| `route_http_hosting` | “接受 HTTP(S) 静态托管” / “不接受” | 是否可经静态 HTTP(S) 主机打开 |
+| `route_node_status` | 只读探测的 Node/npm 状态(显示版本);可用/不可用 | 只读预检记录,不是用户授权 |
+| `route_install_dependencies` | “同意安装构建依赖” / “不同意安装” | 安装 VitePress 依赖的独立授权;未同意不得执行 npm install |
+| `route_accepts_alpha` | “接受 alpha 版” / “不接受 alpha 版” | 只有明确接受才可记录为接受;自由反问或含糊不算 |
+
+先就这些前提给出说明并取得用户选择,再据其推荐 `html_route`;用户仍须在 `html_route` 字段明确选 `static` 或 `vitepress`。缺少前提时停在待配置确认并补问,不得代选或默认接受 alpha。
 
 `md/` 默认扁平放置,用户可要求按分类分子目录;私聊无 TOP N、more/ 单独页与群聊历险记等群聊专属项,沟通行为画像默认生成双方对比。
 
@@ -160,7 +173,7 @@ route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_r
 
 ### 可直接套用的配置卡
 
-以下通用字段为 `questions` 数组的主体;满足条件时把相应条件字段对象追加到同一数组,再整体提交为一张卡。`<...>` 须换成当次预检结果或用户已明确回答的内容;已被用户明确回答的字段整项删除,不要重问。
+以下通用字段为 `questions` 数组的主体,已不含 `phase1_authorization`。先复制通用题,再按预检与已明确选择追加路线前提与条件字段;所有条件题追加完后,把下文“最后追加的 Phase 1 授权题”的对象作为同一数组的最后一个元素。`<...>` 须换成当次预检结果或用户已明确回答的内容;已被用户明确回答的字段整项删除,不要重问。
 
 ```json
 [
@@ -368,21 +381,6 @@ route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_r
       },
       {
         "label": "好,要挑选"
-      }
-    ]
-  },
-  {
-    "id": "phase1_authorization",
-    "header": "可以开始整理和统计了吗",
-    "question": "接下来我会新建输出文件夹、准备样式预览、整理用于分析的聊天数据并计算基础统计。可以现在开始吗?这一步还不是同意继续写报告。",
-    "options": [
-      {
-        "label": "可以,开始整理和统计",
-        "description": "只授权这一步;开始写报告前还会再问你"
-      },
-      {
-        "label": "先不要开始",
-        "description": "等你的答复"
       }
     ]
   }
@@ -613,6 +611,30 @@ route 为 `vitepress` 或 `static` 时,按 [html_output_routes.md](html_output_r
 ]
 ```
 
+### 最后追加的 Phase 1 授权题
+
+在通用题、路线前提字段与所有条件字段之后,把下面对象作为同一 `questions` 数组的**最后一项**追加。它是独立授权,不等于配置确认;缺少时停在待 Phase 1 授权。不要把它留在通用数组或插在条件题之前。
+
+```json
+[
+  {
+    "id": "phase1_authorization",
+    "header": "可以开始整理和统计了吗",
+    "question": "接下来我会新建输出文件夹、准备样式预览、整理用于分析的聊天数据并计算基础统计。可以现在开始吗?这一步还不是同意继续写报告。",
+    "options": [
+      {
+        "label": "可以,开始整理和统计",
+        "description": "只授权这一步;开始写报告前还会再问你"
+      },
+      {
+        "label": "先不要开始",
+        "description": "等你的答复"
+      }
+    ]
+  }
+]
+```
+
 ## Phase 1 授权与执行
 
 只有启动确认已完成、配置全部明确且 `phase1_authorization` 已被明确选择时,才可以:
@@ -661,17 +683,13 @@ Phase 1 完成后必须报告数据扫描结果与校验结论,再请求 Phase 1
       {
         "label": "只要完整版",
         "description": "保留全部内容,不另做纯净版"
-      },
-      {
-        "label": "还要敏感内容大赏",
-        "description": "额外生成可逐条展开敏感原文的页面和分块;只有你主动要求时才可选"
       }
     ]
   }
 ]
 ```
 
-若输出形式选择“含敏感内容大赏”而此前未确认 `sensitive_award_detail`,不得按默认继续;停在待配置确认,只补问该字段并等待用户明确选择 `full_details` 或 `categories_only`,未确认前不得进入 Phase 2 或生成 HTML。
+上面的默认 `output_form` 不包含敏感内容大赏。只有用户在对话中已主动提出时,才在 `output_form.options` 末尾追加 {"label":"还要敏感内容大赏","description":"额外生成可逐条展开敏感原文的页面和分块"};Agent 不得先推荐或引导它。若输出形式选择“含敏感内容大赏”而此前未确认 `sensitive_award_detail`,不得按默认继续;停在待配置确认,只补问该字段并等待用户明确选择 `full_details` 或 `categories_only`,未确认前不得进入 Phase 2 或生成 HTML。
 
 若输出模式为 `html`/`all` 而路线仍未明确选定,不得进入 Phase 2 或生成 HTML;停在待配置确认,仅补问路线。路线专属前置约束按 [html_output_routes.md](html_output_routes.md) 确认,不得代选。
 

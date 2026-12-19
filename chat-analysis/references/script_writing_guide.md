@@ -643,7 +643,7 @@ for d in os.listdir(md_dir):
 
 ### 3.10 公共渲染函数与页面生成模式
 
-每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。所有动态文本必须以 `html.escape(str(value), quote=True)` 转义后进入 HTML 文本节点与带引号的属性值,不得直接拼接未转义的标题、别名或链接。`make_page(title, nav, body, footer="", *, asset_prefix=".")` 接收纯文本 `title` 并自行转义后写入 `<title>`;`nav`、`body` 与 `footer` 必须是已经安全组装/转义的 HTML。文件名与目录名须来自受控的安全别名,不得直接使用原始聊天标题或原始文件名。
+每个 md 文件 → 一个 html 页面,包含面包屑导航。以下代码模板适用于分组模式(md/ 下有子目录);扁平模式下(md/ 下所有 .md 直接在同一目录),Agent 需自行适配遍历逻辑(直接遍历 md/ 下的 .md 文件,不进入子目录)。所有动态文本必须以 `html.escape(str(value), quote=True)` 转义后进入 HTML 文本节点与带引号的属性值,不得直接拼接未转义的标题、别名或链接。`make_page(title, nav, body, footer="", *, asset_prefix=".", lang)` 接收纯文本 `title`、已确认的 `lang` 并自行转义后写入 `<title>`;`nav`、`body` 与 `footer` 必须是已经安全组装/转义的 HTML。文件名与目录名须来自受控的安全别名,不得直接使用原始聊天标题或原始文件名。
 
 **标题、表头与渲染结果用人类标签。** 页面标题、导航、二级标题和表头来自人类向标签表或标题注册表,不得把 `analyse`、`more`、`personality`、`report`、`root`、`topic` 等目录名或文件名直接作 h1 至 h4。Markdown 表格必须经渲染器变为真正的 `<table>`(含 `thead`/`tbody`);若可见文字仍含 `|---`、`|:---:` 分隔行、整行竖线或用 `<br>` 拼的假表,判为渲染失败。交付前检查渲染后的日期、数字、标题与表头,不要只检查 Markdown 源。
 
@@ -672,8 +672,9 @@ _TABLE = re.compile(
 )
 
 
-def get_title(md_content, filename):
-    """Return the first ATX H1 outside fenced code, or the filename stem."""
+def get_title(md_content, registered_title):
+    """Return the single ATX H1 outside fenced code, or the registered title."""
+    found = []
     in_fence = False
     for line in md_content.splitlines():
         if line.lstrip().startswith(chr(96) * 3):
@@ -684,7 +685,13 @@ def get_title(md_content, filename):
             if match:
                 title = re.sub(r'\s+', ' ', match.group(1)).strip()
                 if title:
-                    return title
+                    found.append(title)
+    if len(found) > 1:
+        raise ValueError("multiple H1 headings in Markdown")
+    title = found[0] if found else str(registered_title or "").strip()
+    if not title:
+        raise ValueError("missing H1 and no registered title")
+    return title
     title = Path(filename).stem.strip()
     if not title:
         raise ValueError("title is empty")
@@ -795,18 +802,20 @@ def md_to_html(md_content, include_sensitive=True):
     return "\n".join(output)
 
 
-def make_page(title, nav, body, footer="", *, asset_prefix="."):
+def make_page(title, nav, body, footer="", *, asset_prefix=".", lang):
     """Return a complete page shell. nav, body and footer are trusted, escaped HTML.
     All links must stay inside this form directory; no internal artifact references or
     data-source annotations. footer may contain only text or relative links inside this system.
     asset_prefix is "." at form root or "../" repeated once per directory depth.
     """
+    if not isinstance(lang, str) or not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", lang):
+        raise ValueError("lang must be the confirmed report language tag, e.g. zh-CN")
     if asset_prefix != "." and any(part != ".." for part in asset_prefix.rstrip("/").split("/")):
         raise ValueError("asset_prefix must be '.' or one or more '../'")
     prefix = "" if asset_prefix == "." else asset_prefix.rstrip("/") + "/"
     safe_title = html.escape(str(title), quote=True)
     return (
-        '<!doctype html>\n<html lang="zh-CN">\n<head>\n'
+        f'<!doctype html>\n<html lang="{html.escape(lang, quote=True)}">\n<head>\n'
         '    <meta charset="utf-8">\n'
         '    <meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f'    <title>{safe_title}</title>\n'
@@ -829,11 +838,11 @@ def make_page(title, nav, body, footer="", *, asset_prefix="."):
 **页面模板(调用上面的公共函数):**
 
 ```python
-def convert_file(md_path, html_path, category, filename, cat_names, footer="", asset_prefix="..", include_sensitive=True):
+def convert_file(md_path, html_path, category, filename, cat_names, lang, registered_title, footer="", asset_prefix="..", include_sensitive=True):
     with open(md_path, "r", encoding="utf-8") as f:
         md_content = f.read()
 
-    title = get_title(md_content, filename)
+    title = get_title(md_content, registered_title)
     cat_name = cat_names.get(category, category)
 
     nav = (
@@ -846,7 +855,9 @@ def convert_file(md_path, html_path, category, filename, cat_names, footer="", a
     )
 
     body = md_to_html(md_content, include_sensitive=include_sensitive)
-    page = make_page(title, nav, body, footer, asset_prefix=asset_prefix)
+    if not re.search(r"<h1\b", body, re.I):
+        body = f'<h1>{html.escape(title, quote=True)}</h1>\n' + body
+    page = make_page(title, nav, body, footer, asset_prefix=asset_prefix, lang=lang)
 
     os.makedirs(os.path.dirname(html_path), exist_ok=True)
     with open(html_path, "w", encoding="utf-8") as f:
@@ -861,7 +872,7 @@ def convert_file(md_path, html_path, category, filename, cat_names, footer="", a
 **索引页不是默认层级。** 只有已确认的信息架构包含索引时才生成;分类索引至少 3 个不同子目标,不足 3 个并入父级或不单独建索引;不得连续两层都是纯索引页。首页要有直接内容入口(内容少时直接列内容),不能只给分类索引;同一导航区同一目标只出现一次。生成后检查每个页面的唯一 h1、面包屑祖先与“首页”解析到入口。下面两类索引页只作已批准分组方案的代码起点,不是自动遍历目录的任务:
 
 ```python
-def generate_index(category, files_info, cat_names, footer="", asset_prefix=".."):
+def generate_index(category, files_info, cat_names, footer="", asset_prefix="..", *, lang):
     """分类索引页：列出该分类下所有文章链接。"""
     cat_name = cat_names.get(category, category)
     safe_cat = html.escape(str(cat_name), quote=True)
@@ -873,9 +884,9 @@ def generate_index(category, files_info, cat_names, footer="", asset_prefix=".."
            f'<a href="../index.html">首页</a><span class="sep" aria-hidden="true">›</span>'
            f'<span aria-current="page">{safe_cat}</span></nav>')
     body = f"<h1>{safe_cat}</h1>\n<ul>\n{items}\n</ul>"
-    return make_page(cat_name, nav, body, footer, asset_prefix=asset_prefix)
+    return make_page(cat_name, nav, body, footer, asset_prefix=asset_prefix, lang=lang)
 
-def generate_main_index(all_files, cat_names, footer="", asset_prefix="."):
+def generate_main_index(all_files, cat_names, footer="", asset_prefix=".", *, lang):
     """主页索引页：列出所有分类及文章。"""
     items = ""
     for category in sorted(all_files.keys()):
@@ -888,7 +899,7 @@ def generate_main_index(all_files, cat_names, footer="", asset_prefix="."):
             items += f'<li><a href="{safe_category}/{html.escape(str(fname), quote=True)}">{html.escape(str(title), quote=True)}</a></li>\n'
         items += '</ul>\n'
     body = f"<h1>聊天记录深度分析</h1>\n<hr>\n{items}"
-    return make_page("聊天记录深度分析", "", body, footer, asset_prefix=asset_prefix)
+    return make_page("聊天记录深度分析", "", body, footer, asset_prefix=asset_prefix, lang=lang)
 ```
 
 ### 3.12 同类链接收起(<details> 折叠)
@@ -913,9 +924,10 @@ def generate_main_index(all_files, cat_names, footer="", asset_prefix="."):
 
 ```python
 def main():
-    # 1. 解析参数：md_dir, html_dir, theme, footer
-    # 2. 构建 CSS 和分类名映射
+    # 1. 解析参数：md_dir, html_dir, theme, footer, page_registry
+    # 2. 构建 CSS 和分类名映射;report_language 来自已确认注册表,不硬编码
     # 3. 遍历 md 目录
+    report_language = page_registry["language"]
     all_files = {}
     for category in sorted(os.listdir(md_dir)):
         cat_dir = os.path.join(md_dir, category)
@@ -928,14 +940,15 @@ def main():
             md_path = os.path.join(cat_dir, filename)
             html_name = os.path.splitext(filename)[0] + ".html"
             html_path = os.path.join(html_dir, category, html_name)
-            title = convert_file(md_path, html_path, category, filename, cat_names, footer)
+            registered_title = page_registry["pages"][f"{category}/{html_name}"]["title"]
+            title = convert_file(md_path, html_path, category, filename, cat_names, report_language, registered_title, footer)
             files_info.append((html_name, title))
         all_files[category] = files_info
         # 4. 生成分类索引
-        index_html = generate_index(category, files_info, cat_names, footer)
+        index_html = generate_index(category, files_info, cat_names, footer, lang=report_language)
         # ... 写入 index.html
     # 5. 生成主页索引
-    main_index = generate_main_index(all_files, cat_names, footer)
+    main_index = generate_main_index(all_files, cat_names, footer, lang=report_language)
     # ... 写入 index.html
 ```
 
@@ -1039,7 +1052,7 @@ def render_quote_fragment(messages, gap_seconds=300):
 > 安全提示: 下方早期示例中的 f-string 插值未做转义,只用于说明结构,不得直接照抄。实现时必须对 sender、content、time_str 等动态值使用 `html.escape(..., quote=True)`,媒体名只能来自白名单映射;见 [security.md](security.md#安全渲染)。
 
 ```python
-def generate_whole_page(messages, footer="", asset_prefix="."):
+def generate_whole_page(messages, footer="", asset_prefix=".", *, lang):
     """生成完整聊天记录长页 HTML。
     - 消息按时间合并显示（5分钟分组）
     - 敏感内容用 <details> 隐藏
@@ -1074,7 +1087,7 @@ def generate_whole_page(messages, footer="", asset_prefix="."):
         body_parts.append('</div>')
 
     body = "\n".join(body_parts)
-    return make_page("完整聊天记录", "", body, footer, asset_prefix=asset_prefix)
+    return make_page("完整聊天记录", "", body, footer, asset_prefix=asset_prefix, lang=lang)
 
 
 def format_msg(sender, content, kind, media):

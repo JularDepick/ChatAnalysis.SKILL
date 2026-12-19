@@ -303,7 +303,7 @@
 - **响应式:** 375 / 768 / 1024 / 1440px 四档验收;Wide 的 TOC 在窄屏改用同源折叠目录
 - **无外部依赖:** 两条路线均不引入在线字体、CDN 或第三方运行时脚本;`static` 使用手写原生 CSS 与 JS,`vitepress` 的交互由自定义主题与组件实现
 - **展示内容:** 给人读的 md/HTML 先经展示适配,默认不显示内部 ID、毫秒时间戳、流水线键、内部路径或裸统计符号;时间按聊天式分组只在组首显示一次;人类语言与清洗要求见 [presentation_guide.md](presentation_guide.md)。
-- **跨页主题一致:** 每个形式单一设计源,全页同一 `style.css`/`theme.js`、页面壳与字体,亮暗 token 成对;逐页验证亮暗切换与同源持久化,见 [presentation_guide.md](presentation_guide.md) 第 3 节与 [frontend_spec.md](frontend_spec.md) 2.5。
+- **跨页主题一致:** 每个形式单一设计源,全页同一页面壳与字体、亮暗 token 成对;`static` 同一 `style.css`/`theme.js`,`vitepress` 同一自定义主题入口、Layout 与共享构建资产(可带哈希);逐页验证亮暗切换与同源持久化,见 [presentation_guide.md](presentation_guide.md) 第 3 节与 [frontend_spec.md](frontend_spec.md) 2.5。
 - **导航与排行榜:** 子页面显示面包屑,首页可省略;群聊首页的排行榜可点击跳转画像(静态排名,不是筛选控件)
 
 ```

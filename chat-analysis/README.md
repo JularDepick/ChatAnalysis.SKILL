@@ -32,6 +32,7 @@ chat-analysis/
 │   ├── handbook.md
 │   ├── html_output_routes.md
 │   ├── information_architecture.md
+│   ├── information_architecture.schema.json
 │   ├── input_conversion_excel.md
 │   ├── input_conversion_json.md
 │   ├── input_conversion_text.md
@@ -82,7 +83,7 @@ chat-analysis/
 - 新任务生成 `.output/output_manifest.json`,记录模式、实际生效路线、形式、入口、回退与 `design.requested` / `design.effective`。两条路线都必须真实实现用户选定的布局与主题,`effective` 必须等于用户最终同意的 `requested`(变更须先更新 `requested` 再验收);不得预设 VitePress 的 effective 为默认主题值。`design.custom_theme` 仅在实际实现 VitePress 自定义主题并有源码与浏览器证据时为 `true`;`design.differences` 只记录用户明确同意变更后的实际差异,不得用作默认主题降格或未实现设计的挡箭牌。请求与生效不同且无用户明确同意时不得交付。兼容旧顶层 `layout`/`theme` 只视为请求值,不代表已实现。可按 references/validation_examples.md 的验收思路自行编写校验并保存校验记录。
 - **交付体系独立:** 人类可读交付只有 `md/` 整棵目录与每个选中的 `html/<形式>/` 目录;每个体系各自独立成立、互不相通、互不指向。不得引用 `.output` 的任何内部文件(`chat_stats.json`、`normalized/`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/` 等)或外部数据来源;HTML 只能依赖本形式目录内静态文件,验收时只复制该体系目录到空目录并挂 nginx 任意子路径。`.whole` 只是独立可选形式:页面在 `html/.whole/chat.html`,须单独生成、单独入口、单独部署;任何形式(含 `.full`/`.pure`)都不得放指向 `.whole` 或其他形式的按钮、导航、占位链接或资源引用。
 - 两条路线的合格形式目录都可直接放到 nginx 根路径或任意子路径,例如 `/chat-analysis/reports/full/`;页面、CSS、JS、字体、媒体与分页链接全部按当前页面位置解析,不要求 `base` 与部署路径一致。每个形式目录各自是独立部署单元,互不依赖、互不指向。完整契约见 [references/output_structure.md](references/output_structure.md);路线细节见 [references/html_output_routes.md](references/html_output_routes.md)。
-- **人类向展示层与全页主题:** md/HTML 先建展示视图,默认不显示 `message_id`、派生 ID、原始时间戳、流水线键或内部路径;聊天片段用 `.time-group`,组首一次本地时间,默认 5 分钟同组、跨本地日期新组;每形式全页共用同一份 `style.css` 与 `theme.js`、同一页面壳与亮暗成对主题,逐页解析资源并验证,含 `more/`、敏感内容大赏与长页。详见 [references/presentation_guide.md](references/presentation_guide.md)。
+- **人类向展示层与全页主题:** md/HTML 先建展示视图,默认不显示 `message_id`、派生 ID、原始时间戳、流水线键或内部路径;聊天片段用 `.time-group`,组首一次本地时间,默认 5 分钟同组、跨本地日期新组;每形式全页共用同一设计源、同一页面壳与亮暗成对主题(`static` 检查同一份 `.assets/style.css` 与 `.assets/theme.js`;`vitepress` 检查同一自定义主题入口、Layout 与共享构建资产,允许哈希文件名),逐页解析资源并验证,含 `more/`、敏感内容大赏与长页。详见 [references/presentation_guide.md](references/presentation_guide.md)。
 
 ## 可选玩法: 事件时间线
 

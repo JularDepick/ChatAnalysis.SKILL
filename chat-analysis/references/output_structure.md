@@ -68,6 +68,7 @@
 | `.output/deep_analysis.json` | 按需 | 深度分析中间记录;内部产物 |
 | `.output/README.ai.md` | 必需 | Phase 3 生成的 Agent 内部维护说明,不是交付体系,不得被 MD/HTML 引用 |
 | `.output/output_manifest.json` | 新任务必需 | 机器可读的输出清单与路线记录;仅内部校验与维护使用;校验器默认缺失即报错,仅 `--allow-legacy` 允许旧布局兼容检查 |
+| `.output/information_architecture.json` | html/all 必需 | 已确认的页面/标题注册表;内部生成与验收输入,不是交付,不写进交付或 manifest 入口;schema 见 [information_architecture.md](information_architecture.md) |
 | `.output/validation.json` | 新任务必需 | Agent 按 validation_examples.md 自行校验后保存的最终校验记录;仅内部使用;含 `ok`、`stage`、`errors`、`warnings`、`info` 与机器可读 `ui_checks` |
 | `.output/scripts/` | 正式保留 | 运行时生成的解析、统计、渲染脚本,供增量分析复用;不得被交付引用 |
 | `.output/.cache/` | 任务结束应清理 | 临时文件与中间产物 |
@@ -100,6 +101,7 @@ workdir/                          — 工作目录
     │   └── conversion_report.json← 转换报告与损耗提示
     ├── README.ai.md              ← [内部] Agent 复用指南(不是交付体系)
     ├── output_manifest.json      ← [内部] 输出清单(模式、路线、形式、入口)
+    ├── information_architecture.json ← [内部] 已确认页面/标题注册表(结构和标题验收输入)
     ├── validation.json           ← [内部] 最终校验记录(必需)
     ├── scripts/                  ← [内部] 运行时生成的脚本(正式保留)
     ├── .cache/                   ← [内部] 临时文件/中间产物(任务完成后清理)
@@ -459,7 +461,7 @@ html/
 - [ ] 已对每个交付体系 grep 并解析检查: 无 `chat_stats.json`、`normalized.jsonl`、`conversion_report.json`、`deep_analysis.json`、`README.ai.md`、`output_manifest.json`、`validation.json`、`scripts/`、`.cache/` 等内部产物名或外部数据来源标注;无 `stats_path`;无 `../` 越界、根绝对路径、盘符、UNC、`file://`;无跨形式链接、按钮或占位链接;无任何外部链接(含 http(s) 与 `mailto:` 等)。
 - [ ] 可见文本、表头、摘要、`aria-label`/`title`/`alt` 无内部 ID、派生 ID、毫秒或秒级时区时间、pipeline 键、内部路径与裸 `N_*`;引用表没有 `message_id` 列;内部 ID 只在 `data-*` 或锚点。敏感内容大赏 `full_details` 同样不显示内部 ID。
 - [ ] 所有逐条聊天按 `.time-group`: 默认 5 分钟同组、跨本地日期新组、组首一次本地时间、组内无时间或 ID;每个 `<time>` 有带时区的 `datetime`;标题与表头来自人类标签而非目录名,Markdown 已渲染为真实 `<table>`。
-- [ ] 同一形式全部页面引用同一份 `style.css` 与 `theme.js`(内容哈希一致),逐页全部本地 `href`/`src` 按页面深度解析存在(0 条悬空);同一浏览器上下文、同源 HTTP 下逐页测亮暗计算色一致,切换后导航与 reload 保持;无页面级配色或第二套主题。
+- [ ] 同一形式全部页面共用同一设计源;`static` 引用同一份 `style.css` 与 `theme.js`, `vitepress` 使用同一自定义主题入口、Layout 与共享构建资产(可带哈希)。逐页全部本地 `href`/`src` 按页面深度解析存在(0 条悬空);同一浏览器上下文、同源 HTTP 下逐页测亮暗计算色一致,切换后导航与 reload 保持;无页面级配色或第二套主题。
 - [ ] `.full` 的每个敏感标记独立转为 details;`.pure` 只移除敏感块,普通引用、范围声明、名言原话与事件正文未丢失;没有用 `^>` 删除全部引用块。
 - [ ] 启用敏感内容大赏时: `output_manifest.json` 的 `sensitive_award.detail_mode` 与用户明确选择一致;`full_details` 的 `.sensitive` 实际含敏感原文细节与语境,`categories_only` 显著标注且不含敏感原文;不存在默认展示深度或擅自只分类。
 - [ ] `validation.json` 的 `ui_checks` 覆盖首页、代表正文、已启用可选页与桌面/移动视口;存在 `fail`/`unverified` 时 `ok` 为 `false` 且交付说明未写“全部通过”。
