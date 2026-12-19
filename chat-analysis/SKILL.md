@@ -25,6 +25,7 @@ metadata:
 - **隐私默认脱敏**: 默认使用别名/代号或用户指定昵称(不含账号/UID),昵称本身即脱敏;真实身份须明确授权。详见 [安全、隐私与不可信输入](references/security.md#隐私与数据最小化)。
 - **敏感内容大赏**: 仅用户主动要求时开启;开启后须由用户明确选择 `sensitive_award_detail`(`full_details` 完整内容或 `categories_only` 分类概览),不得代选或为“公开安全”擅自降级为只分类;`.sensitive/` 要展示被折叠的敏感原文与细节。
 - **相对路径硬门槛**: HTML 产物所有本地 `href` / `src` 与页面链接必须相对,禁止根绝对路径、`file://` 与硬编码域名;页面锚点用裸 `#id`;路线实现差异见 [路线文档](references/html_output_routes.md)。
+- **信息架构**: HTML 生成前须按 [信息架构规范](references/information_architecture.md) 给用户确认页面安排;每页恰一个可见 h1,VitePress Layout 不得再输出 h1;面包屑按注册表列真实祖先,“首页”必须回到入口,导航标签与目标一致且全站正反向可达;标题注册表、默认扁平预算与结构断言按该规范。
 - **交付体系独立**: 人类可读交付只有 `md/` 整棵目录与每个选中的 `html/<形式>/`;各自独立、互不指向,不得有外部链接,不得引用 `.output` 其他内部文件或外部数据来源;HTML 只能依赖本形式目录内静态文件。
 - **人类向展示**: md/HTML 先经展示适配,不显示内部 ID、原始时间戳、流水线键或裸统计符号;聊天用 `.time-group`,组首一次本地时间(默认 5 分钟,跨本地日期新组);每形式全页同一设计源,亮暗一致并逐页验收。向用户说话用日常语言,不先要求懂术语。
 - **统计口径**: 量化结论给分子、分母、纳入排除和不确定性;数值门槛与展示上限均为参考默认值,只作分诊,不是统计显著性;据聊天体量与情况调整或请用户决策。不设最低行数、固定引文或固定配额。详见 [统计规范](references/play_statistics.md)。
@@ -86,6 +87,7 @@ Phase 0 至 Phase 3、质量检查与自迭代的完整细则见 [execution_guid
 | 文档 | 何时读取 | 内容 |
 |:---:|:---:|:---:|
 | [execution_guide.md](references/execution_guide.md) | Phase 0 至 Phase 3 的步骤、质量检查与自迭代时 | 原 SKILL 的执行细则全文;保留原章节编号 |
+| [information_architecture.md](references/information_architecture.md) | 设计或验收 HTML 页面结构、标题、面包屑与导航时 | 信息架构预览与确认、默认预算、标题注册表、唯一 h1、路径与正反向可达、DOM 断言 |
 | [agent_workspace.md](references/agent_workspace.md) | 在 Phase 1 授权后使用工作区私有目录、分派子代理或清理临时材料时 | `.agent/`、`.agents/`、`temp/` 的职责、索引、读写边界、隐私与归档规范 |
 | [startup_flow.md](references/startup_flow.md) | 每次任务启动、发确认卡或遇到未确认时 | 启动主链、逐阶段门禁与停止状态、一次配置卡字段、可套用问题卡模板 |
 | [play_guide.md](references/play_guide.md) | Phase 2 撰写或验收任一玩法报告前 | 各玩法的意义与趣味、体验目标、写法与防空壳自检 |

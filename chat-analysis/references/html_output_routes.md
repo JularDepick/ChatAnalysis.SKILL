@@ -144,7 +144,7 @@ npx vitepress preview sites/full
 - `sites/<name>` 使用不带点的名称;`<name>` 与形式目录一一对应: `full` → `.full`,`pure` → `.pure`,`whole` → `.whole`,`sensitive` → `.sensitive`,`parts` → `.parts`。
 - VitePress 路线必须提供真实自定义主题: `.vitepress/theme/` 下应有自定义主题入口、Layout、报告组件与样式(文件组织可按实现调整,上图为推荐布局)。只把默认主题原样接入、只写 `.vitepress/theme/custom.css` 调整 `--vp-c-brand-1` 等品牌色,或只配置默认主题导航与侧栏,都不算实现 [frontend_spec.md](frontend_spec.md) 的设计系统。完全自建主题与深度扩展默认主题均可,验收看实际产物是否完整满足该规范。
 - VitePress 使用文件路由: `index.md` → `index.html`,`analyse/index.md` → `analyse/index.html`,`analyse/foo.md` → `analyse/foo.html`。
-- 首页与分类索引页由 Agent 生成 `index.md`;普通报告页的相对路径与 `md/` 保持一致。
+- 首页与分类索引页由 Agent 按已确认的 [信息架构规范](information_architecture.md) 生成 `index.md` 与内容页: 先有页面/标题注册表和用户确认,再从同一注册表生成标题、面包屑与导航。不得遍历目录就为每个分类自动造一层索引;不足 3 个目标的分类并入父级,层级预算、首页直达与例外记录按该规范。普通报告页的相对路径与 `md/` 保持一致。
 - 媒体只复制报告实际引用的文件到 `sites/<name>/public/resources/`,使用安全数字名;VitePress 会原样复制到 `dist/<name>/resources/`。Markdown 中使用可解析为相对路径的媒体引用,不得在产物中留下根绝对 `/resources/<安全名>`。
 - 每个被选中的形式目录独立建站、独立构建。`.pure` 必须从移除敏感块后的独立源构建,不能从 `.full` 的 HTML 或 JS 产物上删除节点得到。
 - `.whole` 的入口仍为 `html/.whole/chat.html`;对应源为 `sites/whole/chat.md`。`.parts`、`.sensitive` 也按各自独立站点构建,不使用 `.full` 的资源。每个形式各自独立建站与部署;任何形式都不链接或引用另一形式,`.whole` 也不得被其他形式链接或反向链接。
@@ -178,7 +178,7 @@ npx vitepress preview sites/full
 
 - 只有提问卡返回明确肯定选项并据此记录 `vitepress.alpha_accepted: true` 后,才可使用 `vitepress@2.0.0-alpha.21` 或经确认的更新 alpha,并要求 Node.js 22 或更高。自由反问、未选任何选项或助手自行推断不算接受。
 - 使用 `base: './'` 生成相对路径;每个页面按自身位置引用资源与页面,同一构建可放在任意子路径下而无需重建。
-- 相对构建保持 `cleanUrls: false`(默认),链接以 `.html` 结尾;`head` 中不要写 `/favicon.ico` 一类根绝对路径;Markdown 中的原始 `<a>` 不会被改写,应使用 Markdown 链接;`createContentLoader` 生成的链接需后处理为相对路径;`404.html` 只保证根深度。
+- 相对构建保持 `cleanUrls: false`(默认),链接以 `.html` 结尾;`head` 中不要写 `/favicon.ico` 一类根绝对路径;Markdown 中的原始 `<a>` 不会被改写,应使用 Markdown 链接;`createContentLoader` 生成的链接需后处理为相对路径;`404.html` 只保证根深度,不保证其内容符合页面壳: 若发布 404,须提供与其它页相同的实际 `lang`、唯一 h1、页面壳与回入口路径,不得直接发布框架默认空壳;不能做到时不发布该页并说明。
 
 **稳定 1.x 的限制与补救:**
 
@@ -206,6 +206,7 @@ npx vitepress preview sites/full
 `vitepress` 路线与 `static` 验收同一套 [frontend_spec.md](frontend_spec.md): 五主题(Apple/Nord/Dracula/Gruvbox/Solarized)各含浅色与暗色、四布局(Standard/Wide/Magazine/Compact)、页面外壳、面包屑、TOC、排行榜、统计大数带、证据边注、危险与敏感区块、折叠块、表格与媒体嵌入、事件时间线、三个纯文本玩法、打印、响应式与可访问性基线。VitePress 默认主题只是构建骨架;必须由自定义 Vue 主题/组件或等价扩展实现上述全部内容,不存在较低的 VitePress 视觉标准。
 
 - **全页同一自定义主题:** 同一个主题入口、Layout、组件、CSS 与配置必须作用于该形式的所有页面(首页、分类、每篇报告、`more/` 每个玩法、敏感大赏、长页),不能只在首页包一层主题或只给个别页加组件;禁止对某页另写配色或第二套主题。每个页面必须在首绘前设置同一主题状态,构建后的同一套资源解析后内容哈希一致。
+- **标题与导航:** 自定义 Layout 是页面壳,不是第二份文章标题;当 Markdown 正文提供 `#` 标题时,Layout 不得再渲染 `<h1>{{ frontmatter.title }}</h1>` 或等价 h1。`<title>`、frontmatter title、`h1`、面包屑当前项与目录根目标须来自同一页面注册表;每页最终 DOM 恰有一个可见 h1(含 404)。面包屑按注册表列出真实祖先;首页链接、标签与目标映射、全图正反向可达按 [information_architecture.md](information_architecture.md) 的断言验收。
 - **主题:** 在自定义主题中实现 2.3 的全套色板与 2.4 的切换语义。可以沿用 2.1 的 CSS 变量体系,也可以映射到自定义变量,但最终颜色、对比度与状态必须与所选主题一致;只调 `--vp-c-brand-1` 等品牌色、只启用 VitePress 自带的浅色或暗色切换不算实现五主题。主题偏好持久化与首次绘制前设置采用自定义主题的实现,并满足 2.4 的无闪烁、`try/catch` 与无脚本降级。
 - **布局:** Standard 880px、Wide 1200px 与右侧 TOC、Magazine 首页双栏、Compact 只缩间距,全部由自定义 Layout、组件与 CSS 实现;不得以默认主题的文档式布局代替 Wide、Magazine、Compact 或用户选定的布局。用户选择的布局与主题必须在构建产物中真实生效。
 - **导航与组件:** `themeConfig.nav`、`themeConfig.sidebar` 可使用,但报告型导航与组件(面包屑、页内 TOC、排行榜、统计摘要、证据边注、`more/` 入口等)必须由自定义组件或等价 HTML 结构实现,并保持 4.x 的语义、结构与交互。默认主题不带这些组件不构成豁免。
@@ -281,7 +282,7 @@ npx vitepress preview sites/full
 - 按 `.output/output_manifest.json` 自行编写校验: 识别 `html_route`、选中的形式目录、`design.requested` / `design.effective` 与 `design.differences`、`vitepress.alpha_accepted`、VitePress 的 `base` 与 `vitepress.sites` 映射;`design.effective` 必须等于 `design.requested`;用户明确同意变更后 `requested` 须更新为变更后的当前值,VitePress 必须存在真实自定义主题实现。
 - 展示与全页一致性: 两条路线都按 [presentation_guide.md](presentation_guide.md) 第 4.2 节、[validation_examples.md](validation_examples.md) 第 9 节与 [frontend_spec.md](frontend_spec.md) 第 12 节验收,遍历每个形式的全部页面而非只查首页: 可见文本不含内部 ID、派生 ID、毫秒或秒级时区时间、pipeline 键与裸统计符号;逐条聊天使用 `.time-group`,每个 `<time>` 有含时区 `datetime`,组按 `report_timezone` 本地日期;逐页解析全部本地 `href`/`src` 均存在(0 悬空),每页解析到同一份 CSS 与主题脚本(内容哈希相同);同一浏览器 context、同源 HTTP 下逐页核对浅色/暗色的计算背景色与文字色一致,切换后导航与 reload 保持;标题与表头不含目录名,Markdown 已渲染为真实 `<table>`。
 - 手写静态路线继续检查形式目录、相对链接、危险协议、越界路径与缺失目标。
-- VitePress 路线检查选中形式的入口、`dist` 与发布副本的文件集合及大小一致;核查 `.vitepress/theme/` 中的自定义 Layout、组件与样式确实生效,产物实现用户选定的主题、布局、报告组件、证据边注、排行榜与玩法,并与 `static` 按同一份 [frontend_spec.md](frontend_spec.md) 第 12 节验收;仍是默认主题外观或缺少所列内容即判失败。
+- VitePress 路线检查选中形式的入口、`dist` 与发布副本的文件集合及大小一致;核查 `.vitepress/theme/` 中的自定义 Layout、组件与样式确实生效,产物实现用户选定的主题、布局、报告组件、证据边注、排行榜与玩法,并与 `static` 按同一份 [frontend_spec.md](frontend_spec.md) 第 12 节验收;仍是默认主题外观或缺少所列内容即判失败。逐页 DOM 另核对每个可导航页恰有一个可见 h1(Layout 没有第二个)、标题注册表一致、面包屑祖先正确、`首页`解析到形式入口、全站正反向可达、标签与目标一致、层级预算及用户确认记录;详见 [information_architecture.md](information_architecture.md) 与 [validation_examples.md](validation_examples.md) 第 11 节。
 - 两种路线都要扫描全部 HTML 的 `href` / `src`、`poster`、`srcset`、`<link>`、`<script>`、`<img>`、`<audio>`、`<video>`、`<iframe>` 与 CSS `url()` / `@import`: 每个本地引用不得以 `/` 开头,不得越出形式根,且目标在形式目录内解析存在;不得有任何外部链接(含 http(s) 与 `mailto:` 等),外部链接不得作为数据来源。用静态路径检查或无头浏览器把单个形式目录挂到不同子路径,确认 CSS、JS、字体、媒体与分页链接全部可解析;并对每个交付体系 grep 内部产物名与 `../` 越界。发现根绝对引用或悬空引用即判失败,不得交付。
 - 自动校验不能证明浏览器水合、交互、可访问性、搜索索引内容或 Vue 模板注入安全;这些仍需按 [security.md](security.md) 做源码审查与浏览器检查。`<details>` 与 JS 包中的敏感内容不在静态检查的保密范围内。
 

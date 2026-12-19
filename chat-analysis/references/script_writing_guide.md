@@ -647,6 +647,8 @@ for d in os.listdir(md_dir):
 
 **标题、表头与渲染结果用人类标签。** 页面标题、导航、二级标题和表头来自人类向标签表或标题注册表,不得把 `analyse`、`more`、`personality`、`report`、`root`、`topic` 等目录名或文件名直接作 h1 至 h4。Markdown 表格必须经渲染器变为真正的 `<table>`(含 `thead`/`tbody`);若可见文字仍含 `|---`、`|:---:` 分隔行、整行竖线或用 `<br>` 拼的假表,判为渲染失败。交付前检查渲染后的日期、数字、标题与表头,不要只检查 Markdown 源。
 
+**先确认信息架构,再生成页面。** HTML 页面生成前按 [information_architecture.md](information_architecture.md) 建立页面/标题注册表与层级预算,并取得用户确认。每页只能有一个可见 `h1`:正文提供 `#` 时,模板或 VitePress Layout 不得再输出第二个 h1;`<title>`、frontmatter title、h1、面包屑当前项与目录根目标必须同源。面包屑与“首页”链接按注册表父级和真实形式入口生成;不得把根页的 `./index.html` 字面路径复制到子目录。禁止遍历目录就自动生成分类索引层;默认预算、同父级标题唯一与 DOM 断言见该规范。
+
 **资源与返回链接按页深计算。** `asset_prefix` 从页面到形式根的相对前缀得出(根页 `"."`,一级子目录 `".."`,再深一层 `"../.."`);`make_page` 已用它生成样式与主题脚本的地址,面包屑、返回首页和分类索引的 href 也必须用同一前缀,不能照抄根页字面的 `index.html` 或 `.assets/style.css`。生成后用 3.18 逐页解析全部 `href`/`src`,0 条悬空。
 
 **体系内链接约束:** 所有由 `make_page`、索引页与各组件模板生成的链接只能指向当前形式目录内的相对目标;不得生成指向 `chat_stats`、`normalized`、`README.ai.md`、`output_manifest`、`validation`、另一形式或 `md/` 的链接,也不得在页脚或说明块写外部数据来源标注。`footer` 只可包含体系内文本或体系内相对链接;不得有外部链接、跨形式链接或数据来源标注。
@@ -852,11 +854,11 @@ def convert_file(md_path, html_path, category, filename, cat_names, footer="", a
     return title
 ```
 
-**面包屑路径规律：** 子页面用 `../index.html`(返回首页),分类索引用 `index.html`(当前分类索引页)。分组模板的文章页与分类索引位于形式根下一层,故 `asset_prefix=".."`;形式根首页用 `.`;再深一层用 `../..`。`.full` 调用 `include_sensitive=True`, `.pure` 调用 `include_sensitive=False`;两者只在是否渲染敏感块上不同,普通引用、标题与表格必须一致。
+**面包屑路径规律：** 子页面用按页深计算的前缀到形式入口(例如一级子目录的 `../index.html`),不是把根页字面路径照抄;当前分类项链接到该分类注册索引,祖先链按页面注册表输出。分组模板的文章页与分类索引位于形式根下一层,故 `asset_prefix=".."`;形式根首页用 `.`;再深一层用 `../..`。`.full` 调用 `include_sensitive=True`, `.pure` 调用 `include_sensitive=False`;两者只在是否渲染敏感块上不同,普通引用、标题与表格必须一致。
 
 ### 3.11 索引页生成
 
-两类索引页：分类索引(列出该分类下所有文件)和主页索引(列出所有分类及其文件)：
+**索引页不是默认层级。** 只有已确认的信息架构包含索引时才生成;分类索引至少 3 个不同子目标,不足 3 个并入父级或不单独建索引;不得连续两层都是纯索引页。首页要有直接内容入口(内容少时直接列内容),不能只给分类索引;同一导航区同一目标只出现一次。生成后检查每个页面的唯一 h1、面包屑祖先与“首页”解析到入口。下面两类索引页只作已批准分组方案的代码起点,不是自动遍历目录的任务:
 
 ```python
 def generate_index(category, files_info, cat_names, footer="", asset_prefix=".."):

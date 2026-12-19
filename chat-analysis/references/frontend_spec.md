@@ -457,7 +457,7 @@ body[data-layout="compact"] { --space-lg: 16px; --space-xl: 24px; --section-gap:
 
 ### 3.2 页面骨架
 
-所有页面(首页、分类页、`more/` 页面与索引页)共用同一页面外壳;不在各页自行拼 `head`、地标或 skip link。`<html lang>` 用实际语言;每页恰有一个 `h1` 和 `<main id="main-content">`;所有动态文本先按 [security.md](security.md) 转义。相对资源路径按页面深度调整:形式根下用 `.assets/...`,子目录用 `../.assets/...`。以下为 `static` 的手写模板与类名;`vitepress` 路线须由自定义 Layout 与组件输出等价 DOM 语义、地标、标题层级与主题控件,资源链接由 VitePress 构建解析为相对路径。VitePress 可沿用这些类名与样式,也可用等价类名;验收看可访问性结构与计算样式,不要求逐字复制模板。
+所有页面(首页、分类页、`more/` 页面、索引页、长页与发布的 404)共用同一页面外壳;不在各页自行拼 `head`、地标或 skip link。`<html lang>` 用实际语言;每页恰有一个**可见** `h1` 和 `<main id="main-content">`;`<title>` 不是可见 h1,面包屑当前项不是第二个 h1。Markdown 正文提供 `#` 时,自定义 VitePress Layout 不得再输出 `<h1>`;若内容没有 h1,只能由页面壳按 [information_architecture.md](information_architecture.md) 的标题注册表输出一次。禁止 “Layout h1 + Markdown h1” 双重标题。所有动态文本先按 [security.md](security.md) 转义。相对资源路径按页面深度调整:形式根下用 `.assets/...`,子目录用 `../.assets/...`。以下为 `static` 的手写模板与类名;`vitepress` 路线须由自定义 Layout 与组件输出等价 DOM 语义、地标、标题层级与主题控件,资源链接由 VitePress 构建解析为相对路径。VitePress 可沿用这些类名与样式,也可用等价类名;验收看可访问性结构与计算样式,不要求逐字复制模板。
 
 ```html
 <!doctype html>
@@ -509,7 +509,7 @@ body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
 .skip-link:focus { transform: none; }
 ```
 
-- `skip-link` 必须是 body 的第一个可聚焦元素;`<main id="main-content" tabindex="-1">` 让跳转后焦点与阅读顺序落入正文。
+- `skip-link` 必须是 body 的第一个可聚焦元素;`<main id="main-content" tabindex="-1">` 让跳转后焦点与阅读顺序落入正文。页面标题与各级小节标题须从 [information_architecture.md](information_architecture.md) 的标题注册表来;同一父标题下的同级标题不能重名(不同父级下允许同名小节),`h1` 不受同名豁免。
 - 首页可省略面包屑,但保留 `.page-header` 与主题按钮;子页面有面包屑时必须使用 `<nav class="breadcrumb" aria-label="面包屑">`。标题文本、`<title>` 与面包屑末项来自转义后的数据,不得用图片、背景图或 CSS 生成文字替代。
 - 主题按钮在 `.page-header` 文档流中,不要用固定定位覆盖标题或正文;同页 `id` 唯一。
 - 没有 JavaScript 时,正文、链接、表格与导航仍应可读;页面的标题层级从 h1 连续,不按视觉大小选级别。
@@ -586,7 +586,7 @@ body[data-layout="wide"] .content { flex: 1; min-width: 0; }
 
 ### 4.1 面包屑导航
 
-每个子页面顶部显示位置路径。`<nav>` 必须有可读名称,分隔符对辅助技术隐藏,当前页不是链接并带 `aria-current="page"`。
+每个子页面顶部显示位置路径。`<nav>` 必须有可读名称,分隔符对辅助技术隐藏,当前页不是链接并带 `aria-current="page"`。面包屑必须按页面注册表列真实祖先链(例如“首页 > 分类页 > 当前页”),不能一律压成“首页 + 当前标题”;祖先链接的目标必须是该注册父级;“首页”链接必须解析到本形式入口,子目录页不能写死 `./index.html` 指到分类或自己。完整标题/导航规则与断言见 [information_architecture.md](information_architecture.md)。
 
 ```html
 <nav class="breadcrumb" aria-label="面包屑">
@@ -1253,6 +1253,16 @@ VitePress 路线与 `static` 交付同一份报告型静态网站,完整共用�
 - [ ] 每页首绘前同步设置同一主题状态并含 `color-scheme`;每页亮暗 token 完整成对,`more/`、敏感大赏、事件时间线与长页都可切换。
 - [ ] 同一浏览器上下文、同源 HTTP 下逐页核对浅色与暗色: 背景色、正文色、链接色等计算值在各页一致;任一页切换后导航到其他页与 reload 仍保持同一主题;同一形式使用同一 `localStorage` 键;无脚本默认浅色可读。`file://` 下跨页保持只作尽力,不得写成必然。
 - [ ] 全页验收逐页记录,不可只检查首页或抽样页就写全站通过;未测项写“未验证”。
+
+### 信息架构、标题与导航
+
+- [ ] HTML 的每个选中形式已有用户确认的页面安排预览与页面/标题注册表;默认预算与例外记录见 [information_architecture.md](information_architecture.md)。
+- [ ] 逐页最终 DOM 中可见 `h1` 恰好 1 个(含 404、长页与玩法页);VitePress Layout 没有额外输出第二个 h1;`<title>` 含注册表标题但不充当 h1。
+- [ ] 经祖先标题路径限定后 h1 至 h4 不重名,同一父标题下的直接子标题唯一;不同父级下的同名小节允许存在。
+- [ ] 每页面包屑包含真实祖先链且祖先链接指向正确父级;`aria-current` 只在当前项。
+- [ ] 每个“首页”链接的解析目标都是本形式入口,子目录页没有把 `./index.html` 错当首页;首页自身不自指。导航标签与目标注册标题一致,同一导航区的同一目标只出现一次。
+- [ ] 从入口沿站内链接能到全部可导航页,且从每个可导航页能回到入口;入口有正常入链。仅目标存在、没有 404 不等于导航正确。
+- [ ] 上述结构断言逐页/逐形式写入 `validation.json`(计数、失败页、未验证项);只查链接存在、内部名或禁词不能代替。
 
 ### 路线实现与交付说明
 

@@ -31,6 +31,7 @@ chat-analysis/
 │   ├── frontend_spec.md
 │   ├── handbook.md
 │   ├── html_output_routes.md
+│   ├── information_architecture.md
 │   ├── input_conversion_excel.md
 │   ├── input_conversion_json.md
 │   ├── input_conversion_text.md

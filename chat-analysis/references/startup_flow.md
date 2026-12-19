@@ -697,11 +697,20 @@ Phase 2 完成后报告生成的报告数量、覆盖范围、各模块实际分
         "label": "先不确认"
       }
     ]
+  },
+  {
+    "id": "html_information_architecture",
+    "header": "页面安排确认",
+    "question": "下面是准备生成的页面安排:<粘贴纯文本页面安排预览,含顶层入口、页面类型、父级、索引与子页面数量、最大点击深度、重复入口与例外>。页面层级、标题与导航都按这个方案吗?",
+    "options": [
+      {"label": "确认这个页面安排"},
+      {"label": "想调整页面安排(请写明)"}
+    ]
   }
 ]
 ```
 
-未得到明确确认时停在待 Phase 2 完成确认,不得进入 Phase 3。
+仅 html/all 时,必须在同一个 Phase 2 完成确认卡中附纯文本信息架构预览并加入 `html_information_architecture` 字段。预览与字段要求见 [information_architecture.md](information_architecture.md): 列出页面类型与数量、顶层入口、父级、索引及子项数、最大点击深度、重复入口与例外。用户确认报告不等于确认页面结构,两者都要明确答复;要求调整时先改页面方案与注册表并重新确认。未得到明确确认时停在待 Phase 2 完成确认,不得进入 Phase 3。md 模式不生成 HTML,无需此字段。
 
 ## Phase 3 与交付前验证
 
