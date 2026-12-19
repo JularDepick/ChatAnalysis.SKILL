@@ -66,6 +66,8 @@ Common raw formats and reference conversion guides:
 
 > **TOKEN warning:** This SKILL consumes significant TOKEN (often millions). Make sure you can afford it before proceeding.
 
+> You do not need to learn these terms first. In practice, just tell the Agent whether you want a web report or a text report, what device you will read it on, and whether original quotes should be kept. The Agent will explain the choices and their effects in plain language and handle internal fields and abbreviations.
+
 ### Steps
 
 1. **Register the SKILL** — clone or download the repository and place the `chat-analysis/` directory into the skill directory agreed by your Agent platform (see "Installation" for details)
@@ -345,7 +347,7 @@ In group chat mode, generates an activity ranking by default (TOP N default 10, 
 
 ### Style Previews
 
-The development-time HTML UI reference lives in [ui/README.md](chat-analysis/ui/README.md): Agents read `body.html` plus the theme and layout CSS; humans can open [ui/preview.html](chat-analysis/ui/preview.html) to preview five themes, four layouts and light/dark. All copy is sample text; this is not a report template.
+The development-time HTML UI reference lives in [ui/README.md](chat-analysis/ui/README.md): Agents read `body.html` plus the theme and layout CSS; humans can open [ui/preview.html](chat-analysis/ui/preview.html) to preview five themes, four layouts and light/dark. All copy is sample text; this is not a report template. You can open it before choosing colors; looking does not start the analysis.
 
 ## Page Features
 

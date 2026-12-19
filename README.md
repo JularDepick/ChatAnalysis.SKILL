@@ -66,6 +66,8 @@
 
 > **TOKEN 消耗警告：** 本 SKILL 会消耗大量 TOKEN(动辄百万),请确保能承担再使用。
 
+> 你不必先学这些术语。实际使用时,直接告诉 Agent 你想看网页还是文字稿、主要在什么设备上看、是否要保留原话就好;Agent 会用日常语言把选项和影响讲清,内部字段与缩写由它负责翻译。
+
 ### 操作步骤
 
 1. **注册 SKILL** — 克隆或下载仓库,将 `chat-analysis/` 目录放置到 Agent 平台约定的技能目录(详细步骤见「安装」)
@@ -345,7 +347,7 @@ workdir/
 
 ### 样式预览
 
-开发期 HTML 样式参考在 [ui/README.md](chat-analysis/ui/README.md):Agent 可读 `body.html`、主题与布局 CSS;人类可打开 [ui/preview.html](chat-analysis/ui/preview.html) 预览五主题、四布局与亮/暗切换。预览为示例文案,不是报告交付模板。
+开发期 HTML 样式参考在 [ui/README.md](chat-analysis/ui/README.md):Agent 可读 `body.html`、主题与布局 CSS;人类可打开 [ui/preview.html](chat-analysis/ui/preview.html) 预览五主题、四布局与亮/暗切换。预览为示例文案,不是报告交付模板。选配色前可先打开它看看;看过再决定,不会因此开始分析。
 
 ## 页面特性
 
